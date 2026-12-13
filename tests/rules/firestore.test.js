@@ -8,7 +8,10 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
+  deleteField,
   collectionGroup,
   deleteDoc,
   doc,
@@ -507,5 +510,71 @@ describe('reports', () => {
     await assertFails(setDoc(doc(db(ALICE), 'reports', 'r2'), {
       reporterId: BOB, targetUid: EVE, reason: 'spam', createdAt: serverTimestamp(),
     }));
+  });
+});
+
+// Exact write shapes used by FirestoreConversationRepository (array transforms, deleteField).
+describe('group writes as the app sends them', () => {
+  const change = (action, uid, by) => ({ action, uid, by, at: serverTimestamp() });
+
+  it('createGroup: owner-only group with description, then arrayUnion additions', async () => {
+    const f = db(ALICE);
+    const gid = 'g_abcdefghijklmnopqrst';
+    const create = writeBatch(f);
+    create.set(doc(f, 'conversations', gid), {
+      type: 'group', name: 'Trip', description: 'Summer plans', ownerId: ALICE,
+      permissions: { send: 'all', addMembers: 'admins', editInfo: 'admins' }, memberIds: [ALICE],
+      createdBy: ALICE, createdAt: serverTimestamp(), lastActivityAt: serverTimestamp(), typingKey: TYPING_KEY,
+    });
+    create.set(doc(f, `conversations/${gid}/members/${ALICE}`), {
+      uid: ALICE, role: 'owner', joinedAt: serverTimestamp(), addedBy: ALICE,
+    });
+    await assertSucceeds(create.commit());
+    for (const m of [BOB, CAROL]) {
+      const add = writeBatch(f);
+      add.update(doc(f, 'conversations', gid), { memberIds: arrayUnion(m), lastMembershipChange: change('add', m, ALICE) });
+      add.set(doc(f, `conversations/${gid}/members/${m}`), { uid: m, role: 'member', joinedAt: serverTimestamp(), addedBy: ALICE });
+      await assertSucceeds(add.commit());
+    }
+  });
+
+  it('removeMember with arrayRemove: leave, and admin removal', async () => {
+    await seedGroup();
+    const f = db(BOB);
+    const leave = writeBatch(f);
+    leave.update(doc(f, 'conversations', GID), { memberIds: arrayRemove(BOB), lastMembershipChange: change('remove', BOB, BOB) });
+    leave.delete(doc(f, `conversations/${GID}/members/${BOB}`));
+    await assertSucceeds(leave.commit());
+    // A removed member can no longer read the group.
+    await assertFails(getDoc(doc(f, 'conversations', GID)));
+  });
+
+  it('the owner cannot leave with arrayRemove', async () => {
+    await seedGroup();
+    const f = db(ALICE);
+    const leave = writeBatch(f);
+    leave.update(doc(f, 'conversations', GID), { memberIds: arrayRemove(ALICE), lastMembershipChange: change('remove', ALICE, ALICE) });
+    leave.delete(doc(f, `conversations/${GID}/members/${ALICE}`));
+    await assertFails(leave.commit());
+  });
+
+  it('transferOwnership batch, after which the old owner can leave', async () => {
+    await seedGroup();
+    const f = db(ALICE);
+    const t = writeBatch(f);
+    t.update(doc(f, 'conversations', GID), { ownerId: BOB });
+    t.update(doc(f, `conversations/${GID}/members/${BOB}`), { role: 'owner' });
+    t.update(doc(f, `conversations/${GID}/members/${ALICE}`), { role: 'admin' });
+    await assertSucceeds(t.commit());
+    const leave = writeBatch(f);
+    leave.update(doc(f, 'conversations', GID), { memberIds: arrayRemove(ALICE), lastMembershipChange: change('remove', ALICE, ALICE) });
+    leave.delete(doc(f, `conversations/${GID}/members/${ALICE}`));
+    await assertSucceeds(leave.commit());
+  });
+
+  it('updateGroupInfo may clear the description with deleteField', async () => {
+    await seedGroup();
+    await assertSucceeds(updateDoc(doc(db(CAROL), 'conversations', GID), { name: 'Team 2', description: deleteField() }));
+    await assertFails(updateDoc(doc(db(BOB), 'conversations', GID), { name: 'Hijack', description: deleteField() }));
   });
 });

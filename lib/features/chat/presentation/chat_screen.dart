@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
@@ -119,7 +121,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(currentUidProvider);
-    final conversation = ref.watch(conversationProvider(widget.conversationId)).value;
+    final conversationAsync = ref.watch(conversationProvider(widget.conversationId));
+    final conversation = conversationAsync.value;
     final members = ref.watch(conversationMembersProvider(widget.conversationId)).value ?? [];
     final messages = ref.watch(chatMessagesProvider(widget.conversationId));
     final otherId = conversation == null || conversation.isGroup ? null : conversation.otherMember(me);
@@ -129,6 +132,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
             ? (conversation.name ?? 'Group')
             : ref.watch(profileProvider(otherId!)).value?.displayName ?? '…';
     final othersRead = members.where((m) => m.uid != me).map((m) => m.lastReadAt);
+    final isGroup = conversation?.isGroup ?? false;
+    final myRole = members.where((m) => m.uid == me).firstOrNull?.groupRole ?? GroupRole.none;
+    // Removed from a group (or never a member): reads are denied from then on.
+    final removed = conversationAsync.hasError ||
+        (conversation != null && !conversation.memberIds.contains(me));
+    final canSend = !removed &&
+        (!isGroup || GroupPolicy.canSend(conversation!.permissions, myRole));
 
     ref.listen(chatMessagesProvider(widget.conversationId), (_, next) {
       if (next case AsyncData(:final value)) _markReadIfNeeded(value, me);
@@ -137,12 +147,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(
-          children: [
-            Avatar(label: title, radius: 18, group: conversation?.isGroup ?? false),
-            const SizedBox(width: 12),
-            Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
-          ],
+        title: InkWell(
+          key: const Key('chatTitle'),
+          onTap: isGroup && !removed
+              ? () => context.push('/conversation/${widget.conversationId}/info')
+              : null,
+          child: Row(
+            children: [
+              Avatar(label: title, radius: 18, group: isGroup),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title, overflow: TextOverflow.ellipsis),
+                    if (isGroup && !removed)
+                      Text(
+                        '${conversation!.memberIds.length} members · tap for group info',
+                        style: Theme.of(context).textTheme.labelSmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       body: Column(
@@ -188,16 +218,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               _ => const Center(child: CircularProgressIndicator()),
             },
           ),
-          _Composer(
-            controller: _input,
-            replyTo: _replyTo,
-            onCancelReply: () => setState(() => _replyTo = null),
-            onSend: _send,
-          ),
+          if (canSend)
+            _Composer(
+              controller: _input,
+              replyTo: _replyTo,
+              onCancelReply: () => setState(() => _replyTo = null),
+              onSend: _send,
+            )
+          else if (conversation != null || removed)
+            _ClosedComposer(
+              text: removed
+                  ? 'You are no longer a member of this group.'
+                  : 'Only admins can send messages.',
+            ),
         ],
       ),
     );
   }
+}
+
+class _ClosedComposer extends StatelessWidget {
+  const _ClosedComposer({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: Text(text, key: const Key('closedComposer'), textAlign: TextAlign.center),
+        ),
+      );
 }
 
 class _DayChip extends StatelessWidget {

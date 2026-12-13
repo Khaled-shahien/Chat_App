@@ -29,3 +29,6 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-13 | P3.8/P4/P8 | `flutter build apk --debug` | Success |
 | 2026-12-13 | P8 | Live on Android emulator (Pixel 7 Pro, API 36, Google Play) vs dev | Pass: sign-up → profile setup → empty list; a bot user's message produced a real FCM notification while backgrounded; tapping it opened the chat; reply sent with sent tick. Found and fixed: Supabase service_role lacked table grants, so `notify` silently sent nothing |
 | 2026-12-13 | P3.10 | Live e2e `edge.e2e.mjs` after the fix | 11/11 pass (dedupe check now meaningful) |
+| 2026-12-13 | P5 groups | Rules (emulator) incl. app-shaped batches (arrayUnion/arrayRemove/deleteField, transfer then leave) | 57/57 pass |
+| 2026-12-13 | P5 groups | `flutter test` (GroupPolicy unit + GroupInfoScreen widget by role) | 32/32 pass; `flutter analyze` clean |
+| 2026-12-13 | P5 groups | Live on Android emulator with two bot users (`tests/rules/bots.e2e.mjs`) | Pass: create group with 2 members; bot message shows with sender name; push skipped for the open chat; promote to admin; "admins only" sending rejects the member (permission-denied) and allows the admin; remove member (they lose access); transfer ownership; leave. Not tested: group push while backgrounded |

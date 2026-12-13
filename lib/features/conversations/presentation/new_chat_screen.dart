@@ -83,7 +83,20 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
             : null,
       ),
       body: _results == null
-          ? const _Hint(text: 'Type at least 2 characters.')
+          ? ListView(
+              children: [
+                ListTile(
+                  key: const Key('newGroupTile'),
+                  leading: CircleAvatar(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    child: Icon(Icons.group_add, color: Theme.of(context).colorScheme.onPrimary),
+                  ),
+                  title: const Text('New group'),
+                  onTap: () => context.pushReplacement('/new-group'),
+                ),
+                const _Hint(text: 'Or type at least 2 characters to find someone.'),
+              ],
+            )
           : FutureBuilder<List<Profile>>(
               future: _results,
               builder: (context, snap) {

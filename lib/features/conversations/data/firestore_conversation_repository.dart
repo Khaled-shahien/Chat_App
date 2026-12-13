@@ -25,6 +25,8 @@ class FirestoreConversationRepository implements ConversationRepository {
       memberIds: List<String>.from(data['memberIds'] as List? ?? const []),
       typingKey: data['typingKey'] as String? ?? '',
       name: data['name'] as String?,
+      description: data['description'] as String?,
+      permissions: GroupPermissions.fromMap(data['permissions'] as Map<String, dynamic>?),
       photoUrl: data['photoUrl'] as String?,
       ownerId: data['ownerId'] as String?,
       lastActivityAt: _time(data['lastActivityAt']),
@@ -130,6 +132,123 @@ class FirestoreConversationRepository implements ConversationRepository {
     }
     return id;
   }
+
+  Future<T> _guard<T>(Future<T> Function() op) async {
+    try {
+      return await op();
+    } catch (e) {
+      throw AppFailure.from(e);
+    }
+  }
+
+  DocumentReference<Map<String, dynamic>> _conv(String id) => _db.doc('conversations/$id');
+
+  Map<String, Object> _change(String action, String uid, String me) => {
+        'action': action,
+        'uid': uid,
+        'by': me,
+        'at': FieldValue.serverTimestamp(),
+      };
+
+  @override
+  Future<({String id, List<String> failed})> createGroup({
+    required String me,
+    required String name,
+    String? description,
+    GroupPermissions permissions = const GroupPermissions(),
+    List<String> memberIds = const [],
+  }) async {
+    final ref = _db.collection('conversations').doc('g_${_typingKey().substring(0, 20)}');
+    final desc = description?.trim() ?? '';
+    final batch = _db.batch()
+      ..set(ref, {
+        'type': 'group',
+        'name': name.trim(),
+        if (desc.isNotEmpty) 'description': desc,
+        'ownerId': me,
+        'permissions': permissions.toMap(),
+        'memberIds': [me],
+        'createdBy': me,
+        'createdAt': FieldValue.serverTimestamp(),
+        'lastActivityAt': FieldValue.serverTimestamp(),
+        'typingKey': _typingKey(),
+      })
+      ..set(ref.collection('members').doc(me), {
+        'uid': me,
+        'role': 'owner',
+        'joinedAt': FieldValue.serverTimestamp(),
+        'addedBy': me,
+      });
+    await _guard(batch.commit);
+    final failed = <String>[];
+    for (final uid in memberIds.where((u) => u != me).toSet()) {
+      try {
+        await addMember(ref.id, me: me, uid: uid);
+      } on AppFailure {
+        failed.add(uid);
+      }
+    }
+    return (id: ref.id, failed: failed);
+  }
+
+  @override
+  Future<void> addMember(String conversationId, {required String me, required String uid}) {
+    final ref = _conv(conversationId);
+    final batch = _db.batch()
+      ..update(ref, {
+        // arrayUnion appends, which the rules check as memberIds.concat([uid]).
+        'memberIds': FieldValue.arrayUnion([uid]),
+        'lastMembershipChange': _change('add', uid, me),
+      })
+      ..set(ref.collection('members').doc(uid), {
+        'uid': uid,
+        'role': 'member',
+        'joinedAt': FieldValue.serverTimestamp(),
+        'addedBy': me,
+      });
+    return _guard(batch.commit);
+  }
+
+  @override
+  Future<void> removeMember(String conversationId, {required String me, required String uid}) {
+    final ref = _conv(conversationId);
+    final batch = _db.batch()
+      ..update(ref, {
+        'memberIds': FieldValue.arrayRemove([uid]),
+        'lastMembershipChange': _change('remove', uid, me),
+      })
+      ..delete(ref.collection('members').doc(uid));
+    return _guard(batch.commit);
+  }
+
+  @override
+  Future<void> setRole(String conversationId, {required String uid, required GroupRole role}) {
+    assert(role == GroupRole.admin || role == GroupRole.member);
+    return _guard(() => _conv(conversationId).collection('members').doc(uid).update({'role': role.name}));
+  }
+
+  @override
+  Future<void> transferOwnership(String conversationId, {required String me, required String to}) {
+    final ref = _conv(conversationId);
+    final batch = _db.batch()
+      ..update(ref, {'ownerId': to})
+      ..update(ref.collection('members').doc(to), {'role': 'owner'})
+      ..update(ref.collection('members').doc(me), {'role': 'admin'});
+    return _guard(batch.commit);
+  }
+
+  @override
+  Future<void> updateGroupInfo(String conversationId, {required String name, String? description}) {
+    final desc = description?.trim() ?? '';
+    return _guard(() => _conv(conversationId).update({
+          'name': name.trim(),
+          'description': desc.isEmpty ? FieldValue.delete() : desc,
+        }));
+  }
+
+  @override
+  Future<void> updatePermissions(String conversationId, GroupPermissions permissions) =>
+      _guard(() => _conv(conversationId).update({'permissions': permissions.toMap()}));
 
   @override
   Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes) =>

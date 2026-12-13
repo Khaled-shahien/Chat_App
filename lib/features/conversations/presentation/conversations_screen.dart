@@ -127,9 +127,20 @@ class ConversationTile extends ConsumerWidget {
     final last = c.lastMessage;
     final theme = Theme.of(context);
     final emphasize = unread > 0 || markedUnread;
+    final String senderPrefix;
+    if (last == null) {
+      senderPrefix = '';
+    } else if (last.senderId == me) {
+      senderPrefix = 'You: ';
+    } else if (c.isGroup) {
+      final n = ref.watch(profileProvider(last.senderId)).value?.displayName;
+      senderPrefix = n == null ? '' : '${n.split(' ').first}: ';
+    } else {
+      senderPrefix = '';
+    }
     final preview = last == null
-        ? 'Say hello 👋'
-        : '${last.senderId == me ? 'You: ' : ''}${last.preview}';
+        ? (c.isGroup ? 'Group created' : 'Say hello 👋')
+        : '$senderPrefix${last.preview}';
 
     return ListTile(
       leading: Avatar(label: title, group: c.isGroup),

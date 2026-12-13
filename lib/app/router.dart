@@ -7,6 +7,9 @@ import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/conversations/presentation/conversations_screen.dart';
 import '../features/conversations/presentation/new_chat_screen.dart';
+import '../features/groups/presentation/add_members_screen.dart';
+import '../features/groups/presentation/create_group_screen.dart';
+import '../features/groups/presentation/group_info_screen.dart';
 import '../features/profile/presentation/profile_providers.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
 
@@ -17,6 +20,7 @@ abstract final class Routes {
   static const setupProfile = '/setup-profile';
   static const conversations = '/conversations';
   static const newChat = '/new-chat';
+  static const newGroup = '/new-group';
   static String conversation(String id) => '/conversation/$id';
 }
 
@@ -68,9 +72,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.setupProfile, builder: (_, _) => const ProfileSetupScreen()),
       GoRoute(path: Routes.conversations, builder: (_, _) => const ConversationsScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
+      GoRoute(path: Routes.newGroup, builder: (_, _) => const CreateGroupScreen()),
       GoRoute(
         path: '/conversation/:id',
         builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(
+            path: 'info',
+            builder: (_, state) => GroupInfoScreen(conversationId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'add-members',
+            builder: (_, state) => AddMembersScreen(conversationId: state.pathParameters['id']!),
+          ),
+        ],
       ),
     ],
   );

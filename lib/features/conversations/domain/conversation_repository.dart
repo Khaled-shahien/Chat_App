@@ -17,6 +17,25 @@ abstract interface class ConversationRepository {
   /// Returns the direct chat with [other], creating it if needed.
   Future<String> openDirect({required String me, required String other});
 
+  /// Creates a group owned by [me], then adds [memberIds] one batch each (the rules check
+  /// every addition against blocks). Returns the id and the uids that could not be added.
+  Future<({String id, List<String> failed})> createGroup({
+    required String me,
+    required String name,
+    String? description,
+    GroupPermissions permissions = const GroupPermissions(),
+    List<String> memberIds = const [],
+  });
+
+  Future<void> addMember(String conversationId, {required String me, required String uid});
+
+  /// Removes [uid]; pass `uid == me` to leave.
+  Future<void> removeMember(String conversationId, {required String me, required String uid});
+  Future<void> setRole(String conversationId, {required String uid, required GroupRole role});
+  Future<void> transferOwnership(String conversationId, {required String me, required String to});
+  Future<void> updateGroupInfo(String conversationId, {required String name, String? description});
+  Future<void> updatePermissions(String conversationId, GroupPermissions permissions);
+
   Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes);
   Future<void> markRead(String conversationId, String uid, {String? lastMessageId});
 }

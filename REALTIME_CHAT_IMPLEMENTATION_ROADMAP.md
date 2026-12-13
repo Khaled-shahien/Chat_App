@@ -61,8 +61,14 @@ Environment notes:
 - Verified live on the emulator: receive, reply, sent tick. Read ticks covered by unit tests only.
 
 ## Phase 5 — Advanced messaging
-Groups (create, roles, permissions via callables, leave, transfer) · edit · delete for everyone ·
-replies · reactions · forwarding · pins · starred · search — all `[ ]`.
+- [x] Groups: create with members, info/edit, add/remove members, admin roles, permissions
+  (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
+  (ADR-001), no callables. Verified live on the emulator 2026-12-13.
+- [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
+- [/] Replies (compose and render done) · [ ] edit · delete for everyone · reactions · forwarding ·
+  pins · starred · search
+- Known gap: deleted accounts keep a searchable profile and username claim (rules forbid profile
+  deletion). Needs an account-deletion flow (Phase 9).
 
 ## Phase 6 — Media
 Unified attachment pipeline · images (compress, multi, viewer) · voice (record, waveform, player,

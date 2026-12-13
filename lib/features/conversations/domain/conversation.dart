@@ -17,6 +17,98 @@ class LastMessage {
   final DateTime? createdAt;
 }
 
+/// Who may do what in a group. Mirrors `validPermissions` in `firestore.rules`.
+enum Audience { all, admins }
+
+class GroupPermissions {
+  const GroupPermissions({
+    this.send = Audience.all,
+    this.addMembers = Audience.admins,
+    this.editInfo = Audience.admins,
+  });
+
+  final Audience send;
+  final Audience addMembers;
+  final Audience editInfo;
+
+  static Audience _parse(Object? v) => v == 'all' ? Audience.all : Audience.admins;
+
+  /// Missing keys default to admins-only, matching the rules' `groupAllows`.
+  factory GroupPermissions.fromMap(Map<String, dynamic>? m) => GroupPermissions(
+        send: _parse(m?['send']),
+        addMembers: _parse(m?['addMembers']),
+        editInfo: _parse(m?['editInfo']),
+      );
+
+  Map<String, String> toMap() =>
+      {'send': send.name, 'addMembers': addMembers.name, 'editInfo': editInfo.name};
+
+  GroupPermissions copyWith({Audience? send, Audience? addMembers, Audience? editInfo}) =>
+      GroupPermissions(
+        send: send ?? this.send,
+        addMembers: addMembers ?? this.addMembers,
+        editInfo: editInfo ?? this.editInfo,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is GroupPermissions &&
+      other.send == send &&
+      other.addMembers == addMembers &&
+      other.editInfo == editInfo;
+
+  @override
+  int get hashCode => Object.hash(send, addMembers, editInfo);
+}
+
+enum GroupRole {
+  owner,
+  admin,
+  member,
+  none;
+
+  static GroupRole parse(String? s) =>
+      GroupRole.values.firstWhere((r) => r.name == s, orElse: () => GroupRole.none);
+
+  bool get isAdmin => this == owner || this == admin;
+}
+
+/// Client-side mirror of the group rules, used to show only actions that will succeed.
+/// The rules remain the enforcement; these only shape the UI.
+abstract final class GroupPolicy {
+  static const maxMembers = 256;
+  static const maxNameLength = 80;
+  static const maxDescriptionLength = 500;
+
+  static bool _allows(Audience a, GroupRole me) => a == Audience.all ? me != GroupRole.none : me.isAdmin;
+
+  static bool canSend(GroupPermissions p, GroupRole me) => _allows(p.send, me);
+  static bool canAddMembers(GroupPermissions p, GroupRole me) => _allows(p.addMembers, me);
+  static bool canEditInfo(GroupPermissions p, GroupRole me) => _allows(p.editInfo, me);
+  static bool canEditPermissions(GroupRole me) => me.isAdmin;
+
+  /// Admins remove members; only the owner removes admins; nobody removes the owner.
+  static bool canRemove(GroupRole me, GroupRole target) =>
+      target != GroupRole.owner &&
+      target != GroupRole.none &&
+      (me == GroupRole.owner || (me == GroupRole.admin && target == GroupRole.member));
+
+  static bool canPromote(GroupRole me, GroupRole target) => me.isAdmin && target == GroupRole.member;
+  static bool canDemote(GroupRole me, GroupRole target) => me == GroupRole.owner && target == GroupRole.admin;
+  static bool canTransferTo(GroupRole me, GroupRole target) =>
+      me == GroupRole.owner && (target == GroupRole.admin || target == GroupRole.member);
+
+  /// The rules never remove the owner, so they hand over ownership before leaving.
+  static bool canLeave(GroupRole me) => me == GroupRole.admin || me == GroupRole.member;
+
+  static String? validateName(String? v) {
+    final s = (v ?? '').trim();
+    if (s.isEmpty) return 'Enter a group name.';
+    if (s.length > maxNameLength) return 'At most $maxNameLength characters.';
+    return null;
+  }
+}
+
 class Conversation {
   const Conversation({
     required this.id,
@@ -24,8 +116,10 @@ class Conversation {
     required this.memberIds,
     required this.typingKey,
     this.name,
+    this.description,
     this.photoUrl,
     this.ownerId,
+    this.permissions = const GroupPermissions(),
     this.lastMessage,
     this.lastActivityAt,
   });
@@ -35,6 +129,8 @@ class Conversation {
   final List<String> memberIds;
   final String typingKey;
   final String? name;
+  final String? description;
+  final GroupPermissions permissions;
   final String? photoUrl;
   final String? ownerId;
   final LastMessage? lastMessage;
@@ -69,6 +165,8 @@ class MemberState {
   final String uid;
   final String role;
   final DateTime? lastReadAt;
+
+  GroupRole get groupRole => GroupRole.parse(role);
   final bool pinned;
   final bool archived;
   final bool markedUnread;
