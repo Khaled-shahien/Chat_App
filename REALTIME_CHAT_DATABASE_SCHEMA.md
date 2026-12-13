@@ -1,0 +1,131 @@
+# Real-Time Chat — Database Schema
+
+_Phase 2 · Firestore unless marked RTDB or Drift._ Timestamps are server timestamps unless noted.
+
+## Firestore
+
+### `users/{uid}` — private to owner
+| Field | Type | Notes |
+|-------|------|-------|
+| email | string | never exposed to others |
+| createdAt | timestamp | |
+| settings | map | `readReceipts: bool`, `onlineVisibility`, `lastSeenVisibility` (`everyone`/`contacts`/`nobody`), `notificationPreview` (`full`/`senderOnly`/`generic`), `sounds: bool`, `haptics: bool` |
+| lastSentAt | timestamp | rate-limit anchor, rule-checked |
+
+### `users/{uid}/devices/{deviceId}` — owner + functions
+`fcmToken`, `platform`, `appVersion`, `locale`, `activeConversationId?`, `updatedAt`.
+
+### `users/{uid}/blocked/{blockedUid}` — owner only
+`createdAt`. Functions mirror into `blocks/{pairId}` so rules can check either direction.
+
+### `blocks/{uidA_uidB}` — function-written, readable by the two users
+Sorted pair id. `blockedBy: [uid]`.
+
+### `profiles/{uid}` — public
+`displayName`, `username`, `usernameLower`, `searchName` (lowercased), `photoUrl`, `bio`,
+`updatedAt`. Index: `usernameLower` asc, `searchName` asc.
+
+### `presence/{uid}` — function-written mirror of RTDB
+`online: bool`, `lastSeenAt`. Readable according to the subject's visibility settings
+(rules read `users/{uid}.settings` via a function-maintained `presence/{uid}.visibility`).
+
+### `usernames/{usernameLower}` — claim document
+`uid`. Created in a transaction with the profile; enforces uniqueness.
+
+### `conversations/{cid}`
+| Field | Type | Notes |
+|-------|------|-------|
+| type | `direct` \| `group` | |
+| directKey | string? | `uidA_uidB` sorted; doc id for direct chats is `d_<directKey>` → no duplicates |
+| name, photoUrl, description | string? | groups only |
+| ownerId | string? | groups only |
+| memberIds | string[] | for `array-contains` queries; max 256 for groups |
+| permissions | map | `send`, `addMembers`, `editInfo`, `manageAdmins` each `all`/`admins` |
+| lastMessage | map | `id`, `senderId`, `type`, `preview` (≤120 chars), `createdAt` |
+| lastActivityAt | timestamp | sort key |
+| createdAt, createdBy | | |
+
+Index: `memberIds` array-contains + `lastActivityAt` desc.
+
+### `conversations/{cid}/members/{uid}`
+`role` (`owner`/`admin`/`member`), `joinedAt`, `unreadCount` (function-maintained),
+`lastReadAt`, `lastReadMessageId`, `lastDeliveredAt`, `mutedUntil?`, `pinned: bool`,
+`archived: bool`, `hiddenBefore?` (clear-history / delete-for-me watermark),
+`markedUnread: bool`. Per-user list state lives here so one user's actions don't touch others.
+
+### `userConversations/{uid}/items/{cid}` — function-maintained per-user index
+Denormalised copy of the conversation summary + that user's member state, so the conversation
+list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limit(50)`.
+
+### `conversations/{cid}/messages/{messageId}` (`messageId` = client UUIDv7)
+| Field | Type | Notes |
+|-------|------|-------|
+| senderId | string | `== auth.uid` |
+| type | `text`/`image`/`voice`/`file`/`location`/`system` | |
+| text | string? | ≤ 4000 chars |
+| attachments | list<map>? | `storagePath`, `mime`, `size`, `width?`, `height?`, `durationMs?`, `waveform?` (≤64 ints), `thumbPath?`, `name?` |
+| location | map? | `lat`, `lng` |
+| replyTo | map? | `messageId`, `senderId`, `preview`, `type` (snapshot, survives deletion) |
+| forwarded | bool | |
+| mentions | string[]? | uids |
+| reactionCounts | map<string,int> | function-maintained summary |
+| editedAt | timestamp? | |
+| deletedForEveryone | bool | text/attachments cleared by function |
+| createdAt | timestamp | server |
+| clientCreatedAt | timestamp | device clock, display hint only |
+
+Indexes: `createdAt` desc (single field, automatic).
+
+### `conversations/{cid}/messages/{mid}/reactions/{uid}`
+`emoji`, `updatedAt`. One doc per user → add/change/remove without duplicates.
+
+### `conversations/{cid}/pins/{mid}` — `pinnedBy`, `pinnedAt`.
+### `users/{uid}/starred/{cid_mid}` — `conversationId`, `messageId`, `starredAt`.
+
+### `reports/{reportId}` — create-only for reporter, readable by nobody client-side
+`reporterId`, `targetUid`, `conversationId?`, `messageId?`, `reason`, `note?`, `createdAt`,
+`status`.
+
+### `rateLimits/{uid}` — functions only.
+
+## Realtime Database
+
+```
+/status/{uid}/sessions/{sessionId}: { connectedAt, platform }   onDisconnect → remove
+/typing/{conversationId}/{uid}: serverTimestamp                  onDisconnect → remove
+```
+Rules: a user writes only their own node; typing readable by conversation members (checked via a
+function-maintained `/members/{cid}/{uid}: true` mirror).
+
+## Cloud Storage
+
+```
+avatars/{uid}/{file}                     public read to signed-in users, owner write, ≤ 5 MB images
+groups/{cid}/{file}                      members read, admins write, ≤ 5 MB images
+chats/{cid}/{messageId}/{file}           members read, sender write, size by type:
+                                           image ≤ 15 MB, voice ≤ 10 MB, file ≤ 50 MB
+```
+
+## Drift (on-device)
+
+- `outbox(clientMessageId PK, conversationId, payloadJson, status, attempts, lastError, enqueuedAt)`
+- `upload_tasks(id PK, clientMessageId, localPath, storagePath, bytesSent, total, status)`
+- `messages_fts` (FTS5: `conversationId`, `messageId`, `text`, `createdAt`)
+
+## Retention and deletion
+
+- Delete for me: sets member `hiddenBefore` (clear history) or adds to `users/{uid}/hiddenMessages`.
+- Delete for everyone: sender sets `deletedForEveryone`; function deletes Storage objects and
+  clears content; placeholder remains for ordering and replies.
+- Leaving a group removes the member doc; history before leaving remains on the server for others.
+- Account deletion: function removes profile, username claim, devices, and anonymises
+  `senderId` on messages to `deleted-user`.
+- Reports kept 180 days.
+
+## Pagination and cost notes
+
+- Chat list: one query on `userConversations/{uid}/items`, limit 50.
+- Message page: 30 docs; only the newest page is live.
+- Main cost drivers: message reads per open conversation, group fan-out writes (unread counters
+  and `userConversations` items = O(members) per message), Storage egress for media, function
+  invocations per message. Large groups are capped at 256 members for this reason.
