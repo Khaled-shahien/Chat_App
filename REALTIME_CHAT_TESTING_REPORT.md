@@ -22,3 +22,5 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-13 | P3.4 | `flutter test` | 1/1 pass (theme) |
 | 2026-12-13 | P3.4 | `flutter build apk --debug` | Success |
 | 2026-12-13 | P3.6b | Rules v2 (Firestore 46 + RTDB 6, emulator) | 52/52 pass: direct/group creation, membership add/remove, roles, ownership transfer, permissions, summaries, blocks, presence privacy, typing keys |
+| 2026-12-13 | P3.10 | Edge policy unit tests (`node --test --experimental-strip-types`) | 4/4 pass |
+| 2026-12-13 | P3.10 | Live e2e `tests/rules/edge.e2e.mjs` (dev Firebase + Supabase) | 11/11 pass. FCM delivery to a real device: not yet tested |

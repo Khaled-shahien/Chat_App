@@ -20,21 +20,21 @@ _Living document. Zero-cost stack (ADR-001). Steps the owner must do are marked 
 - [ ] Google sign-in (needs OAuth support email + SHA fingerprints).
 - [ ] App Check providers registered (Play Integrity; App Attest needs Apple account).
 
-## Supabase (free)
+## Supabase (free) — done 2026-12-13
 
-1. **[Owner]** Sign up at https://supabase.com (GitHub sign-in works, no card).
-2. **[Owner]** Account › Access Tokens › generate a token; give it to the agent, or run
-   `npx supabase login` yourself.
-3. Agent: create project (region closest to Egypt), private bucket `chat-media`, deploy Edge
-   Functions `media-url` and `notify`, set secrets `FIREBASE_PROJECT_ID`,
-   `FIREBASE_SERVICE_ACCOUNT` (JSON).
-4. Free projects pause after ~1 week without traffic: resume from the Supabase dashboard.
+- Project `chat-dev`, ref `rgsqetlqpqfcnjpjiqzm`, region eu-west-1, org FreeComp (Free plan).
+- Private bucket `chat-media`; tables `notification_log`, `rate_limits` (RLS on, service role only).
+- Edge Functions deployed: `https://rgsqetlqpqfcnjpjiqzm.supabase.co/functions/v1/media-url` and `/notify`.
+- Secrets: `FIREBASE_SERVICE_ACCOUNT` (Admin SDK key `8b5bc451…`), `FIREBASE_PROJECT_ID`.
+  To rotate: create a new key in Google Cloud › IAM › Service accounts, update the secret, then
+  delete the old key.
+- Free projects pause after ~1 week without traffic: resume from the Supabase dashboard.
 
-## Service account for FCM (B3)
-
-A Firebase service account key is required to call FCM HTTP v1 and Firestore REST from Supabase.
-It is created once, stored **only** as a Supabase secret, never committed and never shipped in the
-app. Creating it needs the owner's approval.
+Redeploy:
+```
+$env:SUPABASE_ACCESS_TOKEN = Get-Content "$env:USERPROFILE\.config\chat-dev\supabase_token"
+npx supabase functions deploy media-url notify --remote=rgsqetlqpqfcnjpjiqzm --use-api
+```
 
 ## iOS push
 

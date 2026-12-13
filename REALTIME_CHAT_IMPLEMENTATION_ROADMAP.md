@@ -41,12 +41,14 @@ Branch: `feat/realtime-chat-foundation`.
 | P3.7 | ~~Cloud Functions~~ | — | — | [x] | — | Cancelled by ADR-001; server logic moved into rules (P3.6b) and Supabase Edge Functions (P3.10) |
 | P3.6b | Rules v2 for zero-cost model: client-written summaries, groups, roles, membership changes, directional blocks, collection-group member state; RTDB presence/privacy/typing | P0 | P3.6 | [x] | firestore.rules, database.rules.json, firestore.indexes.json, tests/rules/firestore.test.js, tests/rules/database.test.js | 52/52 emulator tests pass (46 Firestore, 6 RTDB); deployed to dev 2026-12-13 |
 | P3.8 | Auth: email sign-up/in, username claim, profile | P0 | P3.3b, P3.4 | [ ] | — | |
-| P3.9 | Supabase Free project + private `chat-media` bucket | P0 | — | [!] | — | Blocked: owner creates a free Supabase account and a personal access token |
-| P3.10 | Edge Functions `media-url` and `notify` (Firebase ID token verify, Firestore REST, FCM v1) + tests | P0 | P3.9, P3.11 | [ ] | — | Code can be written now; deploy needs P3.9 |
-| P3.11 | Firebase service account key stored only as a Supabase secret | P0 | P3.9 | [!] | — | Needs owner approval to create the key |
+| P3.9 | Supabase Free project + private `chat-media` bucket | P0 | — | [x] | supabase/config.toml, supabase/migrations/20261213000000_chat_media_and_notify.sql | Project `chat-dev` (ref `rgsqetlqpqfcnjpjiqzm`, eu-west-1, Free) in org FreeComp; migration applied via Management API; bucket private, 50 MB cap, 19 MIME types; RLS on both tables |
+| P3.10 | Edge Functions `media-url` and `notify` | P0 | P3.9, P3.11 | [/] | supabase/functions/**, tests/rules/edge.e2e.mjs | Deployed. Policy unit tests 4/4; live e2e 11/11 (auth, membership, type/size limits, private bucket, signed up/download, sender-only notify, dedupe). **Actual FCM delivery to a device not yet verified** (needs the app's token registration, Phase 8) |
+| P3.11 | Firebase service account key stored only as a Supabase secret | P0 | P3.9 | [x] | — | One key for `firebase-adminsdk-fbsvc` created via IAM API and written straight to Supabase secrets (`FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`); never on disk or in git |
 
 Environment notes:
 - Firebase emulator requires JDK 21+. A portable Temurin 21 lives in `%USERPROFILE%\.jdks\jdk-21.0.13.1+2`; set `JAVA_HOME` to it before `npm test` in `tests/rules`.
+- Supabase CLI token (scoped to `chat-dev`, expires 2026-12-20) is stored at `%USERPROFILE%\.config\chat-dev\supabase_token`, outside the repo. Renew it in Supabase › Account › Access Tokens.
+- Leftover e2e data on dev: test conversations `d_<uid>_<uid>` and one 1×1 PNG under `chat-media/`; test users are deleted by the script.
 - `android/gradle.properties` sets `kotlin.incremental=false` (cross-drive cache bug); `compileSdk = 37`, `minSdk = 23`, core library desugaring on.
 
 ## Phase 4 — Core messaging
@@ -90,8 +92,7 @@ Prod project · App Check enforce · release signing · backups · final build �
 
 | ID | Blocker | Needed from owner |
 |----|---------|-------------------|
-| B1 | Supabase Free account | Owner signs up at supabase.com (free, no card) and creates a personal access token |
-| B3 | Service account key for push | Owner approves creating one key for `khaledshahien-chat-dev`, stored only in Supabase secrets |
+| — | No open blockers | B1 (Supabase) and B3 (service account) resolved 2026-12-13 |
 | B2 | iOS push | Apple Developer account + APNs key (can be deferred; Android first) |
 
 ## Sequencing note
