@@ -30,7 +30,7 @@ Branch: `feat/realtime-chat-foundation`.
 | P3.1 | Rename app ID to `com.khaledshahien.chat` (Android, iOS, macOS, Linux) | P0 | P1.2 | [x] | android/app/build.gradle.kts, MainActivity.kt (moved), *.pbxproj, AppInfo.xcconfig, linux/CMakeLists.txt | grep finds no `com.example.chat`; debug APK builds |
 | P3.2a | Create Firebase project `khaledshahien-chat-dev` | P0 | — | [x] | .firebaserc | Created via CLI 2026-12-13 |
 | P3.2b | Upgrade project to Blaze | P0 | P3.2a | [!] | — | Blocked: needs owner to link billing (Chrome extension not connected; payment entry is owner-only) |
-| P3.3 | Register Android + iOS apps (`flutterfire configure`) | P0 | P3.1 | [x] | lib/firebase_options_dev.dart, android/app/google-services.json, ios/Runner/GoogleService-Info.plist | Apps registered; APK builds with google-services plugin |
+| P3.3 | Register Android + iOS apps (`flutterfire configure`) | P0 | P3.1 | [x] | lib/firebase_options_dev.dart, android/app/google-services.json | Apps registered; APK builds. iOS `GoogleService-Info.plist` not written on Windows — iOS init uses `firebase_options_dev.dart`; re-run on macOS before an iOS build |
 | P3.3b | Enable APIs; create Firestore + RTDB (europe-west1); email/password auth | P0 | P3.2a | [x] | firebase.json | Firestore + RTDB ACTIVE; `firebase deploy --only auth` enabled email/password |
 | P3.3c | Google sign-in provider | P1 | P3.3b | [ ] | — | Needs OAuth support email + SHA fingerprints |
 | P3.3d | Cloud Storage default bucket | P0 | P3.2b | [!] | storage.rules | New default buckets require Blaze |
