@@ -58,6 +58,18 @@ abstract final class BlockPolicy {
     for (final uid in current.difference(wanted)) uid: null,
   };
 
+  /// Shown instead of a group message, reply quote or chat-list preview from someone I blocked.
+  static const hiddenMessage = 'Message from someone you blocked';
+
+  /// In a group, content from someone I blocked is collapsed for me (they can still post; the
+  /// other members see it as usual). Direct chats never get here: the rules stop the message.
+  static bool hides({
+    required bool isGroup,
+    required String senderId,
+    required String me,
+    required Set<String> blocked,
+  }) => isGroup && senderId != me && blocked.contains(senderId);
+
   /// Typers minus people I blocked (their typing stays hidden from me in every chat).
   static List<String> visibleTypers(List<String> typers, Set<String> blocked) =>
       blocked.isEmpty

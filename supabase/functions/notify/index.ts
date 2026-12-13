@@ -65,11 +65,18 @@ Deno.serve(handle(async (req) => {
   const now = Date.now();
 
   for (const recipient of recipients) {
-    const [member, settingsDoc, devices] = await Promise.all([
+    const [member, settingsDoc, devices, block] = await Promise.all([
       getDoc(`conversations/${conversationId}/members/${recipient}`),
       getDoc(`users/${recipient}`),
       listDocs(`users/${recipient}/devices`),
+      getDoc(`blocks/${recipient}_${uid}`),
     ]);
+    // Someone who blocked the sender is never pushed their messages, mentions included
+    // (in a direct chat the rules already stop the message; this covers shared groups).
+    if (block) {
+      skipped++;
+      continue;
+    }
     // Mentions break through a mute, as users expect.
     if (isMuted(member, now) && !mentions.includes(recipient)) {
       skipped++;

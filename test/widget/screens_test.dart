@@ -13,6 +13,7 @@ import 'package:chat/features/conversations/presentation/conversation_providers.
 import 'package:chat/features/conversations/presentation/conversations_screen.dart';
 import 'package:chat/features/profile/domain/profile.dart';
 import 'package:chat/features/profile/presentation/profile_providers.dart';
+import 'package:chat/features/safety/presentation/safety_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,22 @@ void main() {
           unreadCountProvider.overrideWith((ref, key) async => key.conversationId == 'c2' ? 3 : 0),
         ];
 
+    testWidgets('a group whose last message is from someone I blocked hides it', (tester) async {
+      ConversationListItem group(String id, String sender) => ConversationListItem(
+            conversation: Conversation(id: id, type: ConversationType.group, name: 'Team $id', memberIds: ['me', 'u1', 'u2'], typingKey: 'k', lastActivityAt: now,
+                lastMessage: LastMessage(id: 'm', senderId: sender, type: 'text', preview: 'secret plan')),
+            state: MemberState(conversationId: id, uid: 'me', role: 'member', lastReadAt: now),
+          );
+      await tester.pumpWidget(app(const ConversationsScreen(), [
+        ...overrides([group('g1', 'u1'), group('g2', 'u2')]),
+        blockedUidsProvider.overrideWithValue(const AsyncData({'u1'})),
+      ]));
+      await tester.pumpAndSettle();
+      expect(find.text('Message from someone you blocked'), findsOneWidget);
+      expect(find.text('User: secret plan'), findsOneWidget, reason: 'u2 is not blocked');
+      expect(find.textContaining('secret plan'), findsOneWidget);
+    });
+
     testWidgets('shows empty state', (tester) async {
       await tester.pumpWidget(app(const ConversationsScreen(), overrides(const [])));
       await tester.pump();
@@ -133,6 +150,26 @@ void main() {
       expect(find.bySemanticsLabel('Read'), findsOneWidget);
       expect(find.text('hi'), findsNWidgets(2));
       expect(find.text('This message was deleted'), findsOneWidget);
+    });
+
+    testWidgets('a reply quoting someone I blocked shows a placeholder', (tester) async {
+      const m = Message(id: '1', senderId: 'u2', type: MessageType.text, text: 'agreed',
+          replyTo: ReplyRef(messageId: '0', senderId: 'u1', preview: 'secret plan'));
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Column(children: [
+        MessageBubble(message: m, mine: false, hideReply: true),
+        MessageBubble(message: m, mine: false),
+      ]))));
+      expect(find.text('Message from someone you blocked'), findsOneWidget);
+      expect(find.text('secret plan'), findsOneWidget);
+      expect(find.text('agreed'), findsNWidgets(2));
+    });
+
+    testWidgets('a collapsed message from someone I blocked can be shown', (tester) async {
+      var shown = 0;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: BlockedMessageBubble(onShow: () => shown++))));
+      expect(find.text('Message from someone you blocked'), findsOneWidget);
+      await tester.tap(find.text('Show'));
+      expect(shown, 1);
     });
   });
 }

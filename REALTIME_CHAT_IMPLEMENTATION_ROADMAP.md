@@ -150,8 +150,14 @@ Environment notes:
   people I blocked is filtered out on my side; the blocker's composer is closed, so they send none.
   Denied presence reads are retried every 20 s, so a lifted block or privacy change reappears
   without reopening the chat. Verified live 2026-12-13.
-- Known gaps: blocks do not stop messages or typing inside a shared group (a blocked member still
-  sees the blocker typing there); no moderation tooling or report retention job yet.
+- [x] Blocks in shared groups: the blocked person can still post (one member cannot silence
+  another for the whole group), but for the blocker their messages collapse to "Message from
+  someone you blocked · Show" (Show lasts for the current visit), reply quotes of their messages
+  and a chat-list preview of their last message are hidden too, and `notify` skips anyone who
+  blocked the sender, mentions included. The block dialog says so. Verified live 2026-12-14.
+- Known gaps: the blocked person still sees the blocker's typing and messages in a shared group
+  (by design: they are not told about the block); no moderation tooling or report retention job
+  yet.
 - [ ] Rate limits · "my contacts" privacy option. Presence privacy settings: done in Phase 7.
 
 ## Phase 10 — UI/UX

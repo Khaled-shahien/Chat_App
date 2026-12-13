@@ -24,7 +24,9 @@ Future<bool> confirmAndBlock(
       title: Text('Block $name?'),
       content: const Text(
         'Neither of you will be able to send messages in your direct chat, and they '
-        'cannot start a new chat with you or add you to groups. They are not told.',
+        'cannot start a new chat with you or add you to groups. In groups you share, '
+        'their messages are collapsed for you and you get no notifications from them. '
+        'They are not told.',
       ),
       actions: [
         TextButton(

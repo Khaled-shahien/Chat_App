@@ -42,6 +42,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
 
+  /// Group messages from blocked people that I chose to show on this visit.
+  final _revealed = <String>{};
+
   /// The voice recorder bar is showing in place of the composer.
   bool _recording = false;
   String? _lastMarkedId;
@@ -151,7 +154,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               key: const Key('pickDocument'),
               leading: const Icon(Icons.insert_drive_file_outlined),
               title: const Text('Document'),
-              subtitle: const Text('PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB'),
+              subtitle: const Text(
+                'PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB',
+              ),
               onTap: () => Navigator.pop(sheet, 'document'),
             ),
             ListTile(
@@ -546,6 +551,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         .value
                         ?.displayName;
                   }
+                  final isGroup = conversation?.isGroup ?? false;
+                  final blocked =
+                      ref.watch(blockedUidsProvider).value ?? const <String>{};
+                  if (!_revealed.contains(m.id) &&
+                      BlockPolicy.hides(
+                        isGroup: isGroup,
+                        senderId: m.senderId,
+                        me: me,
+                        blocked: blocked,
+                      )) {
+                    return Column(
+                      children: [
+                        if (showDay)
+                          _DayChip(label: daySeparator(m.createdAt!)),
+                        BlockedMessageBubble(
+                          key: Key('blocked_${m.id}'),
+                          onShow: () => setState(() => _revealed.add(m.id)),
+                        ),
+                      ],
+                    );
+                  }
+                  final reply = m.replyTo;
                   return Column(
                     children: [
                       if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
@@ -557,6 +584,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           status: mine ? m.statusFor(othersRead) : null,
                           senderName: senderName,
                           onImageTap: () => _openImage(m),
+                          hideReply:
+                              reply != null &&
+                              BlockPolicy.hides(
+                                isGroup: isGroup,
+                                senderId: reply.senderId,
+                                me: me,
+                                blocked: blocked,
+                              ),
                         ),
                       ),
                     ],

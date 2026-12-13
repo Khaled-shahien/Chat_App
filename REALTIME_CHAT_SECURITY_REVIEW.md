@@ -23,6 +23,7 @@ each row gets a test reference when Phase 9/12 verifies it._
 | Escalating group role | Role changes rule-checked: admins promote members, only owner demotes admins, owner role only via atomic transfer | tests/rules ✔ |
 | Posting in admin-only group | Rule reads `permissions.send` and caller role | tests/rules ✔ |
 | Messaging a blocker | Rules check both block directions for direct chats, chat creation and group adds | tests/rules ✔ |
+| Harassment inside a shared group | A block cannot stop someone posting to a group others are in, so for the blocker their messages, reply quotes and list preview are collapsed, and `notify` reads `blocks/{recipient}_{sender}` with the service account and sends no push (mentions included). The blocked person is not told | widget tests, live: push sent before the block, skipped after, other member unaffected ✔ |
 | Media access by non-members | Private Supabase bucket; signed URLs issued only after membership check | edge function tests (pending) |
 | Oversized / wrong-type uploads | Edge function validates size/type before issuing an upload URL; bucket has size and MIME limits | pending |
 | Covert recording | Microphone is used only after the user taps record, with a visible timer and red dot; permission requested at that moment, never at start-up; temp file deleted after upload or discard | code review, live check ✔ |

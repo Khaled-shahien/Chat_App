@@ -82,6 +82,16 @@ void main() {
       expect(BlockPolicy.mirrorUpdate({}, {}), isEmpty);
     });
 
+    test('only group content from someone I blocked is hidden', () {
+      bool hides(bool group, String sender) =>
+          BlockPolicy.hides(isGroup: group, senderId: sender, me: 'me', blocked: {'b'});
+      expect(hides(true, 'b'), isTrue);
+      expect(hides(true, 'c'), isFalse);
+      expect(hides(true, 'me'), isFalse);
+      expect(hides(false, 'b'), isFalse, reason: 'direct chats are stopped by the rules instead');
+      expect(BlockPolicy.hides(isGroup: true, senderId: 'b', me: 'me', blocked: const {}), isFalse);
+    });
+
     test('typing from people I blocked is hidden', () {
       expect(BlockPolicy.visibleTypers(['a', 'b', 'c'], {'b'}), ['a', 'c']);
       expect(BlockPolicy.visibleTypers(['a'], {}), ['a']);

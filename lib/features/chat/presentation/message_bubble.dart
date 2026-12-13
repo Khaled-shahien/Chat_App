@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/document_message.dart';
+import '../../safety/domain/safety.dart';
 import 'location_message.dart';
 import '../../media/presentation/voice_message.dart';
 import '../domain/message.dart';
@@ -17,9 +18,13 @@ class MessageBubble extends StatelessWidget {
     this.status,
     this.senderName,
     this.onImageTap,
+    this.hideReply = false,
   });
 
   final VoidCallback? onImageTap;
+
+  /// The quoted message is from someone I blocked: show a placeholder instead of its text.
+  final bool hideReply;
 
   final Message message;
   final bool mine;
@@ -43,7 +48,9 @@ class MessageBubble extends StatelessWidget {
     final voice = deleted
         ? null
         : message.attachments.where((a) => a.isAudio).firstOrNull;
-    final location = deleted || message.type != MessageType.location ? null : message.location;
+    final location = deleted || message.type != MessageType.location
+        ? null
+        : message.location;
     final document = deleted || message.type != MessageType.file
         ? null
         : message.attachments.where((a) => a.isDocument).firstOrNull;
@@ -85,11 +92,16 @@ class MessageBubble extends StatelessWidget {
                   ),
                 ),
               if (message.replyTo != null)
-                _ReplyPreview(reply: message.replyTo!, color: fg),
+                _ReplyPreview(
+                  reply: message.replyTo!,
+                  color: fg,
+                  hidden: hideReply,
+                ),
               if (image != null)
                 ChatImage(attachment: image, onTap: onImageTap),
               if (voice != null) VoiceNoteBody(attachment: voice, color: fg),
-              if (document != null) DocumentBody(attachment: document, color: fg),
+              if (document != null)
+                DocumentBody(attachment: document, color: fg),
               if (location != null) LocationBody(location: location, color: fg),
               if (deleted || text.isNotEmpty)
                 Padding(
@@ -252,10 +264,15 @@ class StatusIcon extends StatelessWidget {
 }
 
 class _ReplyPreview extends StatelessWidget {
-  const _ReplyPreview({required this.reply, required this.color});
+  const _ReplyPreview({
+    required this.reply,
+    required this.color,
+    this.hidden = false,
+  });
 
   final ReplyRef reply;
   final Color color;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -270,6 +287,45 @@ class _ReplyPreview extends StatelessWidget {
       ),
       color: color.withValues(alpha: 0.06),
     ),
-    child: Text(reply.preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+    child: Text(
+      hidden ? BlockPolicy.hiddenMessage : reply.preview,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: hidden ? const TextStyle(fontStyle: FontStyle.italic) : null,
+    ),
   );
+}
+
+/// A group message from someone I blocked, collapsed to one line; Show reveals it for this
+/// visit only.
+class BlockedMessageBubble extends StatelessWidget {
+  const BlockedMessageBubble({super.key, required this.onShow});
+
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.block, size: 16, color: scheme.outline),
+            const SizedBox(width: 6),
+            Text(
+              BlockPolicy.hiddenMessage,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.outline,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+            TextButton(onPressed: onShow, child: const Text('Show')),
+          ],
+        ),
+      ),
+    );
+  }
 }

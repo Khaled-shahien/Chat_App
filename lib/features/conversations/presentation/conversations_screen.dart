@@ -154,8 +154,18 @@ class ConversationTile extends ConsumerWidget {
     } else {
       senderPrefix = '';
     }
+    final hiddenLast =
+        last != null &&
+        BlockPolicy.hides(
+          isGroup: c.isGroup,
+          senderId: last.senderId,
+          me: me,
+          blocked: ref.watch(blockedUidsProvider).value ?? const {},
+        );
     final preview = last == null
         ? (c.isGroup ? 'Group created' : 'Say hello 👋')
+        : hiddenLast
+        ? BlockPolicy.hiddenMessage
         : '$senderPrefix${last.preview}';
     final typers = BlockPolicy.visibleTypers(
       ref.watch(typingUsersProvider(c.typingKey)).value ?? const [],
