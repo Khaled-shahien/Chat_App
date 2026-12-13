@@ -1,0 +1,9 @@
+# Supabase project for chat media (Storage) and push sending (Edge Functions). See ADR-001.
+project_id = "chat-dev"
+
+[functions.media-url]
+# Callers authenticate with a Firebase ID token, verified inside the function.
+verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
