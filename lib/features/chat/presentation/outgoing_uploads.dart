@@ -1,0 +1,160 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/failure.dart';
+import '../../../core/firebase_providers.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../media/presentation/media_providers.dart';
+import '../domain/message.dart';
+import 'chat_providers.dart';
+
+/// An image the user picked, already resized on device.
+class PickedImage {
+  const PickedImage({
+    required this.bytes,
+    required this.fileName,
+    required this.mime,
+    this.width,
+    this.height,
+  });
+
+  final Uint8List bytes;
+  final String fileName;
+  final String mime;
+  final int? width;
+  final int? height;
+}
+
+/// An image waiting to become a message: uploading, or failed and waiting for a retry.
+class OutgoingUpload {
+  const OutgoingUpload({
+    required this.messageId,
+    required this.image,
+    this.caption,
+    this.replyTo,
+    this.progress = 0,
+    this.error,
+  });
+
+  final String messageId;
+  final PickedImage image;
+  final String? caption;
+  final ReplyRef? replyTo;
+  final double progress;
+
+  /// Non-null when the upload failed; the bubble offers a retry.
+  final Object? error;
+
+  OutgoingUpload copyWith({double? progress, Object? error, bool clearError = false}) => OutgoingUpload(
+        messageId: messageId,
+        image: image,
+        caption: caption,
+        replyTo: replyTo,
+        progress: progress ?? this.progress,
+        error: clearError ? null : (error ?? this.error),
+      );
+}
+
+/// Upload-first media sending for one conversation. The message is written only after the
+/// bytes are stored, so recipients never see a message whose file is missing. Kept alive
+/// so uploads continue when the user leaves the chat screen.
+class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
+  OutgoingUploads(this.conversationId);
+
+  final String conversationId;
+
+  @override
+  List<OutgoingUpload> build() => const [];
+
+  /// Validates and queues [images]; the caption goes on the first one. Returns the number
+  /// rejected client-side (too large / unsupported) so the UI can say so.
+  int enqueue(List<PickedImage> images, {String? caption, ReplyRef? replyTo}) {
+    var rejected = 0;
+    var first = true;
+    for (final img in images.take(MediaPolicy.maxImagesPerSend)) {
+      if (img.bytes.length > MediaPolicy.maxImageBytes) {
+        rejected++;
+        continue;
+      }
+      final upload = OutgoingUpload(
+        messageId: ref.read(idGeneratorProvider)(),
+        image: img,
+        caption: first ? caption : null,
+        replyTo: first ? replyTo : null,
+      );
+      first = false;
+      state = [...state, upload];
+      unawaited(_run(upload));
+    }
+    return rejected;
+  }
+
+  void retry(String messageId) {
+    final u = state.where((u) => u.messageId == messageId).firstOrNull;
+    if (u == null || u.error == null) return;
+    _replace(u.copyWith(progress: 0, clearError: true));
+    unawaited(_run(u));
+  }
+
+  void cancel(String messageId) => state = [for (final u in state) if (u.messageId != messageId) u];
+
+  void _replace(OutgoingUpload next) => state = [
+        for (final u in state)
+          if (u.messageId == next.messageId) next else u,
+      ];
+
+  OutgoingUpload? _current(String id) => state.where((u) => u.messageId == id).firstOrNull;
+
+  Future<void> _run(OutgoingUpload u) async {
+    final media = ref.read(mediaRepositoryProvider);
+    final img = u.image;
+    try {
+      final ticket = await media.requestUpload(
+        conversationId: conversationId,
+        messageId: u.messageId,
+        fileName: img.fileName,
+        contentType: img.mime,
+        size: img.bytes.length,
+      );
+      var lastShown = 0.0;
+      await media.upload(ticket, img.bytes, contentType: img.mime, onProgress: (p) {
+        final cur = _current(u.messageId);
+        // Throttle state updates to whole-percent steps.
+        if (cur != null && p - lastShown >= 0.02) {
+          lastShown = p;
+          _replace(cur.copyWith(progress: p));
+        }
+      });
+      ref.read(localMediaProvider.notifier).put(ticket.path, img.bytes);
+      final attachment = Attachment(
+        storagePath: ticket.path,
+        mime: img.mime,
+        size: img.bytes.length,
+        width: img.width,
+        height: img.height,
+      );
+      final commit = ref.read(messageRepositoryProvider).sendImage(
+            conversationId: conversationId,
+            senderId: ref.read(currentUidProvider),
+            messageId: u.messageId,
+            attachment: attachment,
+            caption: u.caption,
+            replyTo: u.replyTo,
+          );
+      // The local write shows the real message at once; drop the placeholder.
+      cancel(u.messageId);
+      final notify = ref.read(notifyClientProvider);
+      unawaited(commit
+          .then((_) => notify.notify(conversationId: conversationId, messageId: u.messageId))
+          .catchError((Object _) => false));
+    } catch (e) {
+      final cur = _current(u.messageId);
+      if (cur != null) _replace(cur.copyWith(error: AppFailure.from(e)));
+    }
+  }
+}
+
+final outgoingUploadsProvider =
+    NotifierProvider.family<OutgoingUploads, List<OutgoingUpload>, String>(OutgoingUploads.new);

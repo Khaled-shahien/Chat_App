@@ -12,8 +12,12 @@ import '../../conversations/presentation/conversation_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/message.dart';
+import '../../media/presentation/chat_image.dart';
+import '../../media/presentation/image_picking.dart';
+import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'message_bubble.dart';
+import 'outgoing_uploads.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -76,6 +80,67 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
   }
 
+  Future<void> _attach() async {
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const Key('pickGallery'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.pop(sheet, 'gallery'),
+            ),
+            ListTile(
+              key: const Key('pickCamera'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Camera'),
+              onTap: () => Navigator.pop(sheet, 'camera'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final PickResult picked;
+    try {
+      final picking = ImagePicking();
+      picked = source == 'camera' ? await picking.fromCamera() : await picking.fromGallery();
+    } catch (e) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not open photos.')));
+      return;
+    }
+    if (picked.skipped > 0) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('${picked.skipped} file(s) skipped: unsupported type.')),
+      );
+    }
+    if (picked.images.isEmpty || !mounted) return;
+    final caption = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ImageSendScreen(images: picked.images)),
+    );
+    if (caption == null || !mounted) return;
+    final rejected = ref.read(outgoingUploadsProvider(widget.conversationId).notifier).enqueue(
+          picked.images,
+          caption: caption,
+          replyTo: _replyTo,
+        );
+    if (rejected > 0) {
+      messenger.showSnackBar(SnackBar(content: Text('$rejected photo(s) larger than 15 MB were not sent.')));
+    }
+    setState(() => _replyTo = null);
+  }
+
+  void _openImage(Message m) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ImageViewerScreen(attachment: m.attachments.first, caption: m.text),
+        ),
+      );
+
   void _markReadIfNeeded(List<Message> messages, String me) {
     final newest = messages.where((m) => !m.pending).firstOrNull;
     if (newest == null || newest.id == _lastMarkedId || newest.senderId == me) return;
@@ -99,7 +164,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 setState(() => _replyTo = ReplyRef(
                       messageId: m.id,
                       senderId: m.senderId,
-                      preview: MessagePolicy.preview(m.text ?? ''),
+                      preview: MessagePolicy.preview(
+                        m.type == MessageType.image ? MediaPolicy.previewFor(m.text) : (m.text ?? ''),
+                      ),
                     ));
               },
             ),
@@ -125,6 +192,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final conversation = conversationAsync.value;
     final members = ref.watch(conversationMembersProvider(widget.conversationId)).value ?? [];
     final messages = ref.watch(chatMessagesProvider(widget.conversationId));
+    // Newest first, to sit at the bottom of the reversed list above the latest message.
+    final uploads = ref.watch(outgoingUploadsProvider(widget.conversationId)).reversed.toList();
     final otherId = conversation == null || conversation.isGroup ? null : conversation.otherMember(me);
     final title = conversation == null
         ? ''
@@ -179,7 +248,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         children: [
           Expanded(
             child: switch (messages) {
-              AsyncData(:final value) when value.isEmpty => Center(
+              AsyncData(:final value) when value.isEmpty && uploads.isEmpty => Center(
                   child: Text('No messages yet. Say hello 👋',
                       style: TextStyle(color: Theme.of(context).colorScheme.outline)),
                 ),
@@ -187,8 +256,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   controller: _scroll,
                   reverse: true,
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: value.length,
-                  itemBuilder: (context, i) {
+                  itemCount: uploads.length + value.length,
+                  itemBuilder: (context, index) {
+                    if (index < uploads.length) {
+                      final u = uploads[index];
+                      final notifier = ref.read(outgoingUploadsProvider(widget.conversationId).notifier);
+                      return UploadBubble(
+                        upload: u,
+                        onRetry: () => notifier.retry(u.messageId),
+                        onCancel: () => notifier.cancel(u.messageId),
+                      );
+                    }
+                    final i = index - uploads.length;
                     final m = value[i];
                     final older = i + 1 < value.length ? value[i + 1] : null;
                     final showDay = m.createdAt != null &&
@@ -208,6 +287,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                             mine: mine,
                             status: mine ? m.statusFor(othersRead) : null,
                             senderName: senderName,
+                            onImageTap: () => _openImage(m),
                           ),
                         ),
                       ],
@@ -224,6 +304,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               replyTo: _replyTo,
               onCancelReply: () => setState(() => _replyTo = null),
               onSend: _send,
+              onAttach: _attach,
             )
           else if (conversation != null || removed)
             _ClosedComposer(
@@ -271,8 +352,11 @@ class _Composer extends StatelessWidget {
     required this.controller,
     required this.onSend,
     required this.onCancelReply,
+    required this.onAttach,
     this.replyTo,
   });
+
+  final VoidCallback onAttach;
 
   final TextEditingController controller;
   final VoidCallback onSend;
@@ -303,6 +387,12 @@ class _Composer extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                IconButton(
+                  key: const Key('attach'),
+                  tooltip: 'Send photo',
+                  onPressed: onAttach,
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                ),
                 Expanded(
                   child: TextField(
                     key: const Key('composer'),

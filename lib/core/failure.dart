@@ -57,6 +57,23 @@ final class NetworkFailure extends AppFailure {
   const NetworkFailure(super.message);
 }
 
+enum MediaFailureKind { tooLarge, unsupportedType, rateLimited, notFound, uploadFailed }
+
+/// Errors from the `media-url` Edge Function or the signed upload itself.
+final class MediaFailure extends AppFailure {
+  const MediaFailure(super.message, this.kind);
+
+  final MediaFailureKind kind;
+
+  factory MediaFailure.fromStatus(int status) => MediaFailure('http $status', switch (status) {
+        413 => MediaFailureKind.tooLarge,
+        415 => MediaFailureKind.unsupportedType,
+        429 => MediaFailureKind.rateLimited,
+        404 => MediaFailureKind.notFound,
+        _ => MediaFailureKind.uploadFailed,
+      });
+}
+
 final class UnknownFailure extends AppFailure {
   const UnknownFailure(super.message);
 }
@@ -74,5 +91,10 @@ String describeFailure(Object error) => switch (AppFailure.from(error)) {
         'No connection. Check your internet.',
       UsernameTakenFailure() => 'That username is taken.',
       PermissionFailure() => 'You are not allowed to do that.',
+      MediaFailure(kind: MediaFailureKind.tooLarge) => 'That file is too large.',
+      MediaFailure(kind: MediaFailureKind.unsupportedType) => 'That file type is not supported.',
+      MediaFailure(kind: MediaFailureKind.rateLimited) => 'Too many uploads. Wait a minute.',
+      MediaFailure(kind: MediaFailureKind.notFound) => 'That file is no longer available.',
+      MediaFailure() => 'Upload failed. Check your connection.',
       _ => 'Something went wrong. Please try again.',
     };

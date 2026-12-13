@@ -1,6 +1,9 @@
 // Throwaway bot users for manual app checks against the dev project.
 //   node bots.e2e.mjs create            -> two bots with profiles (saved to .e2e-bots.json, git-ignored)
 //   node bots.e2e.mjs send <i> <cid> <text> -> bot i sends a message to conversation cid, then notify
+//   node bots.e2e.mjs send-image <i> <cid> <file.jpg> [caption] -> upload via media-url, then message
+//   node bots.e2e.mjs fetch-image <i> <cid> -> download the newest image as a member would
+//   (<cid> may be latest-group or latest-direct)
 //   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -25,6 +28,27 @@ async function session(fn) {
   } finally {
     await deleteApp(app);
   }
+}
+
+const FUNCTIONS = 'https://rgsqetlqpqfcnjpjiqzm.supabase.co/functions/v1';
+
+async function resolveTarget(db, uid, cid) {
+  if (cid !== 'latest-group' && cid !== 'latest-direct') return cid;
+  const want = cid === 'latest-group' ? 'group' : 'direct';
+  const q = query(collection(db, 'conversations'), where('memberIds', 'array-contains', uid),
+    orderBy('lastActivityAt', 'desc'), limit(10));
+  const hit = (await getDocs(q)).docs.find((d) => d.data().type === want);
+  if (!hit) throw new Error(`bot is in no ${want} conversation`);
+  return hit.id;
+}
+
+async function callFn(user, name, body) {
+  const res = await fetch(`${FUNCTIONS}/${name}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await user.getIdToken()}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
 }
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -58,14 +82,7 @@ if (cmd === 'create') {
   const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
   await session(async (auth, db) => {
     const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
-    let target = cid;
-    if (cid === 'latest-group') {
-      const q = query(collection(db, 'conversations'), where('memberIds', 'array-contains', user.uid),
-        orderBy('lastActivityAt', 'desc'), limit(10));
-      const groups = (await getDocs(q)).docs.filter((d) => d.data().type === 'group');
-      if (!groups.length) throw new Error('bot is in no group');
-      target = groups[0].id;
-    }
+    const target = await resolveTarget(db, user.uid, cid);
     const mid = randomBytes(16).toString('hex');
     const b = writeBatch(db);
     b.set(doc(db, `conversations/${target}/messages/${mid}`), {
@@ -88,6 +105,53 @@ if (cmd === 'create') {
       body: JSON.stringify({ conversationId: target, messageId: mid }),
     });
     console.log('sent; notify', res.status, await res.text());
+  });
+} else if (cmd === 'send-image') {
+  const [i, cid, file, caption] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  const bytes = readFileSync(file);
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const mid = randomBytes(16).toString('hex');
+    const t = await callFn(user, 'media-url', {
+      action: 'upload', conversationId: target, messageId: mid, fileName: 'bot.jpg',
+      contentType: 'image/jpeg', size: bytes.length,
+    });
+    if (t.status !== 200) throw new Error(`upload url ${t.status}`);
+    const up = await fetch(t.body.uploadUrl, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: bytes });
+    if (!up.ok) throw new Error(`upload ${up.status}`);
+    const preview = caption ? `📷 ${caption}` : '📷 Photo';
+    const b = writeBatch(db);
+    b.set(doc(db, `conversations/${target}/messages/${mid}`), {
+      senderId: user.uid, type: 'image', createdAt: serverTimestamp(),
+      attachments: [{ storagePath: t.body.path, mime: 'image/jpeg', size: bytes.length, width: 1200, height: 800 }],
+      ...(caption ? { text: caption } : {}),
+    });
+    b.update(doc(db, 'conversations', target), {
+      lastActivityAt: serverTimestamp(),
+      lastMessage: { id: mid, senderId: user.uid, type: 'image', preview, createdAt: serverTimestamp() },
+    });
+    b.update(doc(db, `conversations/${target}/members/${user.uid}`), { lastReadAt: serverTimestamp() });
+    await b.commit();
+    const n = await callFn(user, 'notify', { conversationId: target, messageId: mid });
+    console.log('image sent', t.body.path, '; notify', n.status, JSON.stringify(n.body));
+  });
+} else if (cmd === 'fetch-image') {
+  const [i, cid] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(20));
+    const m = (await getDocs(q)).docs.map((d) => d.data()).find((d) => d.type === 'image');
+    if (!m) throw new Error('no image message');
+    const a = m.attachments[0];
+    const r = await callFn(user, 'media-url', { action: 'download', path: a.storagePath });
+    if (r.status !== 200) throw new Error(`download url ${r.status}`);
+    const got = Buffer.from(await (await fetch(r.body.url)).arrayBuffer());
+    console.log(JSON.stringify({ caption: m.text ?? null, path: a.storagePath, mime: a.mime, size: a.size,
+      width: a.width, height: a.height, downloaded: got.length, jpeg: got[0] === 0xff && got[1] === 0xd8 }));
   });
 } else if (cmd === 'cleanup') {
   if (!existsSync(FILE)) process.exit(0);

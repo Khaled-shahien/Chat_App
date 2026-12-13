@@ -1,3 +1,7 @@
+import 'attachment.dart';
+
+export 'attachment.dart';
+
 enum MessageType { text, image, voice, file, location, system }
 
 /// Delivery lifecycle shown on my own messages (REALTIME_CHAT_ARCHITECTURE.md §4).
@@ -23,6 +27,7 @@ class Message {
     this.replyTo,
     this.forwarded = false,
     this.pending = false,
+    this.attachments = const [],
   });
 
   final String id;
@@ -36,6 +41,7 @@ class Message {
   final bool deletedForEveryone;
   final ReplyRef? replyTo;
   final bool forwarded;
+  final List<Attachment> attachments;
 
   /// True while the write has not been acknowledged by the server.
   final bool pending;

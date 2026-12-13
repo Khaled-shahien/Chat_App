@@ -21,6 +21,10 @@ class FirestoreMessageRepository implements MessageRepository {
       deletedForEveryone: data['deletedForEveryone'] as bool? ?? false,
       forwarded: data['forwarded'] as bool? ?? false,
       pending: d.metadata.hasPendingWrites,
+      attachments: [
+        for (final a in data['attachments'] as List? ?? const [])
+          if (a is Map<String, dynamic>) Attachment.fromMap(a),
+      ],
       replyTo: reply == null
           ? null
           : ReplyRef(
@@ -46,13 +50,57 @@ class FirestoreMessageRepository implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+  }) =>
+      _send(
+        conversationId: conversationId,
+        senderId: senderId,
+        messageId: messageId,
+        type: 'text',
+        fields: {'text': text},
+        preview: MessagePolicy.preview(text),
+        replyTo: replyTo,
+      );
+
+  @override
+  Future<void> sendImage({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Attachment attachment,
+    String? caption,
+    ReplyRef? replyTo,
+  }) {
+    final text = caption == null ? null : MessagePolicy.normalizeText(caption);
+    return _send(
+      conversationId: conversationId,
+      senderId: senderId,
+      messageId: messageId,
+      type: 'image',
+      fields: {
+        'attachments': [attachment.toMap()],
+        'text': ?text,
+      },
+      preview: MessagePolicy.preview(MediaPolicy.previewFor(text)),
+      replyTo: replyTo,
+    );
+  }
+
+  /// Message + conversation summary + my read watermark in one batch (required by the rules).
+  Future<void> _send({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required String type,
+    required Map<String, Object> fields,
+    required String preview,
+    ReplyRef? replyTo,
   }) {
     final conv = _db.doc('conversations/$conversationId');
     final batch = _db.batch()
       ..set(conv.collection('messages').doc(messageId), {
         'senderId': senderId,
-        'type': 'text',
-        'text': text,
+        'type': type,
+        ...fields,
         'createdAt': FieldValue.serverTimestamp(),
         'clientCreatedAt': Timestamp.now(),
         if (replyTo != null)
@@ -67,8 +115,8 @@ class FirestoreMessageRepository implements MessageRepository {
         'lastMessage': {
           'id': messageId,
           'senderId': senderId,
-          'type': 'text',
-          'preview': MessagePolicy.preview(text),
+          'type': type,
+          'preview': preview,
           'createdAt': FieldValue.serverTimestamp(),
         },
       })

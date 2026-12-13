@@ -71,8 +71,19 @@ Environment notes:
   deletion). Needs an account-deletion flow (Phase 9).
 
 ## Phase 6 — Media
-Unified attachment pipeline · images (compress, multi, viewer) · voice (record, waveform, player,
-speed) · documents/PDF · location · upload retry — all `[ ]`.
+- [x] Attachment pipeline: upload first via `media-url` signed URL, then the message batch, so no
+  message ever points at a missing file. Per-conversation upload queue that survives leaving the chat.
+- [x] Images: gallery (up to 10) or camera, resized on device (long edge 1600, quality 80), caption
+  on the first photo, upload progress, "Not sent" with retry/discard, bubble with signed-URL loading
+  (URL cached until 5 min before expiry), sender sees own bytes without re-downloading, zoomable
+  full-screen viewer. Verified live on the emulator 2026-12-13.
+- [ ] Voice (record, waveform, player, speed) · documents/PDF · location
+- [ ] Thumbnails (`thumbPath`) and on-disk image cache; today images are cached in memory only
+- Known gap: if an upload reaches storage but its response is lost, a retry with the same message
+  id gets 409 (object already exists). The user can discard and resend; a proper fix is upsert or a
+  new id on retry.
+- Known gap: discarded or deleted messages leave their object in `chat-media` (no cleanup job on
+  the free tier yet).
 
 ## Phase 7 — Presence & delivery
 RTDB sessions + mirror function · privacy-filtered presence · typing · delivered/read watermarks ·

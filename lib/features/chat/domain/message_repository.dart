@@ -13,4 +13,14 @@ abstract interface class MessageRepository {
     required String text,
     ReplyRef? replyTo,
   });
+
+  /// Same as [sendText] for an already-uploaded image with an optional caption.
+  Future<void> sendImage({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Attachment attachment,
+    String? caption,
+    ReplyRef? replyTo,
+  });
 }

@@ -22,7 +22,7 @@ projects cannot create a Cloud Storage bucket. Media storage and the trusted pus
 | Blocks | Directional docs `blocks/{blocker}_{blocked}` written by the blocker; rules check both directions. |
 | Presence | Realtime Database read directly: `/status/{uid}/sessions/*` (online = any session) and `/lastSeen/{uid}`, both via `onDisconnect`. Visibility via `/privacy/{uid}` (`everyone` / `nobody`). No Firestore mirror. |
 | Typing | RTDB `/typing/{typingKey}/{uid}`. `typingKey` is a random ≥22-char secret stored on the conversation, readable only by members, so only members can find the node. |
-| Media | Supabase Storage, private bucket. Upload and download only through short-lived **signed URLs** issued by a Supabase Edge Function after it verifies the Firebase ID token and conversation membership (Firestore REST). |
+| Media | Supabase Storage, private bucket. Upload and download only through short-lived **signed URLs** issued by a Supabase Edge Function after it verifies the Firebase ID token and conversation membership (Firestore REST). Client order: resize on device → request upload URL → PUT bytes → write the message batch → notify. The message is written only after the bytes are stored. |
 | Push | Supabase Edge Function `notify`, called by the sender's app after a message commits. It verifies the Firebase ID token, re-reads the message and conversation from Firestore with a service account, checks sender, recency, mutes and privacy preference, and sends FCM HTTP v1. Idempotent per message id. Service account key lives only in Supabase secrets. |
 
 **Accepted limitations (documented, not hidden):**

@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:chat/core/failure.dart';
+import 'package:chat/features/media/presentation/media_providers.dart';
 import 'package:chat/features/auth/domain/auth_repository.dart';
 import 'package:chat/features/auth/presentation/auth_providers.dart';
 import 'package:chat/features/auth/presentation/sign_in_screen.dart';
@@ -41,6 +45,7 @@ Widget app(Widget child, List<dynamic> overrides) =>
     ProviderScope(overrides: [...overrides], child: MaterialApp(home: child));
 
 void main() {
+  group('image bubble', imageBubbleTests);
   group('SignInScreen', () {
     testWidgets('validates input before calling the repository', (tester) async {
       final auth = FakeAuth();
@@ -129,5 +134,38 @@ void main() {
       expect(find.text('hi'), findsNWidgets(2));
       expect(find.text('This message was deleted'), findsOneWidget);
     });
+  });
+}
+
+class SeededLocalMedia extends LocalMedia {
+  SeededLocalMedia(this.seed);
+  final Map<String, Uint8List> seed;
+  @override
+  Map<String, Uint8List> build() => seed;
+}
+
+// 1x1 transparent PNG.
+final onePixelPng = Uint8List.fromList(base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+
+void imageBubbleTests() {
+  testWidgets('image message renders photo and caption, and is tappable', (tester) async {
+    var taps = 0;
+    final m = Message(
+      id: '1',
+      senderId: 'me',
+      type: MessageType.image,
+      text: 'sunset',
+      createdAt: DateTime(2026, 1, 1, 9),
+      attachments: const [Attachment(storagePath: 'c/1/a.png', mime: 'image/png', size: 68, width: 1, height: 1)],
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [localMediaProvider.overrideWith(() => SeededLocalMedia({'c/1/a.png': onePixelPng}))],
+      child: MaterialApp(home: Scaffold(body: MessageBubble(message: m, mine: true, onImageTap: () => taps++))),
+    ));
+    expect(find.bySemanticsLabel('Photo'), findsOneWidget);
+    expect(find.text('sunset'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Photo'));
+    expect(taps, 1);
   });
 }

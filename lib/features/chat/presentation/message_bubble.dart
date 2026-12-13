@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../media/presentation/chat_image.dart';
 import '../domain/message.dart';
+import 'outgoing_uploads.dart';
 
 /// One chat bubble. Mine align to the end, theirs to the start (RTL-aware).
 class MessageBubble extends StatelessWidget {
@@ -11,7 +13,10 @@ class MessageBubble extends StatelessWidget {
     required this.mine,
     this.status,
     this.senderName,
+    this.onImageTap,
   });
+
+  final VoidCallback? onImageTap;
 
   final Message message;
   final bool mine;
@@ -29,17 +34,27 @@ class MessageBubble extends StatelessWidget {
     final bg = mine ? scheme.primaryContainer : scheme.surfaceContainerHighest;
     final fg = mine ? scheme.onPrimaryContainer : scheme.onSurface;
     final deleted = message.deletedForEveryone;
+    final image = deleted
+        ? null
+        : message.attachments.where((a) => a.isImage).firstOrNull;
+    final text = message.text ?? '';
     final time = message.createdAt == null
         ? ''
         : DateFormat.Hm().format(message.createdAt!.toLocal());
 
     return Align(
-      alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+      alignment: mine
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+        ),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          padding: const EdgeInsets.fromLTRB(12, 8, 10, 6),
+          padding: image == null
+              ? const EdgeInsets.fromLTRB(12, 8, 10, 6)
+              : const EdgeInsets.fromLTRB(4, 4, 4, 6),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadiusDirectional.only(
@@ -55,30 +70,58 @@ class MessageBubble extends StatelessWidget {
               if (senderName != null)
                 Text(
                   senderName!,
-                  style: theme.textTheme.labelMedium?.copyWith(color: scheme.primary),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                  ),
                 ),
-              if (message.replyTo != null) _ReplyPreview(reply: message.replyTo!, color: fg),
-              Text(
-                deleted ? 'This message was deleted' : (message.text ?? ''),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: deleted ? fg.withValues(alpha: 0.6) : fg,
-                  fontStyle: deleted ? FontStyle.italic : null,
+              if (message.replyTo != null)
+                _ReplyPreview(reply: message.replyTo!, color: fg),
+              if (image != null)
+                ChatImage(attachment: image, onTap: onImageTap),
+              if (deleted || text.isNotEmpty)
+                Padding(
+                  padding: image == null
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.fromLTRB(8, 6, 6, 0),
+                  child: Text(
+                    deleted ? 'This message was deleted' : text,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: deleted ? fg.withValues(alpha: 0.6) : fg,
+                      fontStyle: deleted ? FontStyle.italic : null,
+                    ),
+                  ),
                 ),
-              ),
               const SizedBox(height: 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (message.editedAt != null && !deleted)
-                    Text('edited · ',
-                        style: theme.textTheme.labelSmall?.copyWith(color: fg.withValues(alpha: 0.6))),
-                  Text(time,
-                      style: theme.textTheme.labelSmall?.copyWith(color: fg.withValues(alpha: 0.6))),
-                  if (mine && status != null) ...[
-                    const SizedBox(width: 4),
-                    StatusIcon(status: status!, color: fg.withValues(alpha: 0.6), readColor: scheme.primary),
+              Padding(
+                padding: image == null
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (message.editedAt != null && !deleted)
+                      Text(
+                        'edited · ',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: fg.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    Text(
+                      time,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: fg.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    if (mine && status != null) ...[
+                      const SizedBox(width: 4),
+                      StatusIcon(
+                        status: status!,
+                        color: fg.withValues(alpha: 0.6),
+                        readColor: scheme.primary,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),
@@ -88,8 +131,72 @@ class MessageBubble extends StatelessWidget {
   }
 }
 
+/// My image that is still uploading (or failed), shown where the message will appear.
+class UploadBubble extends StatelessWidget {
+  const UploadBubble({
+    super.key,
+    required this.upload,
+    required this.onRetry,
+    required this.onCancel,
+  });
+
+  final OutgoingUpload upload;
+  final VoidCallback onRetry;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final caption = upload.caption?.trim() ?? '';
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+        ),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              UploadingImage(
+                upload: upload,
+                onRetry: onRetry,
+                onCancel: onCancel,
+              ),
+              if (caption.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 6, 2),
+                  child: Text(caption),
+                ),
+              if (upload.error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 6, 2),
+                  child: Text(
+                    'Not sent',
+                    style: TextStyle(color: scheme.error, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class StatusIcon extends StatelessWidget {
-  const StatusIcon({super.key, required this.status, required this.color, required this.readColor});
+  const StatusIcon({
+    super.key,
+    required this.status,
+    required this.color,
+    required this.readColor,
+  });
 
   final MessageStatus status;
   final Color color;
@@ -97,12 +204,25 @@ class StatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (status) {
-        MessageStatus.sending =>
-          Icon(Icons.schedule, size: 14, color: color, semanticLabel: 'Sending'),
-        MessageStatus.sent => Icon(Icons.check, size: 14, color: color, semanticLabel: 'Sent'),
-        MessageStatus.read =>
-          Icon(Icons.done_all, size: 14, color: readColor, semanticLabel: 'Read'),
-      };
+    MessageStatus.sending => Icon(
+      Icons.schedule,
+      size: 14,
+      color: color,
+      semanticLabel: 'Sending',
+    ),
+    MessageStatus.sent => Icon(
+      Icons.check,
+      size: 14,
+      color: color,
+      semanticLabel: 'Sent',
+    ),
+    MessageStatus.read => Icon(
+      Icons.done_all,
+      size: 14,
+      color: readColor,
+      semanticLabel: 'Read',
+    ),
+  };
 }
 
 class _ReplyPreview extends StatelessWidget {
@@ -113,14 +233,17 @@ class _ReplyPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          border: BorderDirectional(
-            start: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
-          ),
-          color: color.withValues(alpha: 0.06),
+    margin: const EdgeInsets.only(bottom: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      border: BorderDirectional(
+        start: BorderSide(
+          color: Theme.of(context).colorScheme.primary,
+          width: 3,
         ),
-        child: Text(reply.preview, maxLines: 2, overflow: TextOverflow.ellipsis),
-      );
+      ),
+      color: color.withValues(alpha: 0.06),
+    ),
+    child: Text(reply.preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+  );
 }
