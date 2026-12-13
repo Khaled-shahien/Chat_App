@@ -1,7 +1,6 @@
 # Real-Time Chat — Testing Report
 
-_No chat code exists yet, so no chat tests have been run. This file records results as phases
-complete; nothing is reported as passing until it has actually run._
+_Records results as phases complete; nothing is reported as passing until it has actually run._
 
 ## Planned test layers
 
@@ -18,4 +17,7 @@ complete; nothing is reported as passing until it has actually run._
 
 | Date | Phase | Suite | Result |
 |------|-------|-------|--------|
-| — | — | — | none yet |
+| 2026-12-13 | P3.6 | Firestore rules (`tests/rules`, emulator) | 26/26 pass: membership, sender spoofing, server timestamps, edit/delete windows, roles, counters, reactions, usernames, profiles, reports, blocks |
+| 2026-12-13 | P3.4 | `flutter analyze` | No issues |
+| 2026-12-13 | P3.4 | `flutter test` | 1/1 pass (theme) |
+| 2026-12-13 | P3.4 | `flutter build apk --debug` | Success |

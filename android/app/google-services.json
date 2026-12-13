@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "779721490987",
+    "project_id": "khaledshahien-chat-dev",
+    "storage_bucket": "khaledshahien-chat-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:779721490987:android:64be36069318f9ed5ce06e",
+        "android_client_info": {
+          "package_name": "com.khaledshahien.chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFTy7EmMSq89t4y9-QlZpp-uZ6ZhCSMMg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

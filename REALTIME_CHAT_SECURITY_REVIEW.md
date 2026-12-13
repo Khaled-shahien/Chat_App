@@ -14,18 +14,18 @@ each row gets a test reference when Phase 9/12 verifies it._
 
 | Threat | Control | Verified by |
 |--------|---------|-------------|
-| Reading others' conversations | Rules require member doc for conversation, messages, members, pins | rules tests (pending) |
-| Spoofing sender | `request.resource.data.senderId == request.auth.uid` | rules tests (pending) |
-| Editing others' messages | Update allowed only for sender; field allow-list; 15 min window | rules tests (pending) |
+| Reading others' conversations | Rules require member doc for conversation, messages, members, pins | tests/rules ✔ |
+| Spoofing sender | `request.resource.data.senderId == request.auth.uid` | tests/rules ✔ |
+| Editing others' messages | Update allowed only for sender; field allow-list; 15 min window | tests/rules ✔ |
 | Escalating group role | `members/*` writes only by callable functions that check caller role | function tests (pending) |
 | Posting in admin-only group | Rule reads `permissions.send` and caller role | rules tests (pending) |
-| Messaging a blocker | Rule checks `blocks/{pairId}` for direct chats; function rejects group adds | rules tests (pending) |
+| Messaging a blocker | Rule checks `blocks/{pairId}` for direct chats; function rejects group adds | tests/rules ✔ (direct); function pending |
 | Media access by non-members | Storage rules read Firestore membership via `firestore.exists` | storage rules tests (pending) |
 | Oversized / wrong-type uploads | Storage rules check `size` and `contentType` per path | storage rules tests (pending) |
-| Enumerating emails/phones | Only `profiles` is searchable; email lives in owner-only `users/{uid}` | rules tests (pending) |
+| Enumerating emails/phones | Only `profiles` is searchable; email lives in owner-only `users/{uid}` | tests/rules ✔ |
 | Spam / flooding | Rule-enforced minimum interval via `lastSentAt`; callable rate limits; reports | tests (pending) |
 | Forged notifications | FCM sent only from functions; no server keys in the app | code review |
-| Stolen FCM tokens | Device docs readable only by owner; tokens removed on sign-out | rules tests (pending) |
+| Stolen FCM tokens | Device docs readable only by owner; tokens removed on sign-out | tests/rules ✔ (read); sign-out cleanup pending |
 | Abuse of backend from scripts | App Check enforced in production | deployment checklist |
 | Secret leakage | `google-services.json` / `GoogleService-Info.plist` are app identifiers, not secrets; no service-account keys in repo; `.gitignore` covers `*.json` keys under `functions/` | repo scan |
 | Sensitive logging | Logger strips message text and tokens; Crashlytics custom keys never include content | code review |
