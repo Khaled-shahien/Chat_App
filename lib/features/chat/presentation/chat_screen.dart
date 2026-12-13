@@ -22,6 +22,7 @@ import 'message_bubble.dart';
 import 'outgoing_uploads.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
+import '../../safety/domain/safety.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -312,8 +313,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         : null;
     final typers = conversation == null || removed
         ? const <String>[]
-        : ref.watch(typingUsersProvider(conversation.typingKey)).value ??
-              const <String>[];
+        : BlockPolicy.visibleTypers(
+            ref.watch(typingUsersProvider(conversation.typingKey)).value ??
+                const <String>[],
+            ref.watch(blockedUidsProvider).value ?? const {},
+          );
     final typingLabel = TypingPolicy.label([
       for (final uid in typers)
         ref.watch(profileProvider(uid)).value?.displayName.split(' ').first ??

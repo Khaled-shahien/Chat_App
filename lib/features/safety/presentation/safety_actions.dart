@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../presence/presentation/presence_providers.dart';
 import '../domain/safety.dart';
 import 'safety_providers.dart';
 
@@ -58,10 +59,17 @@ Future<void> unblock(
   required String name,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  final me = ref.read(currentUidProvider);
   try {
-    await ref
-        .read(safetyRepositoryProvider)
-        .unblock(ref.read(currentUidProvider), uid);
+    // Lift the presence block first, so the chat header can read their status as soon as the
+    // Firestore change below re-subscribes it. The mirror listener re-syncs if this fails.
+    try {
+      final remaining = {...?ref.read(blockedUidsProvider).value}..remove(uid);
+      await ref.read(presenceRepositoryProvider).syncBlocks(me, remaining);
+    } catch (_) {
+      // Not fatal: the mirror listener re-syncs after the Firestore change.
+    }
+    await ref.read(safetyRepositoryProvider).unblock(me, uid);
     _snack(messenger, '$name is unblocked.');
   } catch (e) {
     _snack(messenger, describeFailure(e));

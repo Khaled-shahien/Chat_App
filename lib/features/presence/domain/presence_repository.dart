@@ -12,6 +12,10 @@ abstract interface class PresenceRepository {
 
   Stream<Presence> watch(String uid);
 
+  /// Mirrors my Firestore block list into `blocks/{me}`, which the database rules use to hide
+  /// presence and last seen between me and the people I blocked (both ways).
+  Future<void> syncBlocks(String me, Set<String> blocked);
+
   Stream<PrivacySettings> watchPrivacy(String uid);
   Future<void> setPrivacy(String uid, PrivacySettings settings);
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/notifications/presentation/push_providers.dart';
 import '../features/presence/presentation/presence_providers.dart';
+import '../features/safety/presentation/safety_providers.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -57,6 +58,7 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
         unawaited(ref.read(presenceRepositoryProvider).connect(uid));
       }
     });
+    ref.watch(blockMirrorSyncProvider);
     return MaterialApp.router(
       title: 'Chat',
       debugShowCheckedModeBanner: false,

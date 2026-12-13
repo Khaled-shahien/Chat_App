@@ -12,6 +12,8 @@ import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/conversation.dart';
 import 'conversation_providers.dart';
+import '../../safety/domain/safety.dart';
+import '../../safety/presentation/safety_providers.dart';
 
 class ConversationsScreen extends ConsumerStatefulWidget {
   const ConversationsScreen({super.key});
@@ -155,8 +157,10 @@ class ConversationTile extends ConsumerWidget {
     final preview = last == null
         ? (c.isGroup ? 'Group created' : 'Say hello 👋')
         : '$senderPrefix${last.preview}';
-    final typers =
-        ref.watch(typingUsersProvider(c.typingKey)).value ?? const [];
+    final typers = BlockPolicy.visibleTypers(
+      ref.watch(typingUsersProvider(c.typingKey)).value ?? const [],
+      ref.watch(blockedUidsProvider).value ?? const {},
+    );
     final typing = TypingPolicy.label([
       for (final uid in typers)
         ref.watch(profileProvider(uid)).value?.displayName.split(' ').first ??

@@ -75,6 +75,17 @@ void main() {
     test('block id is blocker_blocked', () {
       expect(BlockPolicy.blockId('a', 'b'), 'a_b');
     });
+
+    test('mirror update adds new blocks, deletes lifted ones, and is empty when in sync', () {
+      expect(BlockPolicy.mirrorUpdate({'a', 'b'}, {'b', 'c'}), {'c': true, 'a': null});
+      expect(BlockPolicy.mirrorUpdate({'a'}, {'a'}), isEmpty);
+      expect(BlockPolicy.mirrorUpdate({}, {}), isEmpty);
+    });
+
+    test('typing from people I blocked is hidden', () {
+      expect(BlockPolicy.visibleTypers(['a', 'b', 'c'], {'b'}), ['a', 'c']);
+      expect(BlockPolicy.visibleTypers(['a'], {}), ['a']);
+    });
   });
 
   testWidgets('report sheet needs a reason, sends the report and can also block', (tester) async {

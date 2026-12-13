@@ -66,3 +66,31 @@ describe('typing', () => {
     await assertSucceeds(get(ref(rtdb('bob'), `typing/${TYPING_KEY}`)));
   });
 });
+
+describe('block mirror', () => {
+  it('only the blocker writes and reads their own block list', async () => {
+    await assertSucceeds(set(ref(rtdb('alice'), 'blocks/alice/bob'), true));
+    await assertFails(set(ref(rtdb('eve'), 'blocks/alice/eve'), true));
+    await assertFails(set(ref(rtdb('alice'), 'blocks/alice/alice'), true));
+    await assertFails(set(ref(rtdb('alice'), 'blocks/alice/bob'), 'yes'));
+    await assertSucceeds(get(ref(rtdb('alice'), 'blocks/alice')));
+    await assertFails(get(ref(rtdb('bob'), 'blocks/alice')), 'the blocked person cannot see the list');
+    await assertSucceeds(remove(ref(rtdb('alice'), 'blocks/alice/bob')));
+  });
+
+  it('a block hides presence and last seen in both directions, and only between those two', async () => {
+    await set(ref(rtdb('alice'), 'status/alice/sessions/s1'), session);
+    await set(ref(rtdb('bob'), 'status/bob/sessions/s1'), session);
+    await set(ref(rtdb('alice'), 'blocks/alice/bob'), true);
+
+    await assertFails(get(ref(rtdb('bob'), 'status/alice')), 'blocked person cannot see the blocker');
+    await assertFails(get(ref(rtdb('bob'), 'lastSeen/alice')));
+    await assertFails(get(ref(rtdb('alice'), 'status/bob')), 'blocker does not see the blocked person');
+    await assertFails(get(ref(rtdb('alice'), 'lastSeen/bob')));
+    await assertSucceeds(get(ref(rtdb('carol'), 'status/alice')), 'others are unaffected');
+    await assertSucceeds(get(ref(rtdb('alice'), 'status/alice')), 'own presence stays readable');
+
+    await remove(ref(rtdb('alice'), 'blocks/alice/bob'));
+    await assertSucceeds(get(ref(rtdb('bob'), 'status/alice')), 'unblock restores access');
+  });
+});

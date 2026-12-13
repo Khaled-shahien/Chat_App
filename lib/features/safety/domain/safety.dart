@@ -47,4 +47,23 @@ abstract final class BlockPolicy {
   /// Document id of a block, as the rules require: `{blocker}_{blocked}`.
   static String blockId(String blocker, String blocked) =>
       '${blocker}_$blocked';
+
+  /// Multi-path update that turns the Realtime Database mirror `blocks/{me}` from [current]
+  /// into [wanted]: `true` for new blocks, `null` (delete) for lifted ones. Empty when in sync.
+  static Map<String, Object?> mirrorUpdate(
+    Set<String> current,
+    Set<String> wanted,
+  ) => {
+    for (final uid in wanted.difference(current)) uid: true,
+    for (final uid in current.difference(wanted)) uid: null,
+  };
+
+  /// Typers minus people I blocked (their typing stays hidden from me in every chat).
+  static List<String> visibleTypers(List<String> typers, Set<String> blocked) =>
+      blocked.isEmpty
+      ? typers
+      : [
+          for (final t in typers)
+            if (!blocked.contains(t)) t,
+        ];
 }

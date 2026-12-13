@@ -113,8 +113,14 @@ Environment notes:
   their send is refused and shows "This message could not be sent." Verified live 2026-12-13.
 - [x] Report a person (chat menu) or a message (long-press), reason + optional note (≤500), with
   "also block". Create-only `reports/*`, unreadable from any client; reviewed in the Firebase console.
-- Known gaps: blocks do not hide presence or typing (RTDB rules cannot read Firestore blocks); they
-  do not stop messages inside a shared group; no moderation tooling or report retention job yet.
+- [x] A block also hides online / last seen both ways, enforced by the RTDB rules through a mirror
+  `blocks/{blocker}/{blocked}: true` that the app keeps in step with Firestore (written only by the
+  blocker; a false entry can only hide the writer and that one person from each other). Typing from
+  people I blocked is filtered out on my side; the blocker's composer is closed, so they send none.
+  Denied presence reads are retried every 20 s, so a lifted block or privacy change reappears
+  without reopening the chat. Verified live 2026-12-13.
+- Known gaps: blocks do not stop messages or typing inside a shared group (a blocked member still
+  sees the blocker typing there); no moderation tooling or report retention job yet.
 - [ ] Rate limits · "my contacts" privacy option. Presence privacy settings: done in Phase 7.
 
 ## Phase 10 — UI/UX

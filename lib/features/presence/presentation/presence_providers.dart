@@ -8,6 +8,7 @@ import '../../../core/backend_config.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../data/rtdb_presence_repository.dart';
 import '../domain/presence.dart';
+import '../../safety/presentation/safety_providers.dart';
 import '../domain/presence_repository.dart';
 
 final firebaseDatabaseProvider = Provider<FirebaseDatabase>(
@@ -19,7 +20,11 @@ final presenceRepositoryProvider = Provider<PresenceRepository>(
 );
 
 final presenceProvider = StreamProvider.autoDispose.family<Presence, String>(
-  (ref, uid) => ref.watch(presenceRepositoryProvider).watch(uid),
+  (ref, uid) {
+    // Re-subscribe at once when I block or unblock this person (the rules change what I may read).
+    ref.watch(blockedUidsProvider.select((b) => b.value?.contains(uid)));
+    return ref.watch(presenceRepositoryProvider).watch(uid);
+  },
 );
 
 final myPrivacyProvider = StreamProvider.autoDispose<PrivacySettings>(

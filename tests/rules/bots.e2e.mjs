@@ -213,14 +213,20 @@ if (cmd === 'create') {
   });
 } else if (cmd === 'block' || cmd === 'unblock') {
   const [i, cid] = args;
-  await asBot(i, async (user, db) => {
+  await asBot(i, async (user, db, rtdb) => {
     const { getDoc, setDoc, deleteDoc } = await import('firebase/firestore');
     const target = await resolveTarget(db, user.uid, cid);
     const c = (await getDoc(doc(db, 'conversations', target))).data();
     const other = c.memberIds.find((m) => m !== user.uid);
     const ref = doc(db, 'blocks', `${user.uid}_${other}`);
-    if (cmd === 'block') await setDoc(ref, { blocker: user.uid, blocked: other, createdAt: serverTimestamp() });
-    else await deleteDoc(ref);
+    // Same two writes as the app: Firestore block, then the RTDB mirror that hides presence.
+    if (cmd === 'block') {
+      await setDoc(ref, { blocker: user.uid, blocked: other, createdAt: serverTimestamp() });
+      await dbSet(dbRef(rtdb, `blocks/${user.uid}/${other}`), true);
+    } else {
+      await deleteDoc(ref);
+      await dbRemove(dbRef(rtdb, `blocks/${user.uid}/${other}`));
+    }
     console.log(cmd === 'block' ? 'blocked' : 'unblocked', other);
   });
 } else if (cmd === 'peek') {
@@ -248,6 +254,9 @@ if (cmd === 'create') {
       const rtdb = getDatabase(auth.app);
       await dbRemove(dbRef(rtdb, `privacy/${user.uid}`)).catch(() => {});
       await dbRemove(dbRef(rtdb, `lastSeen/${user.uid}`)).catch(() => {});
+      // Rules allow writes per entry only, so clear the mirror one child at a time.
+      const mirror = (await dbGet(dbRef(rtdb, `blocks/${user.uid}`)).catch(() => null))?.val() ?? {};
+      for (const other of Object.keys(mirror)) await dbRemove(dbRef(rtdb, `blocks/${user.uid}/${other}`));
       goOffline(rtdb);
       for (const b of (await getDocs(query(collection(db, 'blocks'), where('blocker', '==', user.uid)))).docs) {
         await deleteDoc(b.ref);

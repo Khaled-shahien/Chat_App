@@ -11,6 +11,7 @@
 > - `conversations/{cid}/members/{uid}`: adds `uid` (for the collection-group query) and `addedBy`.
 > - Messages: delete for everyone removes `text`, `attachments`, `location`, `mentions` in the same write.
 > - RTDB: `/privacy/{uid} {online, lastSeen}`, `/status/{uid}/sessions/{sid}`, `/lastSeen/{uid}`,
+  `/blocks/{blocker}/{blocked}: true` (client mirror of Firestore blocks, hides presence both ways),
 >   `/typing/{typingKey}/{uid}` (see `database.rules.json`).
 > - Media: Supabase Storage private bucket `chat-media`, object path `{cid}/{messageId}/{file}`;
 >   metadata in the Firestore message `attachments[].storagePath`.

@@ -6,14 +6,22 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/presence.dart';
 import '../domain/presence_repository.dart';
+import '../../safety/domain/safety.dart';
 
 /// Presence over Realtime Database, as laid out in database.rules.json:
 /// `/status/{uid}/sessions/{sid}` (online = any session), `/lastSeen/{uid}`, `/privacy/{uid}`,
 /// `/typing/{typingKey}/{uid}`. Disconnect cleanup runs on the server via `onDisconnect`.
 class RtdbPresenceRepository implements PresenceRepository {
-  RtdbPresenceRepository(this._db);
+  RtdbPresenceRepository(
+    this._db, {
+    this.retryHiddenAfter = const Duration(seconds: 20),
+  });
 
   final FirebaseDatabase _db;
+
+  /// A denied read (privacy "nobody" or a block) cancels the listener for good, so it is retried
+  /// on this timer; when the other person shows their status again or lifts a block, it reappears.
+  final Duration retryHiddenAfter;
   final _sid = List.generate(
     16,
     (_) => Random.secure().nextInt(36).toRadixString(36),
@@ -92,30 +100,40 @@ class RtdbPresenceRepository implements PresenceRepository {
   Stream<Presence> watch(String uid) {
     late final StreamController<Presence> c;
     var p = Presence.unknown;
-    final subs = <StreamSubscription<DatabaseEvent>>[];
+    StreamSubscription<DatabaseEvent>? status;
+    StreamSubscription<DatabaseEvent>? lastSeen;
+    final timers = <Timer>[];
     void emit(Presence next) {
       p = next;
       c.add(p);
     }
 
-    c = StreamController<Presence>(
-      onListen: () {
-        subs
-          ..add(
-            _db
-                .ref('status/$uid/sessions')
-                .onValue
-                .listen(
-                  (e) => emit(
-                    p.copyWith(online: e.snapshot.exists, onlineHidden: false),
-                  ),
-                  // Permission denied: they hide their online status.
-                  onError: (Object _) =>
-                      emit(p.copyWith(online: false, onlineHidden: true)),
-                ),
-          )
-          ..add(
-            _db.ref('lastSeen/$uid').onValue.listen((e) {
+    void retry(void Function() listen) {
+      if (c.hasListener) timers.add(Timer(retryHiddenAfter, listen));
+    }
+
+    void listenStatus() {
+      status = _db
+          .ref('status/$uid/sessions')
+          .onValue
+          .listen(
+            (e) => emit(
+              p.copyWith(online: e.snapshot.exists, onlineHidden: false),
+            ),
+            // Permission denied: they hide their online status, or one of us blocked the other.
+            onError: (Object _) {
+              emit(p.copyWith(online: false, onlineHidden: true));
+              retry(listenStatus);
+            },
+          );
+    }
+
+    void listenLastSeen() {
+      lastSeen = _db
+          .ref('lastSeen/$uid')
+          .onValue
+          .listen(
+            (e) {
               final v = e.snapshot.value;
               emit(
                 Presence(
@@ -126,13 +144,25 @@ class RtdbPresenceRepository implements PresenceRepository {
                       : null,
                 ),
               );
-            }, onError: (Object _) => emit(p.copyWith(lastSeenHidden: true))),
+            },
+            onError: (Object _) {
+              emit(p.copyWith(lastSeenHidden: true));
+              retry(listenLastSeen);
+            },
           );
+    }
+
+    c = StreamController<Presence>(
+      onListen: () {
+        listenStatus();
+        listenLastSeen();
       },
       onCancel: () async {
-        for (final s in subs) {
-          await s.cancel();
+        for (final t in timers) {
+          t.cancel();
         }
+        await status?.cancel();
+        await lastSeen?.cancel();
       },
     );
     return c.stream.distinct();
@@ -178,6 +208,19 @@ class RtdbPresenceRepository implements PresenceRepository {
             if (entry.value is int) entry.key.toString(): entry.value as int,
         };
       });
+
+  @override
+  Future<void> syncBlocks(String me, Set<String> blocked) async {
+    final ref = _db.ref('blocks/$me');
+    final snap = await ref.get();
+    final current = <String>{
+      if (snap.value case final Map<Object?, Object?> m)
+        ...m.keys.cast<String>(),
+    };
+    final update = BlockPolicy.mirrorUpdate(current, blocked);
+    // Per-child update: the rules grant writes on `blocks/{me}/{other}`, not on the parent.
+    if (update.isNotEmpty) await ref.update(update);
+  }
 
   @override
   Stream<int> serverTimeOffset() => _db
