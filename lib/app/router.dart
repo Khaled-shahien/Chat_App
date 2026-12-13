@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
@@ -11,6 +12,7 @@ import '../features/groups/presentation/add_members_screen.dart';
 import '../features/groups/presentation/create_group_screen.dart';
 import '../features/groups/presentation/group_info_screen.dart';
 import '../features/presence/presentation/privacy_screen.dart';
+import '../features/profile/domain/profile.dart';
 import '../features/profile/presentation/profile_providers.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
 import '../features/safety/presentation/blocked_users_screen.dart';
@@ -44,6 +46,19 @@ String? decideRedirect({
   return entry.contains(location) ? Routes.conversations : null;
 }
 
+/// Maps provider state to [decideRedirect].
+String? redirectFor({
+  required AsyncValue<AuthUser?> auth,
+  required AsyncValue<Profile?> profile,
+  required String location,
+}) => decideRedirect(
+  authLoading: auth.isLoading,
+  signedIn: auth.value != null,
+  profileLoading: profile.isLoading && !profile.hasValue,
+  hasProfile: profile.value != null,
+  location: location,
+);
+
 /// Bridges Riverpod auth/profile state into go_router refreshes without rebuilding it.
 class _RouterRefresh extends ChangeNotifier {
   void ping() => notifyListeners();
@@ -60,13 +75,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: Routes.splash,
     refreshListenable: refresh,
     redirect: (context, state) {
-      final auth = ref.read(authStateProvider);
-      final profile = ref.read(myProfileProvider);
-      return decideRedirect(
-        authLoading: auth.isLoading,
-        signedIn: auth.value != null,
-        profileLoading: profile.isLoading && !profile.hasValue,
-        hasProfile: profile.value != null,
+      return redirectFor(
+        auth: ref.read(authStateProvider),
+        profile: ref.read(myProfileProvider),
         location: state.matchedLocation,
       );
     },

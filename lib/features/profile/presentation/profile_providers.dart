@@ -11,11 +11,23 @@ final profileRepositoryProvider = Provider<ProfileRepository>(
 );
 
 /// Signed-in user's own profile; null until set up.
-final myProfileProvider = StreamProvider<Profile?>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(null);
-  return ref.watch(profileRepositoryProvider).watch(user.uid);
+/// The signed-in user's profile: loading until their own profile document answers.
+///
+/// Keyed by uid on purpose. A single stream provider that emitted null while signed out kept
+/// that null as its "previous value" when the user arrived, so a slow start looked like a
+/// user without a profile and flashed profile setup. Per-uid state starts empty instead.
+final myProfileProvider = Provider<AsyncValue<Profile?>>((ref) {
+  final auth = ref.watch(authStateProvider);
+  final uid = auth.value?.uid;
+  if (uid == null) {
+    return auth.isLoading ? const AsyncLoading() : const AsyncData(null);
+  }
+  return ref.watch(_profileOfUidProvider(uid));
 });
+
+final _profileOfUidProvider = StreamProvider.family<Profile?, String>(
+  (ref, uid) => ref.watch(profileRepositoryProvider).watch(uid),
+);
 
 /// Any user's public profile, cached per uid while in use.
 final profileProvider = StreamProvider.autoDispose.family<Profile?, String>(
