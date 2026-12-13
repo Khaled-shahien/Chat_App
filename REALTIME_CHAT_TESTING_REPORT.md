@@ -9,7 +9,7 @@ _Records results as phases complete; nothing is reported as passing until it has
 | Unit | `flutter_test`, fakes for repositories | CI + local |
 | Widget / golden | `flutter_test` | CI + local |
 | Security rules | `@firebase/rules-unit-testing` against emulators | CI + local |
-| Cloud Functions | `firebase-functions-test` + emulators | CI + local |
+| Edge Functions | Deno tests with mocked Firestore/FCM | local |
 | Integration | `integration_test` against emulators, two signed-in users | local device/emulator |
 | Push | Manual on a physical device (FCM cannot be fully emulated) | manual, documented |
 
@@ -21,3 +21,4 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-13 | P3.4 | `flutter analyze` | No issues |
 | 2026-12-13 | P3.4 | `flutter test` | 1/1 pass (theme) |
 | 2026-12-13 | P3.4 | `flutter build apk --debug` | Success |
+| 2026-12-13 | P3.6b | Rules v2 (Firestore 46 + RTDB 6, emulator) | 52/52 pass: direct/group creation, membership add/remove, roles, ownership transfer, permissions, summaries, blocks, presence privacy, typing keys |

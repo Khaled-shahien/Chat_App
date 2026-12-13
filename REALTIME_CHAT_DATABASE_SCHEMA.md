@@ -1,5 +1,22 @@
 # Real-Time Chat — Database Schema
 
+> **Free-tier revision (ADR-001).** Changes from the sections below:
+> - Removed: `presence/*` (Firestore mirror), `userConversations/*`, `rateLimits/*`,
+>   `users/{uid}/blocked/*`, `users/{uid}.email`, `users/{uid}.lastSentAt`, member `unreadCount`,
+>   Cloud Storage paths.
+> - `blocks/{blocker}_{blocked}`: `blocker`, `blocked`, `createdAt` — written by the blocker.
+> - `conversations/{cid}`: adds `typingKey` (random, ≥22 chars) and, for groups,
+>   `lastMembershipChange {action: add|remove, uid, by, at}`. `permissions` keys: `send`,
+>   `addMembers`, `editInfo` (`all`|`admins`).
+> - `conversations/{cid}/members/{uid}`: adds `uid` (for the collection-group query) and `addedBy`.
+> - Messages: delete for everyone removes `text`, `attachments`, `location`, `mentions` in the same write.
+> - RTDB: `/privacy/{uid} {online, lastSeen}`, `/status/{uid}/sessions/{sid}`, `/lastSeen/{uid}`,
+>   `/typing/{typingKey}/{uid}` (see `database.rules.json`).
+> - Media: Supabase Storage private bucket `chat-media`, object path `{cid}/{messageId}/{file}`;
+>   metadata in the Firestore message `attachments[].storagePath`.
+> - Indexes: `conversations (memberIds CONTAINS, lastActivityAt DESC)`; collection-group
+>   single-field index on `members.uid`.
+
 _Phase 2 · Firestore unless marked RTDB or Drift._ Timestamps are server timestamps unless noted.
 
 ## Firestore

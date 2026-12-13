@@ -1,8 +1,12 @@
 rules_version = '2';
 
-// Real-time chat — Firestore security rules (v1).
-// Model: REALTIME_CHAT_DATABASE_SCHEMA.md. Trusted writers (Cloud Functions, Admin SDK)
-// bypass these rules; everything here constrains untrusted clients.
+// Real-time chat — Firestore security rules (v2, free tier).
+//
+// The project runs on the Firebase Spark plan: there are no Cloud Functions, so every write
+// comes from an untrusted client and these rules are the only server-side enforcement.
+// Multi-document invariants (conversation + member docs) are enforced with getAfter /
+// existsAfter, which requires the client to make the related writes in a single batch.
+// Model: REALTIME_CHAT_DATABASE_SCHEMA.md.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,54 +14,59 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
     function isSelf(userId) { return signedIn() && uid() == userId; }
+    function data() { return request.resource.data; }
 
-    function conv(cid) { return get(/databases/$(database)/documents/conversations/$(cid)); }
-    // State after the current batch, so a direct chat and its member docs can be created atomically.
-    function convAfter(cid) { return getAfter(/databases/$(database)/documents/conversations/$(cid)); }
+    function convPath(cid) { return /databases/$(database)/documents/conversations/$(cid); }
+    function conv(cid) { return get(convPath(cid)); }
+    function convAfter(cid) { return getAfter(convPath(cid)); }
     function memberPath(cid, userId) {
       return /databases/$(database)/documents/conversations/$(cid)/members/$(userId);
     }
-    function isMember(cid) { return signedIn() && exists(memberPath(cid, uid())); }
-    function role(cid) { return get(memberPath(cid, uid())).data.role; }
-    function isAdmin(cid) { return isMember(cid) && role(cid) in ['owner', 'admin']; }
+    function msgPath(cid, mid) {
+      return /databases/$(database)/documents/conversations/$(cid)/messages/$(mid);
+    }
 
-    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    // Membership is the conversation's memberIds list. Member docs hold role + personal state.
+    function isMember(cid) { return signedIn() && uid() in conv(cid).data.memberIds; }
+    function roleOf(cid, userId) {
+      return exists(memberPath(cid, userId)) ? get(memberPath(cid, userId)).data.role : 'none';
+    }
+    function isAdmin(cid) { return isMember(cid) && roleOf(cid, uid()) in ['owner', 'admin']; }
+    function isOwner(cid) { return isMember(cid) && conv(cid).data.get('ownerId', '') == uid(); }
+    function groupAllows(cid, permission) {
+      return conv(cid).data.get('permissions', {}).get(permission, 'admins') == 'all' || isAdmin(cid);
+    }
+
+    // Blocks are directional docs `blocks/{blocker}_{blocked}`.
     function blockedBetween(a, b) {
-      return exists(/databases/$(database)/documents/blocks/$(pairId(a, b)));
-    }
-    function otherDirectMember(c) {
-      return c.data.memberIds[0] == uid() ? c.data.memberIds[1] : c.data.memberIds[0];
+      return exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
+          || exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
     }
 
-    function onlyChanges(keys) {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    function onlyChanges(keys) { return data().diff(resource.data).affectedKeys().hasOnly(keys); }
+    function isTypingKey(k) { return k is string && k.matches('^[A-Za-z0-9_-]{22,64}$'); }
+    function validPermissions(p) {
+      return p is map && p.keys().hasOnly(['send', 'addMembers', 'editInfo'])
+        && p.values().toSet().hasOnly(['all', 'admins']);
     }
 
     // ---------- users (private) ----------
     match /users/{userId} {
       allow read: if isSelf(userId);
       allow create: if isSelf(userId)
-        && request.resource.data.keys().hasOnly(['email', 'createdAt', 'settings', 'lastSentAt'])
-        && request.resource.data.createdAt == request.time;
-      allow update: if isSelf(userId) && onlyChanges(['settings', 'lastSentAt'])
-        && (!('lastSentAt' in request.resource.data) || request.resource.data.lastSentAt == request.time);
+        && data().keys().hasOnly(['createdAt', 'settings'])
+        && data().createdAt == request.time;
+      allow update: if isSelf(userId) && onlyChanges(['settings']);
       allow delete: if false;
 
       match /devices/{deviceId} {
         allow read, delete: if isSelf(userId);
         allow create, update: if isSelf(userId)
-          && request.resource.data.keys().hasOnly(
+          && data().keys().hasOnly(
                ['fcmToken', 'platform', 'appVersion', 'locale', 'activeConversationId', 'updatedAt'])
-          && request.resource.data.fcmToken is string
-          && request.resource.data.fcmToken.size() < 4096
-          && request.resource.data.updatedAt == request.time;
-      }
-
-      match /blocked/{blockedUid} {
-        allow read, delete: if isSelf(userId);
-        allow create: if isSelf(userId) && blockedUid != userId
-          && request.resource.data.keys().hasOnly(['createdAt'])
-          && request.resource.data.createdAt == request.time;
+          && data().fcmToken is string
+          && data().fcmToken.size() < 4096
+          && data().updatedAt == request.time;
       }
 
       match /starred/{id} {
@@ -73,113 +82,259 @@ service cloud.firestore {
     match /profiles/{userId} {
       allow read: if signedIn();
       allow create, update: if isSelf(userId)
-        && request.resource.data.keys().hasOnly(
+        && data().keys().hasOnly(
              ['displayName', 'username', 'usernameLower', 'searchName', 'photoUrl', 'bio', 'updatedAt'])
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() > 0
-        && request.resource.data.displayName.size() <= 60
-        && request.resource.data.usernameLower == request.resource.data.username.lower()
-        && exists(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower))
-        && get(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == userId
-        && (!('bio' in request.resource.data) || request.resource.data.bio.size() <= 140)
-        && request.resource.data.updatedAt == request.time;
+        && data().displayName is string
+        && data().displayName.size() > 0
+        && data().displayName.size() <= 60
+        && data().usernameLower == data().username.lower()
+        && existsAfter(/databases/$(database)/documents/usernames/$(data().usernameLower))
+        && getAfter(/databases/$(database)/documents/usernames/$(data().usernameLower)).data.uid == userId
+        && (!('bio' in data()) || data().bio.size() <= 140)
+        && data().updatedAt == request.time;
       allow delete: if false;
     }
 
-    // Username claims: unique by document id. Create-only; released by a function.
+    // Username claims: unique by document id. The owner can release their own claim.
     match /usernames/{name} {
       allow read: if signedIn();
       allow create: if signedIn()
         && name.matches('^[a-z0-9_]{3,20}$')
-        && request.resource.data.keys().hasOnly(['uid'])
-        && request.resource.data.uid == uid();
-      allow update, delete: if false;
+        && data().keys().hasOnly(['uid'])
+        && data().uid == uid();
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == uid();
     }
 
-    // Presence mirror and block pairs: written only by Cloud Functions.
-    match /presence/{userId} {
-      allow read: if signedIn()
-        && (resource.data.visibility == 'everyone' || isSelf(userId));
-      allow write: if false;
-    }
-    match /blocks/{pair} {
-      allow read: if signedIn() && pair.split('_').hasAny([uid()]);
-      allow write: if false;
+    // ---------- blocks ----------
+    match /blocks/{blockId} {
+      allow read: if signedIn() && resource.data.blocker == uid();
+      allow create: if signedIn()
+        && data().keys().hasOnly(['blocker', 'blocked', 'createdAt'])
+        && data().blocker == uid()
+        && data().blocked != uid()
+        && blockId == uid() + '_' + data().blocked
+        && data().createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.blocker == uid();
     }
 
-    // ---------- per-user conversation index (function-maintained) ----------
-    match /userConversations/{userId}/items/{cid} {
-      allow read: if isSelf(userId);
-      allow write: if false;
+    // ---------- personal member state across all conversations ----------
+    // Serves the collection-group query `members where uid == me` (one listener for the
+    // conversation list's pinned / archived / muted / lastReadAt state).
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == uid();
     }
 
     // ---------- conversations ----------
     match /conversations/{cid} {
-      // Direct chats are created by the client with a deterministic id so that two
-      // users can never end up with two conversations. Groups go through a callable.
-      allow read: if isMember(cid);
+      allow get: if isMember(cid);
+      allow list: if signedIn() && uid() in resource.data.memberIds;
+
       allow create: if signedIn()
-        && request.resource.data.type == 'direct'
-        && request.resource.data.memberIds.size() == 2
-        && uid() in request.resource.data.memberIds
-        && request.resource.data.memberIds[0] < request.resource.data.memberIds[1]
-        && cid == 'd_' + request.resource.data.memberIds[0] + '_' + request.resource.data.memberIds[1]
-        && request.resource.data.directKey == request.resource.data.memberIds[0] + '_' + request.resource.data.memberIds[1]
-        && !blockedBetween(request.resource.data.memberIds[0], request.resource.data.memberIds[1])
-        && request.resource.data.createdBy == uid()
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.keys().hasOnly(
-             ['type', 'directKey', 'memberIds', 'createdBy', 'createdAt', 'lastActivityAt']);
-      allow update, delete: if false; // summaries and group edits are function-only
+        && data().createdBy == uid()
+        && data().createdAt == request.time
+        && data().lastActivityAt == request.time
+        && isTypingKey(data().typingKey)
+        && (directCreate() || groupCreate());
+
+      // Direct chats: deterministic id so two users can never get two conversations.
+      function directCreate() {
+        return data().type == 'direct'
+          && data().keys().hasOnly(
+               ['type', 'directKey', 'memberIds', 'createdBy', 'createdAt', 'lastActivityAt', 'typingKey'])
+          && data().memberIds.size() == 2
+          && uid() in data().memberIds
+          && data().memberIds[0] < data().memberIds[1]
+          && cid == 'd_' + data().memberIds[0] + '_' + data().memberIds[1]
+          && data().directKey == data().memberIds[0] + '_' + data().memberIds[1]
+          && !blockedBetween(data().memberIds[0], data().memberIds[1])
+          && existsAfter(memberPath(cid, data().memberIds[0]))
+          && existsAfter(memberPath(cid, data().memberIds[1]));
+      }
+
+      // Groups start with the creator only; members are then added one per write so each
+      // addition can be checked against blocks.
+      function groupCreate() {
+        return data().type == 'group'
+          && data().keys().hasOnly(
+               ['type', 'name', 'description', 'photoUrl', 'ownerId', 'permissions', 'memberIds',
+                'createdBy', 'createdAt', 'lastActivityAt', 'typingKey'])
+          && data().memberIds == [uid()]
+          && data().ownerId == uid()
+          && data().name is string && data().name.size() > 0 && data().name.size() <= 80
+          && (!('description' in data()) || data().description.size() <= 500)
+          && validPermissions(data().permissions)
+          && getAfter(memberPath(cid, uid())).data.role == 'owner';
+      }
+
+      allow update: if isMember(cid) && (
+        summaryUpdate() || groupInfoUpdate() || permissionsUpdate()
+        || memberAdd() || memberRemove() || ownershipTransfer()
+      );
+      allow delete: if false;
+
+      // Sender refreshes the list preview in the same batch as the new message.
+      function summaryUpdate() {
+        return onlyChanges(['lastMessage', 'lastActivityAt'])
+          && data().lastActivityAt == request.time
+          && data().lastMessage.keys().hasOnly(['id', 'senderId', 'type', 'preview', 'createdAt'])
+          && data().lastMessage.senderId == uid()
+          && data().lastMessage.createdAt == request.time
+          && data().lastMessage.preview is string
+          && data().lastMessage.preview.size() <= 120
+          && !exists(msgPath(cid, data().lastMessage.id))
+          && existsAfter(msgPath(cid, data().lastMessage.id));
+      }
+
+      function groupInfoUpdate() {
+        return resource.data.type == 'group'
+          && onlyChanges(['name', 'description', 'photoUrl'])
+          && groupAllows(cid, 'editInfo')
+          && data().name is string && data().name.size() > 0 && data().name.size() <= 80
+          && (!('description' in data()) || data().description.size() <= 500);
+      }
+
+      function permissionsUpdate() {
+        return resource.data.type == 'group'
+          && onlyChanges(['permissions'])
+          && isAdmin(cid)
+          && validPermissions(data().permissions);
+      }
+
+      // Membership changes carry `lastMembershipChange` so rules (and clients rendering
+      // system lines) know exactly which uid was added or removed.
+      function changeOf(action) {
+        let c = data().lastMembershipChange;
+        return c.keys().hasOnly(['action', 'uid', 'by', 'at'])
+          && c.action == action && c.by == uid() && c.at == request.time && c.uid is string;
+      }
+
+      function memberAdd() {
+        let newId = data().lastMembershipChange.uid;
+        return resource.data.type == 'group'
+          && onlyChanges(['memberIds', 'lastMembershipChange'])
+          && changeOf('add')
+          && !(newId in resource.data.memberIds)
+          && data().memberIds == resource.data.memberIds.concat([newId])
+          && data().memberIds.size() <= 256
+          && groupAllows(cid, 'addMembers')
+          && !blockedBetween(uid(), newId)
+          && getAfter(memberPath(cid, newId)).data.role == 'member';
+      }
+
+      // A member leaves, or an admin removes a non-owner member. The owner must transfer
+      // ownership before leaving. The member doc is deleted in the same batch.
+      function memberRemove() {
+        let gone = data().lastMembershipChange.uid;
+        return resource.data.type == 'group'
+          && onlyChanges(['memberIds', 'lastMembershipChange'])
+          && changeOf('remove')
+          && gone in resource.data.memberIds
+          && data().memberIds == resource.data.memberIds.removeAll([gone])
+          && gone != resource.data.ownerId
+          && (gone == uid()
+              || (isAdmin(cid) && (roleOf(cid, gone) == 'member' || isOwner(cid))))
+          && !existsAfter(memberPath(cid, gone));
+      }
+
+      function ownershipTransfer() {
+        return resource.data.type == 'group'
+          && onlyChanges(['ownerId'])
+          && resource.data.ownerId == uid()
+          && data().ownerId in resource.data.memberIds
+          && data().ownerId != uid()
+          && getAfter(memberPath(cid, data().ownerId)).data.role == 'owner'
+          && getAfter(memberPath(cid, uid())).data.role == 'admin';
+      }
 
       match /members/{memberId} {
         allow read: if isMember(cid);
-        // The creator of a direct chat writes both member docs in the same batch.
+
         allow create: if signedIn()
-          && convAfter(cid).data.type == 'direct'
+          && data().uid == memberId
+          && data().joinedAt == request.time
+          && data().keys().hasOnly(['uid', 'role', 'joinedAt', 'addedBy'])
+          && data().addedBy == uid()
           && memberId in convAfter(cid).data.memberIds
-          && uid() in convAfter(cid).data.memberIds
-          && request.resource.data.role == 'member'
-          && request.resource.data.keys().hasOnly(['role', 'joinedAt'])
-          && request.resource.data.joinedAt == request.time;
-        // A member may change only their own personal list state and watermarks.
+          && (
+            // created together with a new conversation
+            (!exists(convPath(cid))
+              && convAfter(cid).data.createdBy == uid()
+              && data().role == (convAfter(cid).data.type == 'group' ? 'owner' : 'member'))
+            ||
+            // added to an existing group (memberAdd validates the conversation side)
+            (exists(convPath(cid))
+              && conv(cid).data.type == 'group'
+              && !(memberId in conv(cid).data.memberIds)
+              && data().role == 'member')
+          );
+
+        // Personal list state and watermarks: only the member themself.
         allow update: if isSelf(memberId) && isMember(cid)
           && onlyChanges(['lastReadAt', 'lastReadMessageId', 'lastDeliveredAt', 'mutedUntil',
-                          'pinned', 'archived', 'hiddenBefore', 'markedUnread']);
-        allow delete: if false; // leaving goes through a callable
+                          'pinned', 'archived', 'hiddenBefore', 'markedUnread'])
+          && (!('lastReadAt' in data()) || data().lastReadAt == request.time
+              || data().lastReadAt == resource.data.get('lastReadAt', null))
+          && (!('lastDeliveredAt' in data()) || data().lastDeliveredAt == request.time
+              || data().lastDeliveredAt == resource.data.get('lastDeliveredAt', null));
+
+        // Role changes by admins (never to or from owner here), or as part of a transfer.
+        allow update: if isAdmin(cid)
+          && conv(cid).data.type == 'group'
+          && onlyChanges(['role'])
+          && (
+            (memberId != uid()
+              && resource.data.role in ['admin', 'member']
+              && data().role in ['admin', 'member']
+              && (resource.data.role == 'member' || isOwner(cid)))
+            ||
+            (isOwner(cid) && convAfter(cid).data.ownerId == memberId && data().role == 'owner')
+            ||
+            (isOwner(cid) && memberId == uid() && convAfter(cid).data.ownerId != uid()
+              && data().role == 'admin')
+          );
+
+        // Deleted only as part of leaving / removal (memberRemove validates the rest).
+        allow delete: if isMember(cid)
+          && !(memberId in convAfter(cid).data.memberIds)
+          && (memberId == uid() || isAdmin(cid));
       }
 
       match /messages/{messageId} {
         allow read: if isMember(cid);
 
         allow create: if isMember(cid)
-          && request.resource.data.senderId == uid()
-          && request.resource.data.createdAt == request.time
-          && request.resource.data.type in ['text', 'image', 'voice', 'file', 'location']
-          && request.resource.data.keys().hasOnly(
+          && data().senderId == uid()
+          && data().createdAt == request.time
+          && data().type in ['text', 'image', 'voice', 'file', 'location']
+          && data().keys().hasOnly(
                ['senderId', 'type', 'text', 'attachments', 'location', 'replyTo', 'forwarded',
                 'mentions', 'createdAt', 'clientCreatedAt'])
-          && (!('text' in request.resource.data)
-              || (request.resource.data.text is string && request.resource.data.text.size() <= 4000))
-          && (!('attachments' in request.resource.data)
-              || (request.resource.data.attachments is list && request.resource.data.attachments.size() <= 10))
+          && (!('text' in data()) || (data().text is string && data().text.size() <= 4000))
+          && (!('attachments' in data())
+              || (data().attachments is list && data().attachments.size() <= 10))
+          && (!('mentions' in data()) || (data().mentions is list && data().mentions.size() <= 50))
           && canPost(cid);
 
-        // Edit text within 15 minutes, or delete for everyone within 1 hour.
+        // Edit text within 15 minutes, or delete for everyone within 1 hour. Deleting for
+        // everyone also clears the content in the same write.
         allow update: if isMember(cid)
           && resource.data.senderId == uid()
           && !resource.data.get('deletedForEveryone', false)
           && (
             (onlyChanges(['text', 'editedAt'])
               && resource.data.type == 'text'
-              && request.resource.data.text is string
-              && request.resource.data.text.size() > 0
-              && request.resource.data.text.size() <= 4000
-              && request.resource.data.editedAt == request.time
+              && data().text is string
+              && data().text.size() > 0
+              && data().text.size() <= 4000
+              && data().editedAt == request.time
               && request.time < resource.data.createdAt + duration.value(15, 'm'))
             ||
-            (onlyChanges(['deletedForEveryone'])
-              && request.resource.data.deletedForEveryone == true
+            (onlyChanges(['deletedForEveryone', 'text', 'attachments', 'location', 'mentions'])
+              && data().deletedForEveryone == true
+              && !('text' in data()) && !('attachments' in data())
+              && !('location' in data()) && !('mentions' in data())
               && request.time < resource.data.createdAt + duration.value(1, 'h'))
           );
         allow delete: if false;
@@ -187,43 +342,46 @@ service cloud.firestore {
         match /reactions/{reactorId} {
           allow read: if isMember(cid);
           allow create, update: if isSelf(reactorId) && isMember(cid)
-            && request.resource.data.keys().hasOnly(['emoji', 'updatedAt'])
-            && request.resource.data.emoji is string
-            && request.resource.data.emoji.size() <= 16
-            && request.resource.data.updatedAt == request.time;
+            && data().keys().hasOnly(['emoji', 'updatedAt'])
+            && data().emoji is string
+            && data().emoji.size() > 0
+            && data().emoji.size() <= 16
+            && data().updatedAt == request.time;
           allow delete: if isSelf(reactorId) && isMember(cid);
         }
       }
 
       match /pins/{messageId} {
         allow read: if isMember(cid);
-        allow create, delete: if isMember(cid)
-          && (conv(cid).data.type == 'direct' || isAdmin(cid));
+        allow create: if isMember(cid)
+          && (conv(cid).data.type == 'direct' || isAdmin(cid))
+          && exists(msgPath(cid, messageId))
+          && data().keys().hasOnly(['pinnedBy', 'pinnedAt'])
+          && data().pinnedBy == uid()
+          && data().pinnedAt == request.time;
+        allow delete: if isMember(cid) && (conv(cid).data.type == 'direct' || isAdmin(cid));
       }
     }
 
     function canPost(cid) {
       let c = conv(cid);
+      let other = c.data.memberIds[0] == uid() ? c.data.memberIds[1] : c.data.memberIds[0];
       return c.data.type == 'direct'
-        ? !blockedBetween(uid(), otherDirectMember(c))
-        : (c.data.get('permissions', {}).get('send', 'all') == 'all' || isAdmin(cid));
+        ? !blockedBetween(uid(), other)
+        : groupAllows(cid, 'send');
     }
 
-    // ---------- reports ----------
+    // ---------- reports (read in the Firebase console only) ----------
     match /reports/{reportId} {
       allow create: if signedIn()
-        && request.resource.data.reporterId == uid()
-        && request.resource.data.targetUid != uid()
-        && request.resource.data.reason in ['spam', 'harassment', 'inappropriate', 'impersonation', 'other']
-        && (!('note' in request.resource.data) || request.resource.data.note.size() <= 500)
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.keys().hasOnly(
+        && data().reporterId == uid()
+        && data().targetUid != uid()
+        && data().reason in ['spam', 'harassment', 'inappropriate', 'impersonation', 'other']
+        && (!('note' in data()) || data().note.size() <= 500)
+        && data().createdAt == request.time
+        && data().keys().hasOnly(
              ['reporterId', 'targetUid', 'conversationId', 'messageId', 'reason', 'note', 'createdAt']);
       allow read, update, delete: if false;
-    }
-
-    match /rateLimits/{userId} {
-      allow read, write: if false;
     }
   }
 }

@@ -1,8 +1,45 @@
 # Real-Time Chat — Architecture
 
-_Phase 2 · Status: approved design, not yet implemented._
+_Status: revised 2026-12-13 for a zero-cost stack. Sections marked **(superseded)** keep the
+original Blaze design for reference only._
 
-## 1. Backend selection
+## 0. ADR-001 — Zero-cost infrastructure (owner decision, 2026-12-13)
+
+**Constraint:** no paid plan and no payment method on any service.
+
+**Consequences:** Firebase stays on the **Spark** plan. Spark has no Cloud Functions and new
+projects cannot create a Cloud Storage bucket. Media storage and the trusted push sender move to
+**Supabase Free** (no card required). No other vendor is added.
+
+| Concern | Free-tier design |
+|---------|------------------|
+| Auth | Firebase Auth (email/password; Google later) |
+| Messages, conversations, groups | Firestore. **Every write is from the client and enforced only by security rules.** Multi-document invariants use batched writes checked with `getAfter`/`existsAfter`. |
+| Conversation summary | Sender updates `lastMessage` in the same batch as the message; rules require the message to be created in that batch. |
+| Unread counts | Not stored. Computed with a `count()` aggregation of messages newer than the member's `lastReadAt`, only for conversations whose `lastActivityAt` is newer. |
+| Per-user list state | Member docs carry `uid`; one collection-group listener `members where uid == me`. (`userConversations` index removed.) |
+| Groups and roles | Created client-side with the creator as sole owner; members added/removed one per batch with `lastMembershipChange {action, uid, by, at}` so rules can check block status, roles and permissions. |
+| Blocks | Directional docs `blocks/{blocker}_{blocked}` written by the blocker; rules check both directions. |
+| Presence | Realtime Database read directly: `/status/{uid}/sessions/*` (online = any session) and `/lastSeen/{uid}`, both via `onDisconnect`. Visibility via `/privacy/{uid}` (`everyone` / `nobody`). No Firestore mirror. |
+| Typing | RTDB `/typing/{typingKey}/{uid}`. `typingKey` is a random ≥22-char secret stored on the conversation, readable only by members, so only members can find the node. |
+| Media | Supabase Storage, private bucket. Upload and download only through short-lived **signed URLs** issued by a Supabase Edge Function after it verifies the Firebase ID token and conversation membership (Firestore REST). |
+| Push | Supabase Edge Function `notify`, called by the sender's app after a message commits. It verifies the Firebase ID token, re-reads the message and conversation from Firestore with a service account, checks sender, recency, mutes and privacy preference, and sends FCM HTTP v1. Idempotent per message id. Service account key lives only in Supabase secrets. |
+
+**Accepted limitations (documented, not hidden):**
+- Spark quotas: Firestore 50k reads / 20k writes / 20k deletes per day and 1 GiB stored; RTDB
+  100 simultaneous connections and 1 GB stored. Enough for development and a small pilot.
+- Supabase Free quotas apply to storage, egress and function invocations, and an inactive free
+  project is paused after about a week; it must be resumed from the Supabase dashboard.
+- Without server triggers, delete-for-everyone clears text but media files are removed by the
+  Edge Function on request, not automatically; account deletion is a client-driven flow.
+- Presence visibility supports `everyone` / `nobody`; `contacts` needs a server and is deferred.
+- Push depends on the sender's app calling `notify` after commit. If the sender goes offline
+  before the call, the message still syncs but that one notification is not sent; the outbox
+  retries the call when connectivity returns.
+- Rule evaluation stays within Firestore's limits (the expression limit is reached only on paths
+  that are denied anyway; covered by tests).
+
+## 1. Backend selection (superseded where it conflicts with ADR-001)
 
 | Criterion | Firebase | Supabase | Weight for this app |
 |-----------|----------|----------|---------------------|
@@ -16,7 +53,7 @@ _Phase 2 · Status: approved design, not yet implemented._
 | Flutter SDK | FlutterFire, first-party, very mature | supabase_flutter, mature | Equal |
 | Ops complexity | One vendor, serverless | One vendor + Firebase for FCM | **Firebase** |
 
-**Decision: Firebase (Blaze plan), owner-approved.** Two vendors are not combined. Search is
+**Original decision: Firebase (Blaze plan). Replaced by ADR-001 (Spark + Supabase Free).** Two vendors are not combined. Search is
 handled within Firestore's limits (§7).
 
 Services used: Firebase Auth, Cloud Firestore, Realtime Database (presence only), Cloud Storage,
@@ -52,7 +89,7 @@ Rules:
 - Presentation never touches Firestore directly; it goes through repositories via providers.
 - Every repository has an interface; tests use fakes or the Firebase emulator suite.
 
-## 3. Write path (sending a message)
+## 3. Write path (sending a message) (superseded where it conflicts with ADR-001)
 
 ```
 Composer ──► SendMessage use case
@@ -92,7 +129,7 @@ watermark approach (`lastDeliveredAt`). For groups, per-participant status is de
 watermarks with the message timestamp. Users with read receipts disabled don't publish
 `lastReadAt` to others (stored in a private subdoc; unread counters still work).
 
-## 5. Presence and typing
+## 5. Presence and typing (superseded where it conflicts with ADR-001)
 
 - Each app session writes `/status/{uid}/sessions/{sessionId}` in **Realtime Database** with
   `onDisconnect().remove()`. A user is online iff at least one session exists — correct across
@@ -105,7 +142,7 @@ watermarks with the message timestamp. Users with read receipts disabled don't p
   typing, removed on stop / leave / `onDisconnect`. Clients ignore entries older than 6 s.
   Never written to Firestore.
 
-## 6. Notifications
+## 6. Notifications (superseded where it conflicts with ADR-001)
 
 - Tokens: `users/{uid}/devices/{deviceId}` `{ fcmToken, platform, locale, updatedAt }`.
   Refreshed on `onTokenRefresh`; deleted on sign-out; invalid tokens pruned by the function when
@@ -139,7 +176,7 @@ watermarks with the message timestamp. Users with read receipts disabled don't p
 - Pagination: messages queried `orderBy(createdAt desc).limit(30)`, older pages via `startAfter`.
   Only the newest page has a live listener.
 
-## 9. Security model (summary — full detail in REALTIME_CHAT_SECURITY_REVIEW.md)
+## 9. Security model (summary — full detail in REALTIME_CHAT_SECURITY_REVIEW.md) (superseded where it conflicts with ADR-001)
 
 - Membership is the root of every rule: `exists(conversations/{cid}/members/{uid})`.
 - Message create: `senderId == auth.uid`, schema validated, sender may post (group setting),
@@ -163,7 +200,7 @@ watermarks with the message timestamp. Users with read receipts disabled don't p
 - Web/desktop clients: the domain and data layers are platform-neutral; media recording and FCM
   background handling are the mobile-specific pieces.
 
-## 11. Key dependencies (to be added in Phase 3)
+## 11. Key dependencies (to be added in Phase 3) (superseded where it conflicts with ADR-001)
 
 `firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_database`, `firebase_storage`,
 `firebase_messaging`, `firebase_app_check`, `firebase_crashlytics`, `cloud_functions`,

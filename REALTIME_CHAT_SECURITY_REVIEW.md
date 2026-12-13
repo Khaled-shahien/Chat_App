@@ -3,33 +3,36 @@
 _Phase 2 threat model and control plan. Controls are **designed, not yet implemented or tested**;
 each row gets a test reference when Phase 9/12 verifies it._
 
-## Trust boundaries
+## Trust boundaries (free-tier model, ADR-001)
 
-1. Flutter client — untrusted. Every write is validated by rules or functions.
-2. Firestore / RTDB / Storage security rules — first enforcement layer.
-3. Cloud Functions (Admin SDK) — trusted; sole writer of roles, counters, summaries, presence
-   mirror, blocks mirror, notifications.
+1. Flutter client — untrusted.
+2. Firestore and RTDB security rules — the **only** enforcement for data writes (no Cloud
+   Functions on Spark). Roles, membership, summaries and blocks are all rule-validated batches.
+3. Supabase Edge Functions — trusted; hold the Firebase service account (Supabase secret) and
+   are the only path to media (signed URLs) and FCM sending. They verify the caller's Firebase
+   ID token and membership on every call.
 
 ## Controls
 
 | Threat | Control | Verified by |
 |--------|---------|-------------|
+| Presence / typing snooping | RTDB rules: own sessions only, `nobody` hides status and last seen; typing nodes keyed by a member-only secret | tests/rules ✔ |
 | Reading others' conversations | Rules require member doc for conversation, messages, members, pins | tests/rules ✔ |
 | Spoofing sender | `request.resource.data.senderId == request.auth.uid` | tests/rules ✔ |
 | Editing others' messages | Update allowed only for sender; field allow-list; 15 min window | tests/rules ✔ |
-| Escalating group role | `members/*` writes only by callable functions that check caller role | function tests (pending) |
-| Posting in admin-only group | Rule reads `permissions.send` and caller role | rules tests (pending) |
-| Messaging a blocker | Rule checks `blocks/{pairId}` for direct chats; function rejects group adds | tests/rules ✔ (direct); function pending |
-| Media access by non-members | Storage rules read Firestore membership via `firestore.exists` | storage rules tests (pending) |
-| Oversized / wrong-type uploads | Storage rules check `size` and `contentType` per path | storage rules tests (pending) |
+| Escalating group role | Role changes rule-checked: admins promote members, only owner demotes admins, owner role only via atomic transfer | tests/rules ✔ |
+| Posting in admin-only group | Rule reads `permissions.send` and caller role | tests/rules ✔ |
+| Messaging a blocker | Rules check both block directions for direct chats, chat creation and group adds | tests/rules ✔ |
+| Media access by non-members | Private Supabase bucket; signed URLs issued only after membership check | edge function tests (pending) |
+| Oversized / wrong-type uploads | Edge function validates size/type before issuing an upload URL; bucket has size and MIME limits | pending |
 | Enumerating emails/phones | Only `profiles` is searchable; email lives in owner-only `users/{uid}` | tests/rules ✔ |
-| Spam / flooding | Rule-enforced minimum interval via `lastSentAt`; callable rate limits; reports | tests (pending) |
-| Forged notifications | FCM sent only from functions; no server keys in the app | code review |
+| Spam / flooding | Message size/field limits in rules; edge functions rate-limit per uid; reports. Per-message rate limiting in rules dropped (would double write cost) | partial |
+| Forged notifications | FCM sent only from the `notify` edge function, which re-reads the message server-side and checks sender == caller; no server keys in the app | pending |
 | Stolen FCM tokens | Device docs readable only by owner; tokens removed on sign-out | tests/rules ✔ (read); sign-out cleanup pending |
 | Abuse of backend from scripts | App Check enforced in production | deployment checklist |
-| Secret leakage | `google-services.json` / `GoogleService-Info.plist` are app identifiers, not secrets; no service-account keys in repo; `.gitignore` covers `*.json` keys under `functions/` | repo scan |
+| Secret leakage | `google-services.json` / `firebase_options_dev.dart` are app identifiers, not secrets; service-account key only in Supabase secrets; `.gitignore` blocks `*service-account*.json` | repo scan |
 | Sensitive logging | Logger strips message text and tokens; Crashlytics custom keys never include content | code review |
-| Lock-screen exposure | Per-user preview setting applied server-side when building the payload | function tests (pending) |
+| Lock-screen exposure | Per-user preview setting applied in `notify` when building the payload | pending |
 
 ## Encryption statement
 

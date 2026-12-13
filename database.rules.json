@@ -2,29 +2,46 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "privacy": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['online', 'lastSeen'])",
+        "online": {
+          ".validate": "newData.val() === 'everyone' || newData.val() === 'nobody'"
+        },
+        "lastSeen": {
+          ".validate": "newData.val() === 'everyone' || newData.val() === 'nobody'"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "status": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && (auth.uid === $uid || root.child('privacy').child($uid).child('online').val() !== 'nobody')",
         "sessions": {
           "$sessionId": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.hasChildren(['connectedAt', 'platform']) && newData.child('platform').isString() && newData.child('platform').val().length <= 16"
+            ".validate": "!newData.exists() || (newData.hasChildren(['connectedAt', 'platform']) && newData.child('platform').isString() && newData.child('platform').val().length <= 16 && newData.child('connectedAt').isNumber() && newData.child('connectedAt').val() <= now)"
           }
         }
       }
     },
-    "members": {
-      "$cid": {
-        ".read": false,
-        ".write": false
+    "lastSeen": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('privacy').child($uid).child('lastSeen').val() !== 'nobody')",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isNumber() && newData.val() <= now"
       }
     },
     "typing": {
-      "$cid": {
-        ".read": "auth != null && root.child('members').child($cid).child(auth.uid).val() === true",
+      "$typingKey": {
+        ".read": "auth != null && $typingKey.length >= 22",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && root.child('members').child($cid).child(auth.uid).val() === true",
-          ".validate": "!newData.exists() || newData.val() === now || (newData.isNumber() && newData.val() <= now)"
+          ".write": "auth != null && auth.uid === $uid && $typingKey.length >= 22",
+          ".validate": "!newData.exists() || (newData.isNumber() && newData.val() <= now)"
         }
       }
     }
