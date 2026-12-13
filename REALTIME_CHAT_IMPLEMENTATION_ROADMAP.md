@@ -65,13 +65,20 @@ Environment notes:
   (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
-- [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [ ] reactions ·
+- [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [ ]
   forwarding · pins · starred · search
 - [x] Edit: long-press › Edit on my own text message within 15 minutes (only once it reached
   the server). The composer switches to edit mode (banner with the original, Cancel, a check
   button, no attach). One batch writes the text and `editedAt` (server time) and, when it was the
   chat's last message, the list preview (new `summaryEdited` rule). Bubbles show "edited".
   Verified live 2026-12-14 (bot sees new text, `editedAt`, updated preview).
+- [x] Reactions: a `reactions: {uid: emoji}` map on the message (schema changed, user-approved
+  2026-12-14), so the open chat's message listener carries them at no extra reads. Long-press
+  shows 👍 ❤️ 😂 😮 😢 🙏 plus "+" for any keyboard emoji (one grapheme); tapping my current one
+  removes it. Chips under the bubble, mine highlighted; tapping them lists who reacted, and my
+  row removes mine. Reactions from people I blocked are left out. Verified live 2026-12-14.
+- Known gaps (reactions): no push for reactions; the chat list does not show them; a deleted
+  message keeps the map in Firestore (hidden in the app).
 - Known gaps (edit): no edit history; pushes already delivered and reply quotes keep the old
   text; mentions are not re-parsed on edit.
 - [x] Delete for everyone: long-press › Delete for everyone on my own message within 1 hour, with

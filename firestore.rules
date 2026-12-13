@@ -337,6 +337,15 @@ service cloud.firestore {
           && (!('accuracy' in l) || (l.accuracy is number && l.accuracy >= 0 && l.accuracy <= 100000));
       }
 
+      function validReactionChange() {
+        let before = resource.data.get('reactions', {});
+        let after = data().get('reactions', {});
+        return after is map
+          && after.diff(before).affectedKeys().hasOnly([uid()])
+          && (!(uid() in after)
+              || (after[uid()] is string && after[uid()].size() > 0 && after[uid()].size() <= 16));
+      }
+
       match /messages/{messageId} {
         allow read: if isMember(cid);
 
@@ -375,6 +384,13 @@ service cloud.firestore {
               && !('location' in data()) && !('mentions' in data())
               && request.time < resource.data.createdAt + duration.value(1, 'h'))
           );
+        // Any member who may post can set, change or remove their own reaction (one emoji
+        // under their uid in `reactions`), on any message that is not deleted.
+        allow update: if isMember(cid)
+          && onlyChanges(['reactions'])
+          && validReactionChange()
+          && !resource.data.get('deletedForEveryone', false)
+          && canPost(cid);
         allow delete: if false;
 
         match /reactions/{reactorId} {

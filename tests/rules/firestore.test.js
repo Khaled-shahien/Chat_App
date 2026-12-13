@@ -262,6 +262,43 @@ describe('conversation summary (last message preview)', () => {
   });
 });
 
+describe('reactions', () => {
+  beforeEach(async () => {
+    await seedDirectChat();
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/m1`), {
+      senderId: ALICE, type: 'text', text: 'hello', createdAt: Timestamp.now(),
+    }));
+  });
+  const msg = (who) => doc(db(who), `conversations/${CID}/messages/m1`);
+
+  it('a member sets, changes and removes their own reaction', async () => {
+    await assertSucceeds(updateDoc(msg(BOB), { [`reactions.${BOB}`]: '👍' }));
+    await assertSucceeds(updateDoc(msg(BOB), { [`reactions.${BOB}`]: '👨‍👩‍👧' }));
+    await assertSucceeds(updateDoc(msg(ALICE), { [`reactions.${ALICE}`]: '❤️' }));
+    await assertSucceeds(updateDoc(msg(BOB), { [`reactions.${BOB}`]: deleteField() }));
+  });
+
+  it('nobody can set or remove someone else\'s reaction, or change anything else', async () => {
+    await seed((f) => updateDoc(doc(f, `conversations/${CID}/messages/m1`), { [`reactions.${ALICE}`]: '😂' }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${ALICE}`]: '👎' }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${ALICE}`]: deleteField() }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${BOB}`]: '👍', text: 'hacked' }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${BOB}`]: '' }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${BOB}`]: 'x'.repeat(17) }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${BOB}`]: 5 }));
+    await assertFails(updateDoc(msg(EVE), { [`reactions.${EVE}`]: '👍' }));
+  });
+
+  it('no reactions on a deleted message, or across a block', async () => {
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/gone`), {
+      senderId: ALICE, type: 'text', deletedForEveryone: true, createdAt: Timestamp.now(),
+    }));
+    await assertFails(updateDoc(doc(db(BOB), `conversations/${CID}/messages/gone`), { [`reactions.${BOB}`]: '👍' }));
+    await seed((f) => setDoc(doc(f, 'blocks', `${ALICE}_${BOB}`), { blocker: ALICE, blocked: BOB, createdAt: Timestamp.now() }));
+    await assertFails(updateDoc(msg(BOB), { [`reactions.${BOB}`]: '👍' }));
+  });
+});
+
 describe('editing and deleting messages', () => {
   beforeEach(async () => {
     await seedDirectChat();

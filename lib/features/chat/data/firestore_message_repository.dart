@@ -26,6 +26,11 @@ class FirestoreMessageRepository implements MessageRepository {
           if (a is Map<String, dynamic>) Attachment.fromMap(a),
       ],
       location: SharedLocation.fromMap(data['location']),
+      reactions: {
+        for (final e in (data['reactions'] as Map? ?? const {}).entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+      },
       replyTo: reply == null
           ? null
           : ReplyRef(
@@ -144,6 +149,16 @@ class FirestoreMessageRepository implements MessageRepository {
     preview: LocationPolicy.preview,
     replyTo: replyTo,
   );
+
+  @override
+  Future<void> setReaction({
+    required String conversationId,
+    required String messageId,
+    required String uid,
+    required String? emoji,
+  }) => _db.doc('conversations/$conversationId/messages/$messageId').update({
+    'reactions.$uid': emoji ?? FieldValue.delete(),
+  });
 
   @override
   Future<void> editText({

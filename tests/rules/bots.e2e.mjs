@@ -10,6 +10,7 @@
 //   node bots.e2e.mjs send-location <i> <cid> <lat> <lng> [accuracy] -> bot i shares a point
 //   node bots.e2e.mjs fetch-location <i> <cid> -> print the newest location message
 //   node bots.e2e.mjs media <i> <download|delete> <path> -> media-url's answer for one file
+//   node bots.e2e.mjs react <i> <cid> <emoji|-> -> bot i reacts to the newest message
 //   node bots.e2e.mjs last <i> <cid> -> list preview and newest message as bot i sees them
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
@@ -322,6 +323,21 @@ if (cmd === 'create') {
     if (process.env.KEEP_URL && r.body.url) writeFileSync(process.env.KEEP_URL, r.body.url);
     console.log(JSON.stringify({ action, status: r.status, body: r.body.error ?? (r.body.url ? 'url' : r.body), fetched }));
   });
+} else if (cmd === 'react') {
+  // react <i> <cid> <emoji|-> -> sets (or with "-" removes) bot i's reaction on the newest message
+  const [i, cid, emoji] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(1));
+    const m = (await getDocs(q)).docs[0];
+    const { deleteField, updateDoc } = await import('firebase/firestore');
+    try {
+      await updateDoc(m.ref, { [`reactions.${user.uid}`]: emoji === '-' ? deleteField() : emoji });
+      console.log(JSON.stringify({ reacted: emoji, message: m.id }));
+    } catch (e) { console.log(JSON.stringify({ refused: e.code })); }
+  });
 } else if (cmd === 'last') {
   // last <i> <cid> -> the conversation summary and the newest message as this bot sees them
   const [i, cid] = args;
@@ -333,7 +349,7 @@ if (cmd === 'create') {
     const c = (await getDoc(doc(db, 'conversations', target))).data();
     const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(1));
     const m = (await getDocs(q)).docs[0]?.data();
-    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, text: m.text ?? null, edited: !!m.editedAt, deleted: m.deletedForEveryone ?? false, keys: Object.keys(m).sort().join(',') } }));
+    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, text: m.text ?? null, reactions: m.reactions ?? {}, edited: !!m.editedAt, deleted: m.deletedForEveryone ?? false, keys: Object.keys(m).sort().join(',') } }));
   });
 } else if (cmd === 'online') {
   const [i, seconds] = args;

@@ -60,6 +60,15 @@ class FakeMessages implements MessageRepository {
   Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
       locations.add((id: messageId, l: location));
 
+  final reactions = <({String cid, String id, String uid, String? emoji})>[];
+  Object? reactError;
+
+  @override
+  Future<void> setReaction({required String conversationId, required String messageId, required String uid, required String? emoji}) async {
+    if (reactError != null) throw reactError!;
+    reactions.add((cid: conversationId, id: messageId, uid: uid, emoji: emoji));
+  }
+
   final edits = <({String cid, String id, String text, bool wasLast})>[];
   Object? editError;
 

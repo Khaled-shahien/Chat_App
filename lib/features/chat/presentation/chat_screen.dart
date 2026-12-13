@@ -13,12 +13,14 @@ import '../../notifications/presentation/push_providers.dart';
 import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../domain/reactions.dart';
 import '../domain/message.dart';
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/image_picking.dart';
 import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'message_bubble.dart';
+import 'reaction_widgets.dart';
 import 'outgoing_uploads.dart';
 import '../../media/presentation/document_picking.dart';
 import 'location_message.dart';
@@ -394,9 +396,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
-  void _onMessageLongPress(Message m) {
+  void _react(Message m, String emoji) {
+    final messenger = ScaffoldMessenger.of(context);
+    HapticFeedback.selectionClick();
+    ref
+        .read(chatSenderProvider)
+        .react(
+          widget.conversationId,
+          m,
+          emoji,
+          onRejected: () => messenger.showSnackBar(
+            const SnackBar(content: Text('Your reaction could not be added.')),
+          ),
+        );
+  }
+
+  void _showReactors(Message m, List<ReactionGroup> groups, bool canReact) {
+    final me = ref.read(currentUidProvider);
+    final mineEmoji = m.reactions[me];
+    showReactors(
+      context,
+      groups: groups,
+      me: me,
+      onRemoveMine: canReact && mineEmoji != null
+          ? () => _react(m, mineEmoji)
+          : null,
+    );
+  }
+
+  void _onMessageLongPress(Message m, {required bool canReact}) {
     // Nothing applies to a deleted message (no reply, copy, delete or report).
     if (m.deletedForEveryone) return;
+    final current = m.reactions[ref.read(currentUidProvider)];
+    // Otherwise closing the sheet hands focus back to the composer and the keyboard pops up.
+    FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -404,6 +437,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (canReact && m.type != MessageType.system)
+              ReactionBar(
+                current: current,
+                onPick: (e) {
+                  Navigator.pop(sheet);
+                  _react(m, e);
+                },
+                onMore: () async {
+                  Navigator.pop(sheet);
+                  final e = await pickAnyEmoji(context);
+                  if (e != null && mounted) _react(m, e);
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.reply),
               title: const Text('Reply'),
@@ -705,11 +751,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     );
                   }
                   final reply = m.replyTo;
+                  // In a group, reactions from people I blocked are left out like their
+                  // messages; in a direct chat the block already stops new ones.
+                  final reactionGroups = m.deletedForEveryone
+                      ? const <ReactionGroup>[]
+                      : ReactionPolicy.summarize(
+                          m.reactions,
+                          me: me,
+                          hidden: blocked,
+                        );
                   return Column(
                     children: [
                       if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
                       GestureDetector(
-                        onLongPress: () => _onMessageLongPress(m),
+                        onLongPress: () =>
+                            _onMessageLongPress(m, canReact: canSend),
                         child: MessageBubble(
                           message: m,
                           mine: mine,
@@ -734,6 +790,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                               : null,
                         ),
                       ),
+                      if (reactionGroups.isNotEmpty)
+                        ReactionChips(
+                          key: Key('reactions_${m.id}'),
+                          groups: reactionGroups,
+                          mine: mine,
+                          onTap: () =>
+                              _showReactors(m, reactionGroups, canSend),
+                        ),
                     ],
                   );
                 },

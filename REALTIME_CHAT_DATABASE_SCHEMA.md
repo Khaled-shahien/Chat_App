@@ -86,7 +86,7 @@ list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limi
 | replyTo | map? | `messageId`, `senderId`, `preview`, `type` (snapshot, survives deletion) |
 | forwarded | bool | |
 | mentions | string[]? | uids |
-| reactionCounts | map<string,int> | function-maintained summary |
+| reactions | map<string,string>? | `{uid: emoji}`, one per member; each member may set or remove only their own key (≤16 UTF-16 units), not on deleted messages, and only if they may post (blocks, group send permission) |
 | editedAt | timestamp? | |
 | deletedForEveryone | bool | text/attachments cleared by function |
 | createdAt | timestamp | server |
@@ -94,8 +94,10 @@ list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limi
 
 Indexes: `createdAt` desc (single field, automatic).
 
-### `conversations/{cid}/messages/{mid}/reactions/{uid}`
-`emoji`, `updatedAt`. One doc per user → add/change/remove without duplicates.
+### ~~`conversations/{cid}/messages/{mid}/reactions/{uid}`~~ (not used)
+Superseded 2026-12-14 by the `reactions` map on the message: the subcollection needed a
+listener per message and a Cloud Function for counts, which the free plan does not have. Its
+rules stay until removed in a cleanup.
 
 ### `conversations/{cid}/pins/{mid}` — `pinnedBy`, `pinnedAt`.
 ### `users/{uid}/starred/{cid_mid}` — `conversationId`, `messageId`, `starredAt`.

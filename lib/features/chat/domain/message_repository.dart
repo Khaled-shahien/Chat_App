@@ -45,6 +45,15 @@ abstract interface class MessageRepository {
     ReplyRef? replyTo,
   });
 
+  /// Sets my reaction on a message to [emoji], or removes it when null. Only `reactions.{uid}`
+  /// changes, which is all the rules allow a non-sender to touch.
+  Future<void> setReaction({
+    required String conversationId,
+    required String messageId,
+    required String uid,
+    required String? emoji,
+  });
+
   /// Replaces the text of my text message and stamps `editedAt` with the server time; when it
   /// is the chat's last message ([wasLast]) the list preview follows, in the same batch.
   Future<void> editText({

@@ -35,7 +35,11 @@ class Message {
     this.pending = false,
     this.attachments = const [],
     this.location,
+    this.reactions = const {},
   });
+
+  /// One emoji per member who reacted, keyed by uid.
+  final Map<String, String> reactions;
 
   final String id;
   final String senderId;

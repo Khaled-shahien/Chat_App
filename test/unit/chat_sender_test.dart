@@ -37,6 +37,15 @@ class FakeMessages implements MessageRepository {
   Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
       locations.add((id: messageId, l: location));
 
+  final reactions = <({String cid, String id, String uid, String? emoji})>[];
+  Object? reactError;
+
+  @override
+  Future<void> setReaction({required String conversationId, required String messageId, required String uid, required String? emoji}) async {
+    if (reactError != null) throw reactError!;
+    reactions.add((cid: conversationId, id: messageId, uid: uid, emoji: emoji));
+  }
+
   final edits = <({String cid, String id, String text, bool wasLast})>[];
   Object? editError;
 
@@ -115,6 +124,32 @@ void main() {
     ]);
   });
   tearDown(() => container.dispose());
+
+  group('react', () {
+    Message msg(Map<String, String> reactions) =>
+        Message(id: 'm1', senderId: 'u2', type: MessageType.text, text: 'hi', reactions: reactions);
+
+    test('sets, replaces and removes only my reaction', () async {
+      final sender = container.read(chatSenderProvider);
+      sender.react('c1', msg({}), '👍');
+      sender.react('c1', msg({'me': '👍', 'u2': '😂'}), '❤️');
+      sender.react('c1', msg({'me': '❤️'}), '❤️');
+      await Future<void>.delayed(Duration.zero);
+      expect(messages.reactions, [
+        (cid: 'c1', id: 'm1', uid: 'me', emoji: '👍'),
+        (cid: 'c1', id: 'm1', uid: 'me', emoji: '❤️'),
+        (cid: 'c1', id: 'm1', uid: 'me', emoji: null),
+      ]);
+    });
+
+    test('a refusal from the server calls onRejected', () async {
+      var rejected = 0;
+      messages.reactError = const PermissionFailure('permission-denied');
+      container.read(chatSenderProvider).react('c1', msg({}), '👍', onRejected: () => rejected++);
+      await Future<void>.delayed(Duration.zero);
+      expect(rejected, 1);
+    });
+  });
 
   group('edit', () {
     final now = DateTime(2026, 12, 14, 12);

@@ -11,6 +11,7 @@ import '../../media/presentation/media_providers.dart';
 import '../data/firestore_message_repository.dart';
 import '../data/notify_client.dart';
 import '../domain/message.dart';
+import '../domain/reactions.dart';
 import '../domain/message_repository.dart';
 
 final messageRepositoryProvider = Provider<MessageRepository>(
@@ -124,6 +125,31 @@ class ChatSender {
           }),
     );
     return true;
+  }
+
+  /// Toggles my reaction: tapping the emoji I already chose removes it, any other replaces it.
+  /// Returns at once (shown locally, synced when online); [onRejected] runs if the server
+  /// refuses, for example after a block.
+  void react(
+    String conversationId,
+    Message message,
+    String emoji, {
+    void Function()? onRejected,
+  }) {
+    final me = _ref.read(currentUidProvider);
+    unawaited(
+      _ref
+          .read(messageRepositoryProvider)
+          .setReaction(
+            conversationId: conversationId,
+            messageId: message.id,
+            uid: me,
+            emoji: ReactionPolicy.toggle(message.reactions[me], emoji),
+          )
+          .catchError((Object e) {
+            if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+          }),
+    );
   }
 
   /// Saves a new text for my message. Like [sendText] it returns at once (Firestore shows the
