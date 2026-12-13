@@ -57,3 +57,6 @@ ui-debug.log
 # Never commit service-account keys
 *service-account*.json
 functions/lib/
+
+# Local e2e test account (generated, dev project only)
+tests/rules/.e2e-account.json

@@ -1,15 +1,48 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/auth/presentation/auth_providers.dart';
+import '../features/notifications/presentation/push_providers.dart';
 import 'router.dart';
 import 'theme.dart';
 
-/// Root widget: theme and router only. Features plug in through [routerProvider].
-class ChatApp extends ConsumerWidget {
+/// Root widget: theme, router, and push wiring (register on sign-in, route taps).
+class ChatApp extends ConsumerStatefulWidget {
   const ChatApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatApp> createState() => _ChatAppState();
+}
+
+class _ChatAppState extends ConsumerState<ChatApp> {
+  StreamSubscription<String>? _taps;
+
+  @override
+  void initState() {
+    super.initState();
+    final push = ref.read(pushServiceProvider);
+    _taps = push.conversationTaps.listen(
+      (id) => ref.read(routerProvider).push(Routes.conversation(id)),
+    );
+    unawaited(push.init());
+  }
+
+  @override
+  void dispose() {
+    _taps?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(authStateProvider, (prev, next) {
+      final uid = next.value?.uid;
+      if (uid != null && uid != prev?.value?.uid) {
+        unawaited(ref.read(pushServiceProvider).register(uid));
+      }
+    });
     return MaterialApp.router(
       title: 'Chat',
       debugShowCheckedModeBanner: false,

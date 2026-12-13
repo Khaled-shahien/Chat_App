@@ -1,0 +1,80 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../../core/failure.dart';
+import '../domain/profile.dart';
+import '../domain/profile_repository.dart';
+
+class FirestoreProfileRepository implements ProfileRepository {
+  FirestoreProfileRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  static Profile? _fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
+    final data = d.data();
+    if (data == null) return null;
+    return Profile(
+      uid: d.id,
+      displayName: data['displayName'] as String? ?? '',
+      username: data['username'] as String? ?? '',
+      photoUrl: data['photoUrl'] as String?,
+      bio: data['bio'] as String?,
+    );
+  }
+
+  @override
+  Stream<Profile?> watch(String uid) => _db.doc('profiles/$uid').snapshots().map(_fromDoc);
+
+  @override
+  Future<Profile?> get(String uid) async => _fromDoc(await _db.doc('profiles/$uid').get());
+
+  @override
+  Future<void> create({
+    required String uid,
+    required String displayName,
+    required String username,
+  }) async {
+    final name = UsernamePolicy.normalize(username);
+    final claim = _db.doc('usernames/$name');
+    try {
+      final existing = await claim.get();
+      if (existing.exists && existing.data()?['uid'] != uid) {
+        throw const UsernameTakenFailure();
+      }
+      final batch = _db.batch();
+      if (!existing.exists) batch.set(claim, {'uid': uid});
+      batch.set(_db.doc('profiles/$uid'), {
+        'displayName': displayName.trim(),
+        'username': name,
+        'usernameLower': name,
+        'searchName': displayName.trim().toLowerCase(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      // A concurrent claim of the same name surfaces as permission-denied.
+      if (e.code == 'permission-denied') throw const UsernameTakenFailure();
+      throw AppFailure.from(e);
+    }
+  }
+
+  @override
+  Future<List<Profile>> search(String query, {required String excludeUid}) async {
+    final q = query.trim().toLowerCase();
+    if (q.length < 2) return const [];
+    final end = '$q\uf8ff';
+    final results = await Future.wait([
+      _db.collection('profiles').where('usernameLower', isGreaterThanOrEqualTo: q)
+          .where('usernameLower', isLessThan: end).limit(20).get(),
+      _db.collection('profiles').where('searchName', isGreaterThanOrEqualTo: q)
+          .where('searchName', isLessThan: end).limit(20).get(),
+    ]);
+    final byUid = <String, Profile>{};
+    for (final snap in results) {
+      for (final d in snap.docs) {
+        final p = _fromDoc(d);
+        if (p != null && p.uid != excludeUid) byUid[p.uid] = p;
+      }
+    }
+    return byUid.values.toList()..sort((a, b) => a.username.compareTo(b.username));
+  }
+}

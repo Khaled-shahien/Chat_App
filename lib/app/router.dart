@@ -2,39 +2,80 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/auth/presentation/auth_state_provider.dart';
+import '../features/auth/presentation/auth_providers.dart';
+import '../features/auth/presentation/sign_in_screen.dart';
+import '../features/chat/presentation/chat_screen.dart';
+import '../features/conversations/presentation/conversations_screen.dart';
+import '../features/conversations/presentation/new_chat_screen.dart';
+import '../features/profile/presentation/profile_providers.dart';
+import '../features/profile/presentation/profile_setup_screen.dart';
 
-/// App routes. `/conversation/:id` is the deep-link target for notifications (Phase 8).
+/// App routes. `/conversation/:id` is also the notification deep-link target.
 abstract final class Routes {
   static const splash = '/';
   static const signIn = '/sign-in';
+  static const setupProfile = '/setup-profile';
   static const conversations = '/conversations';
+  static const newChat = '/new-chat';
   static String conversation(String id) => '/conversation/$id';
 }
 
+/// Pure redirect decision, unit-tested without Firebase.
+String? decideRedirect({
+  required bool authLoading,
+  required bool signedIn,
+  required bool profileLoading,
+  required bool hasProfile,
+  required String location,
+}) {
+  if (authLoading) return location == Routes.splash ? null : Routes.splash;
+  if (!signedIn) return location == Routes.signIn ? null : Routes.signIn;
+  if (profileLoading) return location == Routes.splash ? null : Routes.splash;
+  if (!hasProfile) return location == Routes.setupProfile ? null : Routes.setupProfile;
+  const entry = {Routes.splash, Routes.signIn, Routes.setupProfile};
+  return entry.contains(location) ? Routes.conversations : null;
+}
+
+/// Bridges Riverpod auth/profile state into go_router refreshes without rebuilding it.
+class _RouterRefresh extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authStateProvider);
-  return GoRouter(
+  final refresh = _RouterRefresh();
+  ref
+    ..listen(authStateProvider, (_, _) => refresh.ping())
+    ..listen(myProfileProvider, (_, _) => refresh.ping())
+    ..onDispose(refresh.dispose);
+
+  final router = GoRouter(
     initialLocation: Routes.splash,
+    refreshListenable: refresh,
     redirect: (context, state) {
-      if (auth.isLoading) return Routes.splash;
-      final signedIn = auth.value != null;
-      final atAuth = state.matchedLocation == Routes.signIn;
-      if (!signedIn) return atAuth ? null : Routes.signIn;
-      if (atAuth || state.matchedLocation == Routes.splash) return Routes.conversations;
-      return null;
+      final auth = ref.read(authStateProvider);
+      final profile = ref.read(myProfileProvider);
+      return decideRedirect(
+        authLoading: auth.isLoading,
+        signedIn: auth.value != null,
+        profileLoading: profile.isLoading && !profile.hasValue,
+        hasProfile: profile.value != null,
+        location: state.matchedLocation,
+      );
     },
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const _Splash()),
-      // Real screens replace these in P3.8 (auth) and Phase 4 (conversations).
-      GoRoute(path: Routes.signIn, builder: (_, _) => const _Pending('Sign in')),
-      GoRoute(path: Routes.conversations, builder: (_, _) => const _Pending('Conversations')),
+      GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
+      GoRoute(path: Routes.setupProfile, builder: (_, _) => const ProfileSetupScreen()),
+      GoRoute(path: Routes.conversations, builder: (_, _) => const ConversationsScreen()),
+      GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
       GoRoute(
         path: '/conversation/:id',
-        builder: (_, state) => _Pending('Conversation ${state.pathParameters['id']}'),
+        builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });
 
 class _Splash extends StatelessWidget {
@@ -43,13 +84,4 @@ class _Splash extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const Scaffold(body: Center(child: CircularProgressIndicator()));
-}
-
-class _Pending extends StatelessWidget {
-  const _Pending(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: AppBar(title: Text(title)), body: const SizedBox.shrink());
 }

@@ -50,7 +50,8 @@ Deno.serve(handle(async (req) => {
     conversation_id: conversationId,
     sender_uid: uid,
   });
-  if (logError) return json(200, { sent: 0, skipped: 0, duplicate: true });
+  if (logError?.code === '23505') return json(200, { sent: 0, skipped: 0, duplicate: true });
+  if (logError) throw new Error(`notification_log insert failed: ${logError.message}`);
 
   const sender = await getDoc(`profiles/${uid}`);
   const senderName = String(sender?.displayName ?? 'Someone');

@@ -1,0 +1,75 @@
+import 'dart:async';
+
+import 'package:chat/core/firebase_providers.dart';
+import 'package:chat/features/auth/presentation/auth_providers.dart';
+import 'package:chat/features/chat/data/notify_client.dart';
+import 'package:chat/features/chat/domain/message.dart';
+import 'package:chat/features/chat/domain/message_repository.dart';
+import 'package:chat/features/chat/presentation/chat_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class FakeMessages implements MessageRepository {
+  final sent = <({String cid, String id, String text})>[];
+  final commit = Completer<void>();
+
+  @override
+  Future<void> sendText({required String conversationId, required String senderId, required String messageId, required String text, ReplyRef? replyTo}) {
+    sent.add((cid: conversationId, id: messageId, text: text));
+    return commit.future;
+  }
+
+  @override
+  Stream<List<Message>> watchLatest(String conversationId, {required int limit}) => const Stream.empty();
+}
+
+class FakeNotify extends NotifyClient {
+  FakeNotify() : super(idToken: () async => 't');
+  final calls = <String>[];
+
+  @override
+  Future<bool> notify({required String conversationId, required String messageId}) async {
+    calls.add('$conversationId/$messageId');
+    return true;
+  }
+}
+
+void main() {
+  late FakeMessages messages;
+  late FakeNotify notify;
+  late ProviderContainer container;
+
+  setUp(() {
+    messages = FakeMessages();
+    notify = FakeNotify();
+    container = ProviderContainer(overrides: [
+      messageRepositoryProvider.overrideWithValue(messages),
+      notifyClientProvider.overrideWithValue(notify),
+      currentUidProvider.overrideWithValue('me'),
+      idGeneratorProvider.overrideWithValue(() => 'msg123456'),
+    ]);
+  });
+  tearDown(() => container.dispose());
+
+  test('empty text is not sent', () {
+    expect(container.read(chatSenderProvider).sendText('c1', '   '), isFalse);
+    expect(messages.sent, isEmpty);
+  });
+
+  test('sends trimmed text immediately and notifies only after the server commit', () async {
+    expect(container.read(chatSenderProvider).sendText('c1', '  hi  '), isTrue);
+    expect(messages.sent.single, (cid: 'c1', id: 'msg123456', text: 'hi'));
+    await Future<void>.delayed(Duration.zero);
+    expect(notify.calls, isEmpty, reason: 'must not push before the message exists');
+    messages.commit.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(notify.calls, ['c1/msg123456']);
+  });
+
+  test('a failed commit does not trigger a push or throw', () async {
+    container.read(chatSenderProvider).sendText('c1', 'hi');
+    messages.commit.completeError(Exception('offline'));
+    await Future<void>.delayed(Duration.zero);
+    expect(notify.calls, isEmpty);
+  });
+}

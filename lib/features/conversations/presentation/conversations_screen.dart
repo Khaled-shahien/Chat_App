@@ -1,0 +1,250 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/failure.dart';
+import '../../../core/time_format.dart';
+import '../../../core/widgets/avatar.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../notifications/presentation/push_providers.dart';
+import '../../profile/presentation/profile_providers.dart';
+import '../domain/conversation.dart';
+import 'conversation_providers.dart';
+
+class ConversationsScreen extends ConsumerStatefulWidget {
+  const ConversationsScreen({super.key});
+
+  @override
+  ConsumerState<ConversationsScreen> createState() => _ConversationsScreenState();
+}
+
+class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
+  bool _showArchived = false;
+
+  Future<void> _signOut() async {
+    await ref.read(pushServiceProvider).unregister();
+    await ref.read(authRepositoryProvider).signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = ref.watch(conversationListProvider);
+    final me = ref.watch(myProfileProvider).value;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_showArchived ? 'Archived' : 'Chats'),
+        leading: _showArchived
+            ? IconButton(
+                tooltip: 'Back',
+                icon: const BackButtonIcon(),
+                onPressed: () => setState(() => _showArchived = false),
+              )
+            : null,
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) => v == 'signOut' ? _signOut() : null,
+            itemBuilder: (_) => [
+              if (me != null)
+                PopupMenuItem(enabled: false, child: Text('@${me.username}')),
+              const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
+            ],
+          ),
+        ],
+      ),
+      floatingActionButton: _showArchived
+          ? null
+          : FloatingActionButton(
+              tooltip: 'New chat',
+              onPressed: () => context.push('/new-chat'),
+              child: const Icon(Icons.edit_outlined),
+            ),
+      body: switch (list) {
+        AsyncData(:final value) => _buildList(value),
+        AsyncError(:final error) => _Message(
+            icon: Icons.cloud_off,
+            text: describeFailure(error),
+            action: TextButton(
+              onPressed: () => ref.invalidate(myConversationsProvider),
+              child: const Text('Retry'),
+            ),
+          ),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
+    );
+  }
+
+  Widget _buildList(List<ConversationListItem> all) {
+    final archivedCount = all.where((i) => i.archived).length;
+    final items = all.where((i) => i.archived == _showArchived).toList();
+    if (items.isEmpty && archivedCount == 0) {
+      return const _Message(
+        icon: Icons.forum_outlined,
+        text: 'No chats yet.\nTap the pencil to find someone by username.',
+      );
+    }
+    return ListView.builder(
+      itemCount: items.length + (!_showArchived && archivedCount > 0 ? 1 : 0),
+      itemBuilder: (context, i) {
+        if (!_showArchived && archivedCount > 0) {
+          if (i == 0) {
+            return ListTile(
+              leading: const Icon(Icons.archive_outlined),
+              title: Text('Archived ($archivedCount)'),
+              onTap: () => setState(() => _showArchived = true),
+            );
+          }
+          i -= 1;
+        }
+        return ConversationTile(item: items[i]);
+      },
+    );
+  }
+}
+
+class ConversationTile extends ConsumerWidget {
+  const ConversationTile({super.key, required this.item});
+
+  final ConversationListItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentUidProvider);
+    final c = item.conversation;
+    final title = c.isGroup
+        ? (c.name ?? 'Group')
+        : ref.watch(profileProvider(c.otherMember(me))).value?.displayName ?? '…';
+    final unread = ref
+            .watch(unreadCountProvider((
+              conversationId: c.id,
+              lastActivityAt: c.lastActivityAt,
+              lastReadAt: item.state?.lastReadAt,
+            )))
+            .value ??
+        0;
+    final markedUnread = item.state?.markedUnread ?? false;
+    final muted = item.state?.isMuted(DateTime.now()) ?? false;
+    final last = c.lastMessage;
+    final theme = Theme.of(context);
+    final emphasize = unread > 0 || markedUnread;
+    final preview = last == null
+        ? 'Say hello 👋'
+        : '${last.senderId == me ? 'You: ' : ''}${last.preview}';
+
+    return ListTile(
+      leading: Avatar(label: title, group: c.isGroup),
+      title: Row(
+        children: [
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          if (muted) Icon(Icons.volume_off, size: 16, color: theme.colorScheme.outline),
+          if (item.pinned) Icon(Icons.push_pin, size: 16, color: theme.colorScheme.outline),
+        ],
+      ),
+      subtitle: Text(
+        preview,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: emphasize ? const TextStyle(fontWeight: FontWeight.w600) : null,
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            listTimestamp(c.lastActivityAt),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: emphasize ? theme.colorScheme.primary : theme.colorScheme.outline,
+            ),
+          ),
+          const SizedBox(height: 4),
+          if (emphasize)
+            Badge(
+              label: Text(unread > 99 ? '99+' : unread > 0 ? '$unread' : ''),
+              backgroundColor: muted ? theme.colorScheme.outline : theme.colorScheme.primary,
+              smallSize: 10,
+            ),
+        ],
+      ),
+      onTap: () => context.push('/conversation/${c.id}'),
+      onLongPress: () => _showActions(context, ref, me),
+    );
+  }
+
+  void _showActions(BuildContext context, WidgetRef ref, String me) {
+    final repo = ref.read(conversationRepositoryProvider);
+    final id = item.conversation.id;
+    final muted = item.state?.isMuted(DateTime.now()) ?? false;
+    Future<void> update(Map<String, Object?> changes) async {
+      Navigator.of(context).pop();
+      try {
+        await repo.updateMyState(id, me, changes);
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        }
+      }
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(item.pinned ? Icons.push_pin_outlined : Icons.push_pin),
+              title: Text(item.pinned ? 'Unpin' : 'Pin'),
+              onTap: () => update({'pinned': !item.pinned}),
+            ),
+            ListTile(
+              leading: Icon(muted ? Icons.volume_up : Icons.volume_off),
+              title: Text(muted ? 'Unmute' : 'Mute for 8 hours'),
+              onTap: () => update({
+                'mutedUntil': muted ? null : DateTime.now().add(const Duration(hours: 8)),
+              }),
+            ),
+            ListTile(
+              leading: const Icon(Icons.mark_chat_unread_outlined),
+              title: const Text('Mark as unread'),
+              onTap: () => update({'markedUnread': true}),
+            ),
+            ListTile(
+              leading: Icon(item.archived ? Icons.unarchive_outlined : Icons.archive_outlined),
+              title: Text(item.archived ? 'Unarchive' : 'Archive'),
+              onTap: () => update({'archived': !item.archived}),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.icon, required this.text, this.action});
+
+  final IconData icon;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.outline;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: color),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: color)),
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}

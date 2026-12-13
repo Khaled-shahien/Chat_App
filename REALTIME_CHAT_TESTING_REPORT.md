@@ -24,3 +24,8 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-13 | P3.6b | Rules v2 (Firestore 46 + RTDB 6, emulator) | 52/52 pass: direct/group creation, membership add/remove, roles, ownership transfer, permissions, summaries, blocks, presence privacy, typing keys |
 | 2026-12-13 | P3.10 | Edge policy unit tests (`node --test --experimental-strip-types`) | 4/4 pass |
 | 2026-12-13 | P3.10 | Live e2e `tests/rules/edge.e2e.mjs` (dev Firebase + Supabase) | 11/11 pass. FCM delivery to a real device: not yet tested |
+| 2026-12-13 | P3.8/P4/P8 | `flutter analyze` | No issues |
+| 2026-12-13 | P3.8/P4/P8 | `flutter test` (unit + widget with fakes) | 23/23 pass. Found and fixed a bug: a member with no read watermark was ignored, so messages showed as read too early |
+| 2026-12-13 | P3.8/P4/P8 | `flutter build apk --debug` | Success |
+| 2026-12-13 | P8 | Live on Android emulator (Pixel 7 Pro, API 36, Google Play) vs dev | Pass: sign-up → profile setup → empty list; a bot user's message produced a real FCM notification while backgrounded; tapping it opened the chat; reply sent with sent tick. Found and fixed: Supabase service_role lacked table grants, so `notify` silently sent nothing |
+| 2026-12-13 | P3.10 | Live e2e `edge.e2e.mjs` after the fix | 11/11 pass (dedupe check now meaningful) |

@@ -1,0 +1,291 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/failure.dart';
+import '../../../core/time_format.dart';
+import '../../../core/widgets/avatar.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/presentation/conversation_providers.dart';
+import '../../notifications/presentation/push_providers.dart';
+import '../../profile/presentation/profile_providers.dart';
+import '../domain/message.dart';
+import 'chat_providers.dart';
+import 'message_bubble.dart';
+
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key, required this.conversationId});
+
+  final String conversationId;
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  ReplyRef? _replyTo;
+  String? _lastMarkedId;
+  late final _push = ref.read(pushServiceProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scroll.addListener(_onScroll);
+    _push.setActiveConversation(widget.conversationId);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _push.setActiveConversation(null);
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Pushes should arrive again while the app is in the background.
+    _push.setActiveConversation(
+      state == AppLifecycleState.resumed ? widget.conversationId : null,
+    );
+  }
+
+  void _onScroll() {
+    // The list is reversed: maxScrollExtent is the oldest message.
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) {
+      ref.read(chatMessagesProvider(widget.conversationId).notifier).loadOlder();
+    }
+  }
+
+  void _send() {
+    final ok = ref
+        .read(chatSenderProvider)
+        .sendText(widget.conversationId, _input.text, replyTo: _replyTo);
+    if (!ok) return;
+    HapticFeedback.lightImpact();
+    _input.clear();
+    setState(() => _replyTo = null);
+    if (_scroll.hasClients) {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    }
+  }
+
+  void _markReadIfNeeded(List<Message> messages, String me) {
+    final newest = messages.where((m) => !m.pending).firstOrNull;
+    if (newest == null || newest.id == _lastMarkedId || newest.senderId == me) return;
+    _lastMarkedId = newest.id;
+    ref.read(chatSenderProvider).markRead(widget.conversationId, lastMessageId: newest.id);
+  }
+
+  void _onMessageLongPress(Message m) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.reply),
+              title: const Text('Reply'),
+              onTap: () {
+                Navigator.pop(sheet);
+                setState(() => _replyTo = ReplyRef(
+                      messageId: m.id,
+                      senderId: m.senderId,
+                      preview: MessagePolicy.preview(m.text ?? ''),
+                    ));
+              },
+            ),
+            if (m.text != null && !m.deletedForEveryone)
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: const Text('Copy'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  Clipboard.setData(ClipboardData(text: m.text!));
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = ref.watch(currentUidProvider);
+    final conversation = ref.watch(conversationProvider(widget.conversationId)).value;
+    final members = ref.watch(conversationMembersProvider(widget.conversationId)).value ?? [];
+    final messages = ref.watch(chatMessagesProvider(widget.conversationId));
+    final otherId = conversation == null || conversation.isGroup ? null : conversation.otherMember(me);
+    final title = conversation == null
+        ? ''
+        : conversation.isGroup
+            ? (conversation.name ?? 'Group')
+            : ref.watch(profileProvider(otherId!)).value?.displayName ?? '…';
+    final othersRead = members.where((m) => m.uid != me).map((m) => m.lastReadAt);
+
+    ref.listen(chatMessagesProvider(widget.conversationId), (_, next) {
+      if (next case AsyncData(:final value)) _markReadIfNeeded(value, me);
+    });
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            Avatar(label: title, radius: 18, group: conversation?.isGroup ?? false),
+            const SizedBox(width: 12),
+            Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: switch (messages) {
+              AsyncData(:final value) when value.isEmpty => Center(
+                  child: Text('No messages yet. Say hello 👋',
+                      style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                ),
+              AsyncData(:final value) => ListView.builder(
+                  controller: _scroll,
+                  reverse: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: value.length,
+                  itemBuilder: (context, i) {
+                    final m = value[i];
+                    final older = i + 1 < value.length ? value[i + 1] : null;
+                    final showDay = m.createdAt != null &&
+                        (older?.createdAt == null || !isSameDay(older!.createdAt!, m.createdAt!));
+                    final mine = m.senderId == me;
+                    String? senderName;
+                    if ((conversation?.isGroup ?? false) && !mine && older?.senderId != m.senderId) {
+                      senderName = ref.watch(profileProvider(m.senderId)).value?.displayName;
+                    }
+                    return Column(
+                      children: [
+                        if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
+                        GestureDetector(
+                          onLongPress: () => _onMessageLongPress(m),
+                          child: MessageBubble(
+                            message: m,
+                            mine: mine,
+                            status: mine ? m.statusFor(othersRead) : null,
+                            senderName: senderName,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+              _ => const Center(child: CircularProgressIndicator()),
+            },
+          ),
+          _Composer(
+            controller: _input,
+            replyTo: _replyTo,
+            onCancelReply: () => setState(() => _replyTo = null),
+            onSend: _send,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayChip extends StatelessWidget {
+  const _DayChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Chip(label: Text(label), visualDensity: VisualDensity.compact),
+      );
+}
+
+class _Composer extends StatelessWidget {
+  const _Composer({
+    required this.controller,
+    required this.onSend,
+    required this.onCancelReply,
+    this.replyTo,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSend;
+  final VoidCallback onCancelReply;
+  final ReplyRef? replyTo;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (replyTo != null)
+              ListTile(
+                dense: true,
+                leading: Icon(Icons.reply, color: scheme.primary),
+                title: Text(replyTo!.preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: IconButton(
+                  tooltip: 'Cancel reply',
+                  icon: const Icon(Icons.close),
+                  onPressed: onCancelReply,
+                ),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('composer'),
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 6,
+                    maxLength: MessagePolicy.maxTextLength,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      hintText: 'Message',
+                      counterText: '',
+                      filled: true,
+                      fillColor: scheme.surfaceContainerHighest,
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ListenableBuilder(
+                  listenable: controller,
+                  builder: (_, _) => IconButton.filled(
+                    key: const Key('send'),
+                    tooltip: 'Send',
+                    onPressed: controller.text.trim().isEmpty ? null : onSend,
+                    icon: const Icon(Icons.send),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

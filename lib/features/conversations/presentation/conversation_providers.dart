@@ -1,0 +1,59 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/firebase_providers.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../data/firestore_conversation_repository.dart';
+import '../domain/conversation.dart';
+import '../domain/conversation_repository.dart';
+
+final conversationRepositoryProvider = Provider<ConversationRepository>(
+  (ref) => FirestoreConversationRepository(ref.watch(firestoreProvider)),
+);
+
+final myConversationsProvider = StreamProvider<List<Conversation>>(
+  (ref) => ref.watch(conversationRepositoryProvider).watchMine(ref.watch(currentUidProvider)),
+);
+
+final myMemberStatesProvider = StreamProvider<Map<String, MemberState>>(
+  (ref) => ref.watch(conversationRepositoryProvider).watchMyStates(ref.watch(currentUidProvider)),
+);
+
+final conversationProvider = StreamProvider.autoDispose.family<Conversation?, String>(
+  (ref, id) => ref.watch(conversationRepositoryProvider).watch(id),
+);
+
+final conversationMembersProvider =
+    StreamProvider.autoDispose.family<List<MemberState>, String>(
+  (ref, id) => ref.watch(conversationRepositoryProvider).watchMembers(id),
+);
+
+/// Key for unread counting: re-queried only when activity or my watermark moves.
+typedef UnreadKey = ({String conversationId, DateTime? lastActivityAt, DateTime? lastReadAt});
+
+final unreadCountProvider = FutureProvider.autoDispose.family<int, UnreadKey>((ref, key) async {
+  final activity = key.lastActivityAt;
+  final read = key.lastReadAt;
+  if (activity == null || (read != null && !activity.isAfter(read))) return 0;
+  return ref.watch(conversationRepositoryProvider).countUnread(
+        key.conversationId,
+        me: ref.watch(currentUidProvider),
+        since: read,
+      );
+});
+
+/// Conversation list rows (without unread counts, which load per row).
+final conversationListProvider = Provider<AsyncValue<List<ConversationListItem>>>((ref) {
+  final conversations = ref.watch(myConversationsProvider);
+  final states = ref.watch(myMemberStatesProvider);
+  return switch ((conversations, states)) {
+    (AsyncData(value: final convs), AsyncData(value: final st)) => AsyncData(
+        sortConversationList([
+          for (final c in convs) ConversationListItem(conversation: c, state: st[c.id]),
+        ]),
+      ),
+    (AsyncError(:final error, :final stackTrace), _) ||
+    (_, AsyncError(:final error, :final stackTrace)) =>
+      AsyncError(error, stackTrace),
+    _ => const AsyncLoading(),
+  };
+});

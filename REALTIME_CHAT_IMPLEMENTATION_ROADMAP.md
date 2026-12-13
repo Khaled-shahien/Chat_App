@@ -40,9 +40,9 @@ Branch: `feat/realtime-chat-foundation`.
 | P3.6 | Rules v1: Firestore, RTDB, Storage + Firestore rules tests | P0 | P3.5 | [/] | firestore.rules, database.rules.json, storage.rules, firestore.indexes.json, tests/rules/* | Firestore rules: 26/26 tests pass on emulator; deployed to dev. RTDB rules deployed, untested. Storage rules untested, not deployed (bucket blocked) |
 | P3.7 | ~~Cloud Functions~~ | — | — | [x] | — | Cancelled by ADR-001; server logic moved into rules (P3.6b) and Supabase Edge Functions (P3.10) |
 | P3.6b | Rules v2 for zero-cost model: client-written summaries, groups, roles, membership changes, directional blocks, collection-group member state; RTDB presence/privacy/typing | P0 | P3.6 | [x] | firestore.rules, database.rules.json, firestore.indexes.json, tests/rules/firestore.test.js, tests/rules/database.test.js | 52/52 emulator tests pass (46 Firestore, 6 RTDB); deployed to dev 2026-12-13 |
-| P3.8 | Auth: email sign-up/in, username claim, profile | P0 | P3.3b, P3.4 | [ ] | — | |
+| P3.8 | Auth: email sign-up/in, username claim, profile | P0 | P3.3b, P3.4 | [x] | lib/features/auth/**, lib/features/profile/**, lib/app/router.dart | Sign-up, sign-in, reset, profile setup and auth/profile redirects. Verified live on the Pixel 7 Pro emulator against dev |
 | P3.9 | Supabase Free project + private `chat-media` bucket | P0 | — | [x] | supabase/config.toml, supabase/migrations/20261213000000_chat_media_and_notify.sql | Project `chat-dev` (ref `rgsqetlqpqfcnjpjiqzm`, eu-west-1, Free) in org FreeComp; migration applied via Management API; bucket private, 50 MB cap, 19 MIME types; RLS on both tables |
-| P3.10 | Edge Functions `media-url` and `notify` | P0 | P3.9, P3.11 | [/] | supabase/functions/**, tests/rules/edge.e2e.mjs | Deployed. Policy unit tests 4/4; live e2e 11/11 (auth, membership, type/size limits, private bucket, signed up/download, sender-only notify, dedupe). **Actual FCM delivery to a device not yet verified** (needs the app's token registration, Phase 8) |
+| P3.10 | Edge Functions `media-url` and `notify` | P0 | P3.9, P3.11 | [x] | supabase/functions/**, tests/rules/*.e2e.mjs | Deployed. Policy unit tests 4/4; live e2e 11/11. FCM delivery to an Android emulator verified 2026-12-13 (`push.e2e.mjs`). Fixed: service_role lacked table grants, so every notify call reported a false "duplicate" (migration 20261213010000) |
 | P3.11 | Firebase service account key stored only as a Supabase secret | P0 | P3.9 | [x] | — | One key for `firebase-adminsdk-fbsvc` created via IAM API and written straight to Supabase secrets (`FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`); never on disk or in git |
 
 Environment notes:
@@ -52,9 +52,13 @@ Environment notes:
 - `android/gradle.properties` sets `kotlin.incremental=false` (cross-drive cache bug); `compileSdk = 37`, `minSdk = 23`, core library desugaring on.
 
 ## Phase 4 — Core messaging
-P4.1 direct conversation create (deterministic id) · P4.2 send/receive text with outbox ·
-P4.3 conversation list via `userConversations` · P4.4 message pagination · P4.5 unread counters
-(function) · P4.6 archive / pin / mute / mark unread / delete-for-me — all `[ ]`.
+- [x] P4.1 direct conversation create (deterministic id), user search by username/name
+- [x] P4.2 send/receive text (Firestore offline queue; a dedicated outbox UI is still `[ ]`)
+- [x] P4.3 conversation list (memberIds query + member states, pinned first)
+- [x] P4.4 message pagination (growing live window, 30 per page)
+- [x] P4.5 unread counts (`count()` aggregation since lastReadAt) and read watermark on open
+- [/] P4.6 archive / pin / mute / mark unread done; delete-for-me `[ ]`
+- Verified live on the emulator: receive, reply, sent tick. Read ticks covered by unit tests only.
 
 ## Phase 5 — Advanced messaging
 Groups (create, roles, permissions via callables, leave, transfer) · edit · delete for everyone ·
@@ -69,8 +73,11 @@ RTDB sessions + mirror function · privacy-filtered presence · typing · delive
 message info view — all `[ ]`.
 
 ## Phase 8 — Push
-Token registry · function fan-out with preview privacy · channels · foreground display · deep
-links all app states · per-chat prefs — all `[ ]`. Physical-device verification required.
+- [x] Token registry (`users/{uid}/devices/{deviceId}`, refresh, removal on sign-out)
+- [x] Fan-out with preview privacy (Edge Function `notify`) · Android channels messages/groups/mentions
+- [x] Foreground display (local notification, suppressed for the open chat)
+- [/] Deep links: background tap → chat verified on emulator; cold-start tap not yet verified
+- [ ] Per-chat notification prefs UI · iOS (blocked by B2)
 
 ## Phase 9 — Privacy & safety
 Block/unblock · reports · privacy settings UI · rate limits — all `[ ]`.

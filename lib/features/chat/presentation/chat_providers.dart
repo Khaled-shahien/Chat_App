@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/firebase_providers.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/presentation/conversation_providers.dart';
+import '../data/firestore_message_repository.dart';
+import '../data/notify_client.dart';
+import '../domain/message.dart';
+import '../domain/message_repository.dart';
+
+final messageRepositoryProvider = Provider<MessageRepository>(
+  (ref) => FirestoreMessageRepository(ref.watch(firestoreProvider)),
+);
+
+final notifyClientProvider = Provider<NotifyClient>(
+  (ref) => NotifyClient(idToken: () => ref.read(authRepositoryProvider).idToken()),
+);
+
+/// Messages of one conversation, with a growing page window.
+class ChatMessages extends StreamNotifier<List<Message>> {
+  ChatMessages(this.conversationId);
+
+  final String conversationId;
+  static const pageSize = 30;
+  int _limit = pageSize;
+  bool _exhausted = false;
+
+  bool get hasMore => !_exhausted;
+
+  @override
+  Stream<List<Message>> build() => ref
+      .watch(messageRepositoryProvider)
+      .watchLatest(conversationId, limit: _limit)
+      .map((list) {
+        _exhausted = list.length < _limit;
+        return list;
+      });
+
+  /// Extends the window by one page when the user scrolls to the oldest message.
+  void loadOlder() {
+    if (_exhausted || state.isLoading) return;
+    _limit += pageSize;
+    ref.invalidateSelf();
+  }
+}
+
+final chatMessagesProvider =
+    StreamNotifierProvider.autoDispose.family<ChatMessages, List<Message>, String>(
+  ChatMessages.new,
+);
+
+/// Sends messages: optimistic local write, then a best-effort push via `notify`.
+class ChatSender {
+  ChatSender(this._ref);
+
+  final Ref _ref;
+
+  /// Returns false when the text is empty or too long (nothing is sent).
+  bool sendText(String conversationId, String raw, {ReplyRef? replyTo}) {
+    final text = MessagePolicy.normalizeText(raw);
+    if (text == null) return false;
+    final id = _ref.read(idGeneratorProvider)();
+    final me = _ref.read(currentUidProvider);
+    final notify = _ref.read(notifyClientProvider);
+    // Not awaited: Firestore applies the write locally at once and syncs when online.
+    unawaited(
+      _ref
+          .read(messageRepositoryProvider)
+          .sendText(
+            conversationId: conversationId,
+            senderId: me,
+            messageId: id,
+            text: text,
+            replyTo: replyTo,
+          )
+          .then((_) => notify.notify(conversationId: conversationId, messageId: id))
+          .catchError((Object _) => false),
+    );
+    return true;
+  }
+
+  Future<void> markRead(String conversationId, {String? lastMessageId}) => _ref
+      .read(conversationRepositoryProvider)
+      .markRead(conversationId, _ref.read(currentUidProvider), lastMessageId: lastMessageId)
+      .catchError((Object _) {});
+}
+
+final chatSenderProvider = Provider<ChatSender>(ChatSender.new);

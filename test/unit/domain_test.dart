@@ -1,0 +1,117 @@
+import 'package:chat/app/router.dart';
+import 'package:chat/core/time_format.dart';
+import 'package:chat/features/chat/domain/message.dart';
+import 'package:chat/features/conversations/domain/conversation.dart';
+import 'package:chat/features/profile/domain/profile.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Conversation conv(String id, {DateTime? at}) =>
+    Conversation(id: id, type: ConversationType.direct, memberIds: const ['a', 'b'], typingKey: 'k', lastActivityAt: at);
+
+void main() {
+  group('Conversation.directId', () {
+    test('is symmetric and matches the rules format', () {
+      expect(Conversation.directId('bob', 'alice'), 'd_alice_bob');
+      expect(Conversation.directId('alice', 'bob'), 'd_alice_bob');
+    });
+  });
+
+  group('sortConversationList', () {
+    test('pinned first, then newest; pending timestamps on top', () {
+      final now = DateTime.utc(2026, 12, 13, 12);
+      final items = [
+        ConversationListItem(conversation: conv('old', at: now.subtract(const Duration(days: 2)))),
+        ConversationListItem(conversation: conv('new', at: now)),
+        ConversationListItem(
+          conversation: conv('pinned', at: now.subtract(const Duration(days: 9))),
+          state: const MemberState(conversationId: 'pinned', uid: 'a', role: 'member', pinned: true),
+        ),
+        ConversationListItem(conversation: conv('pending')),
+      ];
+      expect(sortConversationList(items).map((i) => i.conversation.id), ['pinned', 'pending', 'new', 'old']);
+    });
+  });
+
+  group('Message.statusFor', () {
+    final created = DateTime.utc(2026, 12, 13, 10);
+    final msg = Message(id: 'm', senderId: 'me', type: MessageType.text, createdAt: created);
+
+    test('pending writes are sending', () {
+      final pending = Message(id: 'm', senderId: 'me', type: MessageType.text, pending: true);
+      expect(pending.statusFor([created]), MessageStatus.sending);
+    });
+
+    test('sent until every other member has read past it', () {
+      expect(msg.statusFor([null]), MessageStatus.sent);
+      expect(msg.statusFor([created.subtract(const Duration(seconds: 1))]), MessageStatus.sent);
+      expect(msg.statusFor([created, null]), MessageStatus.sent);
+      expect(msg.statusFor([created, created.add(const Duration(minutes: 1))]), MessageStatus.read);
+    });
+  });
+
+  group('MessagePolicy', () {
+    test('trims, rejects empty and oversize text', () {
+      expect(MessagePolicy.normalizeText('  hi  '), 'hi');
+      expect(MessagePolicy.normalizeText('   '), isNull);
+      expect(MessagePolicy.normalizeText('x' * 4001), isNull);
+      expect(MessagePolicy.normalizeText('x' * 4000), hasLength(4000));
+    });
+
+    test('preview is one line and at most 120 chars', () {
+      expect(MessagePolicy.preview('a\n\nb   c'), 'a b c');
+      final p = MessagePolicy.preview('y' * 300);
+      expect(p.length, 120);
+      expect(p.endsWith('…'), isTrue);
+    });
+  });
+
+  group('UsernamePolicy', () {
+    test('mirrors the rules pattern', () {
+      expect(UsernamePolicy.validate('ab'), isNotNull);
+      expect(UsernamePolicy.validate('Khaled_1'), isNull); // normalized to lowercase
+      expect(UsernamePolicy.validate('has space'), isNotNull);
+      expect(UsernamePolicy.validate('خالد'), isNotNull);
+      expect(UsernamePolicy.validate('a' * 21), isNotNull);
+      expect(UsernamePolicy.normalize('  Khaled_1 '), 'khaled_1');
+    });
+  });
+
+  group('decideRedirect', () {
+    String? go({bool authLoading = false, bool signedIn = true, bool profileLoading = false, bool hasProfile = true, required String at}) =>
+        decideRedirect(authLoading: authLoading, signedIn: signedIn, profileLoading: profileLoading, hasProfile: hasProfile, location: at);
+
+    test('signed out users always land on sign-in', () {
+      expect(go(signedIn: false, at: '/conversations'), Routes.signIn);
+      expect(go(signedIn: false, at: Routes.signIn), isNull);
+    });
+
+    test('signed in without profile goes to setup', () {
+      expect(go(hasProfile: false, at: Routes.conversations), Routes.setupProfile);
+      expect(go(hasProfile: false, at: Routes.setupProfile), isNull);
+    });
+
+    test('complete users leave entry screens but keep deep links', () {
+      expect(go(at: Routes.signIn), Routes.conversations);
+      expect(go(at: Routes.splash), Routes.conversations);
+      expect(go(at: '/conversation/d_a_b'), isNull);
+    });
+
+    test('loading states wait on the splash', () {
+      expect(go(authLoading: true, at: '/conversation/x'), Routes.splash);
+      expect(go(profileLoading: true, at: Routes.conversations), Routes.splash);
+    });
+  });
+
+  group('time formatting', () {
+    final now = DateTime(2026, 12, 13, 15);
+    test('list timestamps', () {
+      expect(listTimestamp(DateTime(2026, 12, 13, 9, 5), now: now), '09:05');
+      expect(listTimestamp(DateTime(2026, 12, 12, 9), now: now), 'Yesterday');
+      expect(listTimestamp(null, now: now), '');
+    });
+    test('day separators', () {
+      expect(daySeparator(DateTime(2026, 12, 13, 1), now: now), 'Today');
+      expect(daySeparator(DateTime(2026, 12, 12, 23), now: now), 'Yesterday');
+    });
+  });
+}

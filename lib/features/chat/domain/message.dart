@@ -1,0 +1,73 @@
+enum MessageType { text, image, voice, file, location, system }
+
+/// Delivery lifecycle shown on my own messages (REALTIME_CHAT_ARCHITECTURE.md §4).
+enum MessageStatus { sending, sent, read }
+
+class ReplyRef {
+  const ReplyRef({required this.messageId, required this.senderId, required this.preview});
+
+  final String messageId;
+  final String senderId;
+  final String preview;
+}
+
+class Message {
+  const Message({
+    required this.id,
+    required this.senderId,
+    required this.type,
+    this.text,
+    this.createdAt,
+    this.editedAt,
+    this.deletedForEveryone = false,
+    this.replyTo,
+    this.forwarded = false,
+    this.pending = false,
+  });
+
+  final String id;
+  final String senderId;
+  final MessageType type;
+  final String? text;
+
+  /// Server time; null while the write is still pending.
+  final DateTime? createdAt;
+  final DateTime? editedAt;
+  final bool deletedForEveryone;
+  final ReplyRef? replyTo;
+  final bool forwarded;
+
+  /// True while the write has not been acknowledged by the server.
+  final bool pending;
+
+  /// Status for my own message given the other members' read watermarks.
+  MessageStatus statusFor(Iterable<DateTime?> othersLastReadAt) {
+    if (pending || createdAt == null) return MessageStatus.sending;
+    // A member who never opened the chat (null watermark) has not read it.
+    final watermarks = othersLastReadAt.toList();
+    if (watermarks.isNotEmpty &&
+        watermarks.every((t) => t != null && !t.isBefore(createdAt!))) {
+      return MessageStatus.read;
+    }
+    return MessageStatus.sent;
+  }
+}
+
+/// Validation mirrored from `firestore.rules` (non-empty, ≤ 4000 chars).
+abstract final class MessagePolicy {
+  static const maxTextLength = 4000;
+  static const previewLength = 120;
+
+  static String? normalizeText(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty || t.length > maxTextLength) return null;
+    return t;
+  }
+
+  static String preview(String text) {
+    final oneLine = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return oneLine.length <= previewLength
+        ? oneLine
+        : '${oneLine.substring(0, previewLength - 1)}…';
+  }
+}
