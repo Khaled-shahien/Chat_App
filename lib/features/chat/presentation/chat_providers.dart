@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/firebase_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
+import '../../media/presentation/media_providers.dart';
 import '../data/firestore_message_repository.dart';
 import '../data/notify_client.dart';
 import '../domain/message.dart';
@@ -114,13 +115,38 @@ class ChatSender {
             location: location,
             replyTo: replyTo,
           )
-          .then((_) => notify.notify(conversationId: conversationId, messageId: id))
+          .then(
+            (_) => notify.notify(conversationId: conversationId, messageId: id),
+          )
           .catchError((Object e) {
             if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
             return false;
           }),
     );
     return true;
+  }
+
+  /// Deletes my message for everyone, then removes its stored files. Throws if the server
+  /// refuses (for example the hour has passed); file removal is best effort, since the server
+  /// already refuses download links for deleted messages.
+  Future<void> deleteForEveryone(
+    String conversationId,
+    Message message, {
+    required bool wasLast,
+  }) async {
+    await _ref
+        .read(messageRepositoryProvider)
+        .deleteForEveryone(
+          conversationId: conversationId,
+          messageId: message.id,
+          wasLast: wasLast,
+        );
+    final media = _ref.read(mediaRepositoryProvider);
+    for (final a in message.attachments) {
+      try {
+        await media.delete(a.storagePath);
+      } catch (_) {}
+    }
   }
 
   Future<void> markRead(String conversationId, {String? lastMessageId}) => _ref

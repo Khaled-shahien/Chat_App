@@ -18,13 +18,14 @@ class MessageBubble extends StatelessWidget {
     this.status,
     this.senderName,
     this.onImageTap,
-    this.hideReply = false,
+    this.replyPlaceholder,
   });
 
   final VoidCallback? onImageTap;
 
-  /// The quoted message is from someone I blocked: show a placeholder instead of its text.
-  final bool hideReply;
+  /// Shown instead of the quoted text, when the quoted message was deleted for everyone or
+  /// is from someone I blocked.
+  final String? replyPlaceholder;
 
   final Message message;
   final bool mine;
@@ -95,7 +96,7 @@ class MessageBubble extends StatelessWidget {
                 _ReplyPreview(
                   reply: message.replyTo!,
                   color: fg,
-                  hidden: hideReply,
+                  placeholder: replyPlaceholder,
                 ),
               if (image != null)
                 ChatImage(attachment: image, onTap: onImageTap),
@@ -109,7 +110,7 @@ class MessageBubble extends StatelessWidget {
                       ? EdgeInsets.zero
                       : const EdgeInsets.fromLTRB(8, 6, 6, 0),
                   child: Text(
-                    deleted ? 'This message was deleted' : text,
+                    deleted ? MessagePolicy.deletedText : text,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: deleted ? fg.withValues(alpha: 0.6) : fg,
                       fontStyle: deleted ? FontStyle.italic : null,
@@ -267,12 +268,12 @@ class _ReplyPreview extends StatelessWidget {
   const _ReplyPreview({
     required this.reply,
     required this.color,
-    this.hidden = false,
+    this.placeholder,
   });
 
   final ReplyRef reply;
   final Color color;
-  final bool hidden;
+  final String? placeholder;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -288,10 +289,12 @@ class _ReplyPreview extends StatelessWidget {
       color: color.withValues(alpha: 0.06),
     ),
     child: Text(
-      hidden ? BlockPolicy.hiddenMessage : reply.preview,
+      placeholder ?? reply.preview,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: hidden ? const TextStyle(fontStyle: FontStyle.italic) : null,
+      style: placeholder != null
+          ? const TextStyle(fontStyle: FontStyle.italic)
+          : null,
     ),
   );
 }

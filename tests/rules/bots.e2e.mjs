@@ -9,6 +9,8 @@
 //   node bots.e2e.mjs fetch-file <i> <cid> [out] -> download the newest document as a member would
 //   node bots.e2e.mjs send-location <i> <cid> <lat> <lng> [accuracy] -> bot i shares a point
 //   node bots.e2e.mjs fetch-location <i> <cid> -> print the newest location message
+//   node bots.e2e.mjs media <i> <download|delete> <path> -> media-url's answer for one file
+//   node bots.e2e.mjs last <i> <cid> -> list preview and newest message as bot i sees them
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
 //   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
@@ -307,6 +309,31 @@ if (cmd === 'create') {
     const m = (await getDocs(q)).docs.map((d) => d.data()).find((d) => d.type === 'location');
     if (!m) throw new Error('no location message');
     console.log(JSON.stringify({ type: m.type, location: m.location, keys: Object.keys(m).sort().join(',') }));
+  });
+} else if (cmd === 'media') {
+  // media <i> <download|delete> <path> -> what media-url answers this bot for one stored file
+  const [i, action, path] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const r = await callFn(user, 'media-url', { action, path });
+    let fetched = null;
+    if (r.status === 200 && r.body.url) fetched = (await fetch(r.body.url)).status;
+    if (process.env.KEEP_URL && r.body.url) writeFileSync(process.env.KEEP_URL, r.body.url);
+    console.log(JSON.stringify({ action, status: r.status, body: r.body.error ?? (r.body.url ? 'url' : r.body), fetched }));
+  });
+} else if (cmd === 'last') {
+  // last <i> <cid> -> the conversation summary and the newest message as this bot sees them
+  const [i, cid] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const { getDoc } = await import('firebase/firestore');
+    const c = (await getDoc(doc(db, 'conversations', target))).data();
+    const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(1));
+    const m = (await getDocs(q)).docs[0]?.data();
+    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, deleted: m.deletedForEveryone ?? false, keys: Object.keys(m).sort().join(',') } }));
   });
 } else if (cmd === 'online') {
   const [i, seconds] = args;

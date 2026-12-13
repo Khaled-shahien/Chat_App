@@ -288,6 +288,55 @@ describe('editing and deleting messages', () => {
     await assertSucceeds(updateDoc(doc(db(ALICE), `conversations/${CID}/messages/m1`), { deletedForEveryone: true, text: deleteField() }));
   });
 
+  it('delete for everyone of my last message also blanks the list preview, in one batch', async () => {
+    const at = Timestamp.now();
+    const last = (sender, id, preview) => ({ id, senderId: sender, type: 'text', preview, createdAt: at });
+    await seed((f) => updateDoc(doc(f, 'conversations', CID), { lastMessage: last(ALICE, 'm1', 'hello') }));
+    const blank = { lastMessage: last(ALICE, 'm1', 'This message was deleted') };
+    const del = { deletedForEveryone: true, text: deleteField() };
+    const f = db(ALICE);
+
+    // Preview alone (message not deleted) fails; any other wording fails.
+    await assertFails(updateDoc(doc(f, 'conversations', CID), blank));
+    const wrong = writeBatch(f);
+    wrong.update(doc(f, `conversations/${CID}/messages/m1`), del);
+    wrong.update(doc(f, 'conversations', CID), { lastMessage: last(ALICE, 'm1', 'gone, but here is a new text') });
+    await assertFails(wrong.commit());
+    // Pointing the summary at another message fails.
+    const moved = writeBatch(f);
+    moved.update(doc(f, `conversations/${CID}/messages/m1`), del);
+    moved.update(doc(f, 'conversations', CID), { lastMessage: last(ALICE, 'm2', 'This message was deleted') });
+    await assertFails(moved.commit());
+
+    const ok = writeBatch(f);
+    ok.update(doc(f, `conversations/${CID}/messages/m1`), del);
+    ok.update(doc(f, 'conversations', CID), blank);
+    await assertSucceeds(ok.commit());
+  });
+
+  it('cannot blank the preview of someone else\'s last message', async () => {
+    await seed(async (f) => {
+      await setDoc(doc(f, `conversations/${CID}/messages/b1`), { senderId: BOB, type: 'text', text: 'hi', createdAt: Timestamp.now() });
+      await updateDoc(doc(f, 'conversations', CID), {
+        lastMessage: { id: 'b1', senderId: BOB, type: 'text', preview: 'hi', createdAt: Timestamp.now() },
+      });
+    });
+    const f = db(ALICE);
+    const b = writeBatch(f);
+    b.update(doc(f, `conversations/${CID}/messages/m1`), { deletedForEveryone: true, text: deleteField() });
+    b.update(doc(f, 'conversations', CID), {
+      lastMessage: { id: 'b1', senderId: BOB, type: 'text', preview: 'This message was deleted', createdAt: Timestamp.now() },
+    });
+    await assertFails(b.commit());
+  });
+
+  it('delete for everyone fails after an hour', async () => {
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/old`), {
+      senderId: ALICE, type: 'text', text: 'old', createdAt: Timestamp.fromMillis(Date.now() - 61 * 60 * 1000),
+    }));
+    await assertFails(updateDoc(doc(db(ALICE), `conversations/${CID}/messages/old`), { deletedForEveryone: true, text: deleteField() }));
+  });
+
   it('others cannot delete for everyone; messages are never hard-deleted', async () => {
     const { deleteField } = await import('firebase/firestore');
     await assertFails(updateDoc(doc(db(BOB), `conversations/${CID}/messages/m1`), { deletedForEveryone: true, text: deleteField() }));

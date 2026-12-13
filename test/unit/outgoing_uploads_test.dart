@@ -36,6 +36,11 @@ class FakeMedia implements MediaRepository {
   }
 
   @override
+  Future<void> delete(String storagePath) async => deleted.add(storagePath);
+
+  final deleted = <String>[];
+
+  @override
   Future<SignedUrl> downloadUrl(String storagePath) => throw UnimplementedError();
 }
 
@@ -54,6 +59,12 @@ class FakeMessages implements MessageRepository {
   @override
   Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
       locations.add((id: messageId, l: location));
+
+  final deletes = <({String cid, String id, bool wasLast})>[];
+
+  @override
+  Future<void> deleteForEveryone({required String conversationId, required String messageId, required bool wasLast}) async =>
+      deletes.add((cid: conversationId, id: messageId, wasLast: wasLast));
 
   @override
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>

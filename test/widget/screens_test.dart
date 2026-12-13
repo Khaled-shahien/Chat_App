@@ -156,7 +156,7 @@ void main() {
       const m = Message(id: '1', senderId: 'u2', type: MessageType.text, text: 'agreed',
           replyTo: ReplyRef(messageId: '0', senderId: 'u1', preview: 'secret plan'));
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Column(children: [
-        MessageBubble(message: m, mine: false, hideReply: true),
+        MessageBubble(message: m, mine: false, replyPlaceholder: 'Message from someone you blocked'),
         MessageBubble(message: m, mine: false),
       ]))));
       expect(find.text('Message from someone you blocked'), findsOneWidget);

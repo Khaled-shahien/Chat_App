@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:chat/core/failure.dart';
 import 'package:chat/core/firebase_providers.dart';
@@ -7,6 +8,8 @@ import 'package:chat/features/chat/data/notify_client.dart';
 import 'package:chat/features/chat/domain/message.dart';
 import 'package:chat/features/chat/domain/message_repository.dart';
 import 'package:chat/features/chat/presentation/chat_providers.dart';
+import 'package:chat/features/media/domain/media_repository.dart';
+import 'package:chat/features/media/presentation/media_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +37,16 @@ class FakeMessages implements MessageRepository {
   Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
       locations.add((id: messageId, l: location));
 
+  final deletes = <({String cid, String id, bool wasLast})>[];
+
+  Object? deleteError;
+
+  @override
+  Future<void> deleteForEveryone({required String conversationId, required String messageId, required bool wasLast}) async {
+    if (deleteError != null) throw deleteError!;
+    deletes.add((cid: conversationId, id: messageId, wasLast: wasLast));
+  }
+
   @override
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) =>
       throw UnimplementedError();
@@ -53,12 +66,35 @@ class FakeNotify extends NotifyClient {
   }
 }
 
+class FakeMedia implements MediaRepository {
+  final deleted = <String>[];
+
+  @override
+  Future<void> delete(String storagePath) async {
+    if (storagePath.contains('broken')) throw Exception('storage down');
+    deleted.add(storagePath);
+  }
+
+  @override
+  Future<SignedUrl> downloadUrl(String storagePath) => throw UnimplementedError();
+
+  @override
+  Future<UploadTicket> requestUpload({required String conversationId, required String messageId, required String fileName, required String contentType, required int size}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> upload(UploadTicket ticket, Uint8List bytes, {required String contentType, void Function(double progress)? onProgress}) =>
+      throw UnimplementedError();
+}
+
 void main() {
   late FakeMessages messages;
   late FakeNotify notify;
   late ProviderContainer container;
+  late FakeMedia media;
 
   setUp(() {
+    media = FakeMedia();
     messages = FakeMessages();
     notify = FakeNotify();
     container = ProviderContainer(overrides: [
@@ -66,9 +102,50 @@ void main() {
       notifyClientProvider.overrideWithValue(notify),
       currentUidProvider.overrideWithValue('me'),
       idGeneratorProvider.overrideWithValue(() => 'msg123456'),
+      mediaRepositoryProvider.overrideWithValue(media),
     ]);
   });
   tearDown(() => container.dispose());
+
+  group('delete for everyone', () {
+    final now = DateTime(2026, 12, 14, 12);
+    Message msg({String sender = 'me', Duration age = const Duration(minutes: 5), bool deleted = false, MessageType type = MessageType.text}) =>
+        Message(id: 'm1', senderId: sender, type: type, text: 'hi', createdAt: now.subtract(age), deletedForEveryone: deleted);
+
+    test('only my own, undeleted messages, within the hour', () {
+      expect(MessagePolicy.canDeleteForEveryone(msg(), me: 'me', now: now), isTrue);
+      expect(MessagePolicy.canDeleteForEveryone(msg(age: const Duration(minutes: 59)), me: 'me', now: now), isTrue);
+      expect(MessagePolicy.canDeleteForEveryone(msg(age: const Duration(hours: 1)), me: 'me', now: now), isFalse);
+      expect(MessagePolicy.canDeleteForEveryone(msg(sender: 'u2'), me: 'me', now: now), isFalse);
+      expect(MessagePolicy.canDeleteForEveryone(msg(deleted: true), me: 'me', now: now), isFalse);
+      expect(MessagePolicy.canDeleteForEveryone(msg(type: MessageType.system), me: 'me', now: now), isFalse);
+      const pending = Message(id: 'p', senderId: 'me', type: MessageType.text, text: 'x');
+      expect(MessagePolicy.canDeleteForEveryone(pending, me: 'me', now: now), isTrue);
+    });
+
+    test('deletes the message, then every stored file; a failed file removal is not fatal', () async {
+      const m = Message(id: 'm1', senderId: 'me', type: MessageType.image, attachments: [
+        Attachment(storagePath: 'c1/m1/a.jpg', mime: 'image/jpeg', size: 1),
+        Attachment(storagePath: 'c1/m1/broken.jpg', mime: 'image/jpeg', size: 1),
+        Attachment(storagePath: 'c1/m1/b.jpg', mime: 'image/jpeg', size: 1),
+      ]);
+      await container.read(chatSenderProvider).deleteForEveryone('c1', m, wasLast: true);
+      expect(messages.deletes.single, (cid: 'c1', id: 'm1', wasLast: true));
+      expect(media.deleted, ['c1/m1/a.jpg', 'c1/m1/b.jpg']);
+    });
+
+    test('a refused delete throws and leaves the files alone', () async {
+      messages.deleteError = const PermissionFailure('permission-denied');
+      const m = Message(id: 'm1', senderId: 'me', type: MessageType.image, attachments: [
+        Attachment(storagePath: 'c1/m1/a.jpg', mime: 'image/jpeg', size: 1),
+      ]);
+      await expectLater(
+        container.read(chatSenderProvider).deleteForEveryone('c1', m, wasLast: false),
+        throwsA(isA<PermissionFailure>()),
+      );
+      expect(media.deleted, isEmpty);
+    });
+  });
 
   test('a location is sent once and pushed; an invalid one is refused', () async {
     const here = SharedLocation(lat: 30.04442, lng: 31.23571, accuracy: 12);

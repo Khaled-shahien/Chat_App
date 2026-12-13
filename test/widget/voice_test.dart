@@ -86,6 +86,11 @@ class FakeMedia implements MediaRepository {
   final asked = <String>[];
 
   @override
+  Future<void> delete(String storagePath) async => deleted.add(storagePath);
+
+  final deleted = <String>[];
+
+  @override
   Future<SignedUrl> downloadUrl(String storagePath) async {
     asked.add(storagePath);
     await Future<void>.delayed(const Duration(milliseconds: 5));

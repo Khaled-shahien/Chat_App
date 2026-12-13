@@ -169,7 +169,7 @@ service cloud.firestore {
       }
 
       allow update: if isMember(cid) && (
-        summaryUpdate() || groupInfoUpdate() || permissionsUpdate()
+        summaryUpdate() || summaryDeleted() || groupInfoUpdate() || permissionsUpdate()
         || memberAdd() || memberRemove() || ownershipTransfer()
       );
       allow delete: if false;
@@ -185,6 +185,18 @@ service cloud.firestore {
           && data().lastMessage.preview.size() <= 120
           && !exists(msgPath(cid, data().lastMessage.id))
           && existsAfter(msgPath(cid, data().lastMessage.id));
+      }
+
+      // Deleting my last message for everyone also blanks the list preview: only `preview`
+      // changes, to the fixed placeholder, in the same batch as the delete.
+      function summaryDeleted() {
+        let before = resource.data.lastMessage;
+        let after = data().lastMessage;
+        return onlyChanges(['lastMessage'])
+          && before.senderId == uid()
+          && after.diff(before).affectedKeys().hasOnly(['preview'])
+          && after.preview == 'This message was deleted'
+          && getAfter(msgPath(cid, before.id)).data.get('deletedForEveryone', false) == true;
       }
 
       function groupInfoUpdate() {

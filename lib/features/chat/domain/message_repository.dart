@@ -45,6 +45,14 @@ abstract interface class MessageRepository {
     ReplyRef? replyTo,
   });
 
+  /// Deletes my message for everyone: clears its content and, when it is the chat's last
+  /// message ([wasLast]), the list preview too, in one batch. Completes on server commit.
+  Future<void> deleteForEveryone({
+    required String conversationId,
+    required String messageId,
+    required bool wasLast,
+  });
+
   /// Same as [sendText] for an already-uploaded voice note.
   Future<void> sendVoice({
     required String conversationId,

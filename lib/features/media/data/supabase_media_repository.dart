@@ -10,9 +10,11 @@ import '../domain/media_repository.dart';
 
 /// Talks to the `media-url` Edge Function; bytes go straight to Supabase Storage.
 class SupabaseMediaRepository implements MediaRepository {
-  SupabaseMediaRepository({required Future<String> Function() idToken, http.Client? client})
-      : _idToken = idToken, // ignore: prefer_initializing_formals
-        _client = client ?? http.Client();
+  SupabaseMediaRepository({
+    required Future<String> Function() idToken,
+    http.Client? client,
+  }) : _idToken = idToken, // ignore: prefer_initializing_formals
+       _client = client ?? http.Client();
 
   final Future<String> Function() _idToken;
   final http.Client _client;
@@ -58,7 +60,10 @@ class SupabaseMediaRepository implements MediaRepository {
       'contentType': contentType,
       'size': size,
     });
-    return UploadTicket(path: r['path'] as String, uploadUrl: r['uploadUrl'] as String);
+    return UploadTicket(
+      path: r['path'] as String,
+      uploadUrl: r['uploadUrl'] as String,
+    );
   }
 
   @override
@@ -105,4 +110,8 @@ class SupabaseMediaRepository implements MediaRepository {
       expiresAt: DateTime.now().add(Duration(seconds: ttl)),
     );
   }
+
+  @override
+  Future<void> delete(String storagePath) =>
+      _call({'action': 'delete', 'path': storagePath});
 }

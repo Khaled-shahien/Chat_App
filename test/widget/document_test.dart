@@ -42,6 +42,11 @@ class FakeMedia implements MediaRepository {
   bool fail = false;
 
   @override
+  Future<void> delete(String storagePath) async => deleted.add(storagePath);
+
+  final deleted = <String>[];
+
+  @override
   Future<SignedUrl> downloadUrl(String storagePath) async {
     if (fail) throw Exception('offline');
     return SignedUrl(

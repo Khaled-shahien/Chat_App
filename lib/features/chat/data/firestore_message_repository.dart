@@ -122,7 +122,9 @@ class FirestoreMessageRepository implements MessageRepository {
     fields: {
       'attachments': [attachment.toMap()],
     },
-    preview: MessagePolicy.preview(MediaPolicy.documentPreview(attachment.name)),
+    preview: MessagePolicy.preview(
+      MediaPolicy.documentPreview(attachment.name),
+    ),
     replyTo: replyTo,
   );
 
@@ -142,6 +144,28 @@ class FirestoreMessageRepository implements MessageRepository {
     preview: LocationPolicy.preview,
     replyTo: replyTo,
   );
+
+  @override
+  Future<void> deleteForEveryone({
+    required String conversationId,
+    required String messageId,
+    required bool wasLast,
+  }) {
+    final conv = _db.doc('conversations/$conversationId');
+    final batch = _db.batch()
+      ..update(conv.collection('messages').doc(messageId), {
+        'deletedForEveryone': true,
+        'text': FieldValue.delete(),
+        'attachments': FieldValue.delete(),
+        'location': FieldValue.delete(),
+        'mentions': FieldValue.delete(),
+      });
+    // Only the preview changes; the rules check the rest of the summary is untouched.
+    if (wasLast) {
+      batch.update(conv, {'lastMessage.preview': MessagePolicy.deletedText});
+    }
+    return batch.commit();
+  }
 
   /// Message + conversation summary + my read watermark in one batch (required by the rules).
   Future<void> _send({

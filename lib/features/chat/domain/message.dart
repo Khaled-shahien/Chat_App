@@ -10,7 +10,11 @@ enum MessageType { text, image, voice, file, location, system }
 enum MessageStatus { sending, sent, read }
 
 class ReplyRef {
-  const ReplyRef({required this.messageId, required this.senderId, required this.preview});
+  const ReplyRef({
+    required this.messageId,
+    required this.senderId,
+    required this.preview,
+  });
 
   final String messageId;
   final String senderId;
@@ -75,6 +79,24 @@ abstract final class MessagePolicy {
     if (t.isEmpty || t.length > maxTextLength) return null;
     return t;
   }
+
+  /// Placeholder for a message deleted for everyone, in the bubble, quotes and list preview.
+  static const deletedText = 'This message was deleted';
+
+  /// How long after sending a message its sender may delete it for everyone (mirrors the rules).
+  static const deleteWindow = Duration(hours: 1);
+
+  /// My own message, not already deleted, sent less than [deleteWindow] ago. A message still
+  /// waiting for the server can be deleted too: the delete is queued behind it.
+  static bool canDeleteForEveryone(
+    Message m, {
+    required String me,
+    required DateTime now,
+  }) =>
+      m.senderId == me &&
+      !m.deletedForEveryone &&
+      m.type != MessageType.system &&
+      (m.createdAt == null || now.difference(m.createdAt!) < deleteWindow);
 
   static String preview(String text) {
     final oneLine = text.replaceAll(RegExp(r'\s+'), ' ').trim();

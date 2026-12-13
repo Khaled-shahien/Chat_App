@@ -65,8 +65,19 @@ Environment notes:
   (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
-- [/] Replies (compose and render done) · [ ] edit · delete for everyone · reactions · forwarding ·
-  pins · starred · search
+- [/] Replies (compose and render done) · [x] delete for everyone · [ ] edit · reactions ·
+  forwarding · pins · starred · search
+- [x] Delete for everyone: long-press › Delete for everyone on my own message within 1 hour, with
+  a confirm dialog. One batch clears text/attachments/location/mentions and, when it was the
+  chat's last message, sets only the list preview to "This message was deleted" (new
+  `summaryDeleted` rule). Then the app asks `media-url` to remove each stored file; the server
+  checks the caller is the sender and the message is deleted, and refuses download links for
+  deleted messages (410). Reply quotes of a deleted message show the placeholder. Verified live
+  2026-12-14 (bot: delete of my file 403, list preview updated, content gone, new link 410, a
+  signed URL issued before the delete stops working).
+- Known gaps: no "delete for me"; push notifications already on other devices keep the text;
+  copies a recipient already downloaded or opened stay on their device; a reply's stored quote
+  keeps the text in Firestore (only hidden in the app while the original is loaded).
 - Known gap: deleted accounts keep a searchable profile and username claim (rules forbid profile
   deletion). Needs an account-deletion flow (Phase 9).
 

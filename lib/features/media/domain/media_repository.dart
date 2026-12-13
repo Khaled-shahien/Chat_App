@@ -33,4 +33,7 @@ abstract interface class MediaRepository {
   });
 
   Future<SignedUrl> downloadUrl(String storagePath);
+
+  /// Removes the stored file of a message I deleted for everyone (the server checks both).
+  Future<void> delete(String storagePath);
 }

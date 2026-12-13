@@ -4,9 +4,12 @@
 //   { "action": "upload", "conversationId", "messageId", "fileName", "contentType", "size" }
 //     -> { "path", "uploadUrl", "token" }
 //   { "action": "download", "path" }
-//     -> { "url", "expiresIn" }
+//     -> { "url", "expiresIn" }      (410 once the message was deleted for everyone)
+//   { "action": "delete", "path" }
+//     -> { "deleted": true }         (sender only, after the message was deleted for everyone)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import {
+  getDoc,
   handle,
   HttpError,
   json,
@@ -55,11 +58,24 @@ Deno.serve(handle(async (req) => {
     return json(200, { path, uploadUrl: data.signedUrl, token: data.token });
   }
 
-  if (body.action === 'download') {
+  if (body.action === 'download' || body.action === 'delete') {
     const path = String(body.path ?? '');
-    const conversationId = path.split('/')[0] ?? '';
+    const [conversationId = '', messageId = ''] = path.split('/');
     if (path.includes('..') || path.split('/').length !== 3) throw new HttpError(400, 'bad path');
     await requireMembership(conversationId, uid);
+    // The path's middle segment is the message id it was uploaded for.
+    const message = await getDoc(`conversations/${conversationId}/messages/${messageId}`);
+    const deleted = message?.deletedForEveryone === true;
+
+    if (body.action === 'delete') {
+      if (!message || message.senderId !== uid) throw new HttpError(403, 'not the sender');
+      if (!deleted) throw new HttpError(409, 'message not deleted');
+      const { error } = await supabase.storage.from(BUCKET).remove([path]);
+      if (error) throw new HttpError(502, 'storage delete failed');
+      return json(200, { deleted: true });
+    }
+
+    if (deleted) throw new HttpError(410, 'deleted');
     const { data, error } = await supabase.storage
       .from(BUCKET)
       .createSignedUrl(path, DOWNLOAD_TTL_SECONDS);

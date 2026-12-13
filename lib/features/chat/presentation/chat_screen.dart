@@ -293,7 +293,59 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .markRead(widget.conversationId, lastMessageId: newest.id);
   }
 
+  Future<void> _confirmDelete(Message m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Delete for everyone?'),
+        content: const Text(
+          'The message and any photo, voice note or file in it are removed for everyone in '
+          'this chat. Notifications already shown on their devices may still display it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirmDelete'),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final last = ref
+        .read(conversationProvider(widget.conversationId))
+        .value
+        ?.lastMessage;
+    if (_replyTo?.messageId == m.id) setState(() => _replyTo = null);
+    try {
+      await ref
+          .read(chatSenderProvider)
+          .deleteForEveryone(
+            widget.conversationId,
+            m,
+            wasLast: last?.id == m.id,
+          );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            AppFailure.from(e) is PermissionFailure
+                ? 'This message can no longer be deleted for everyone.'
+                : 'Could not delete the message. Try again.',
+          ),
+        ),
+      );
+    }
+  }
+
   void _onMessageLongPress(Message m) {
+    // Nothing applies to a deleted message (no reply, copy, delete or report).
+    if (m.deletedForEveryone) return;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -332,6 +384,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 onTap: () {
                   Navigator.pop(sheet);
                   Clipboard.setData(ClipboardData(text: m.text!));
+                },
+              ),
+            if (MessagePolicy.canDeleteForEveryone(
+              m,
+              me: ref.read(currentUidProvider),
+              now: DateTime.now(),
+            ))
+              ListTile(
+                key: const Key('deleteForEveryone'),
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Delete for everyone'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _confirmDelete(m);
                 },
               ),
             if (m.senderId != ref.read(currentUidProvider) &&
@@ -584,14 +650,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           status: mine ? m.statusFor(othersRead) : null,
                           senderName: senderName,
                           onImageTap: () => _openImage(m),
-                          hideReply:
-                              reply != null &&
-                              BlockPolicy.hides(
-                                isGroup: isGroup,
-                                senderId: reply.senderId,
-                                me: me,
-                                blocked: blocked,
-                              ),
+                          replyPlaceholder: reply == null
+                              ? null
+                              : value.any(
+                                  (x) =>
+                                      x.id == reply.messageId &&
+                                      x.deletedForEveryone,
+                                )
+                              ? MessagePolicy.deletedText
+                              : BlockPolicy.hides(
+                                  isGroup: isGroup,
+                                  senderId: reply.senderId,
+                                  me: me,
+                                  blocked: blocked,
+                                )
+                              ? BlockPolicy.hiddenMessage
+                              : null,
                         ),
                       ),
                     ],
