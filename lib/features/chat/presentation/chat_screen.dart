@@ -10,6 +10,8 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
+import '../../presence/domain/presence.dart';
+import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/message.dart';
 import '../../media/presentation/chat_image.dart';
@@ -28,12 +30,31 @@ class ChatScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
+class _ChatScreenState extends ConsumerState<ChatScreen>
+    with WidgetsBindingObserver {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
   String? _lastMarkedId;
   late final _push = ref.read(pushServiceProvider);
+  TypingSender? _typing;
+  String? _typingKey;
+
+  /// Created once the conversation (and its secret typing key) has loaded.
+  TypingSender? _typingFor(String typingKey) {
+    if (typingKey.length < 22) return null;
+    if (_typingKey != typingKey) {
+      _typing?.stop();
+      _typingKey = typingKey;
+      final repo = ref.read(presenceRepositoryProvider);
+      final me = ref.read(currentUidProvider);
+      _typing = TypingSender(
+        write: ({required typing}) =>
+            repo.setTyping(typingKey, me, typing: typing),
+      );
+    }
+    return _typing;
+  }
 
   @override
   void initState() {
@@ -47,6 +68,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _push.setActiveConversation(null);
+    _typing?.stop();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -58,12 +80,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     _push.setActiveConversation(
       state == AppLifecycleState.resumed ? widget.conversationId : null,
     );
+    if (state != AppLifecycleState.resumed) _typing?.stop();
   }
 
   void _onScroll() {
     // The list is reversed: maxScrollExtent is the oldest message.
     if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) {
-      ref.read(chatMessagesProvider(widget.conversationId).notifier).loadOlder();
+      ref
+          .read(chatMessagesProvider(widget.conversationId).notifier)
+          .loadOlder();
     }
   }
 
@@ -73,10 +98,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         .sendText(widget.conversationId, _input.text, replyTo: _replyTo);
     if (!ok) return;
     HapticFeedback.lightImpact();
+    _typing?.stop();
     _input.clear();
     setState(() => _replyTo = null);
     if (_scroll.hasClients) {
-      _scroll.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
     }
   }
 
@@ -109,14 +139,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final PickResult picked;
     try {
       final picking = ImagePicking();
-      picked = source == 'camera' ? await picking.fromCamera() : await picking.fromGallery();
+      picked = source == 'camera'
+          ? await picking.fromCamera()
+          : await picking.fromGallery();
     } catch (e) {
-      messenger.showSnackBar(const SnackBar(content: Text('Could not open photos.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not open photos.')),
+      );
       return;
     }
     if (picked.skipped > 0) {
       messenger.showSnackBar(
-        SnackBar(content: Text('${picked.skipped} file(s) skipped: unsupported type.')),
+        SnackBar(
+          content: Text('${picked.skipped} file(s) skipped: unsupported type.'),
+        ),
       );
     }
     if (picked.images.isEmpty || !mounted) return;
@@ -124,28 +160,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       MaterialPageRoute(builder: (_) => ImageSendScreen(images: picked.images)),
     );
     if (caption == null || !mounted) return;
-    final rejected = ref.read(outgoingUploadsProvider(widget.conversationId).notifier).enqueue(
-          picked.images,
-          caption: caption,
-          replyTo: _replyTo,
-        );
+    final rejected = ref
+        .read(outgoingUploadsProvider(widget.conversationId).notifier)
+        .enqueue(picked.images, caption: caption, replyTo: _replyTo);
     if (rejected > 0) {
-      messenger.showSnackBar(SnackBar(content: Text('$rejected photo(s) larger than 15 MB were not sent.')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('$rejected photo(s) larger than 15 MB were not sent.'),
+        ),
+      );
     }
     setState(() => _replyTo = null);
   }
 
   void _openImage(Message m) => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ImageViewerScreen(attachment: m.attachments.first, caption: m.text),
-        ),
-      );
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          ImageViewerScreen(attachment: m.attachments.first, caption: m.text),
+    ),
+  );
 
   void _markReadIfNeeded(List<Message> messages, String me) {
     final newest = messages.where((m) => !m.pending).firstOrNull;
-    if (newest == null || newest.id == _lastMarkedId || newest.senderId == me) return;
+    if (newest == null || newest.id == _lastMarkedId || newest.senderId == me) {
+      return;
+    }
     _lastMarkedId = newest.id;
-    ref.read(chatSenderProvider).markRead(widget.conversationId, lastMessageId: newest.id);
+    ref
+        .read(chatSenderProvider)
+        .markRead(widget.conversationId, lastMessageId: newest.id);
   }
 
   void _onMessageLongPress(Message m) {
@@ -161,13 +204,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               title: const Text('Reply'),
               onTap: () {
                 Navigator.pop(sheet);
-                setState(() => _replyTo = ReplyRef(
-                      messageId: m.id,
-                      senderId: m.senderId,
-                      preview: MessagePolicy.preview(
-                        m.type == MessageType.image ? MediaPolicy.previewFor(m.text) : (m.text ?? ''),
-                      ),
-                    ));
+                setState(
+                  () => _replyTo = ReplyRef(
+                    messageId: m.id,
+                    senderId: m.senderId,
+                    preview: MessagePolicy.preview(
+                      m.type == MessageType.image
+                          ? MediaPolicy.previewFor(m.text)
+                          : (m.text ?? ''),
+                    ),
+                  ),
+                );
               },
             ),
             if (m.text != null && !m.deletedForEveryone)
@@ -188,26 +235,65 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(currentUidProvider);
-    final conversationAsync = ref.watch(conversationProvider(widget.conversationId));
+    final conversationAsync = ref.watch(
+      conversationProvider(widget.conversationId),
+    );
     final conversation = conversationAsync.value;
-    final members = ref.watch(conversationMembersProvider(widget.conversationId)).value ?? [];
+    final members =
+        ref.watch(conversationMembersProvider(widget.conversationId)).value ??
+        [];
     final messages = ref.watch(chatMessagesProvider(widget.conversationId));
     // Newest first, to sit at the bottom of the reversed list above the latest message.
-    final uploads = ref.watch(outgoingUploadsProvider(widget.conversationId)).reversed.toList();
-    final otherId = conversation == null || conversation.isGroup ? null : conversation.otherMember(me);
+    final uploads = ref
+        .watch(outgoingUploadsProvider(widget.conversationId))
+        .reversed
+        .toList();
+    final otherId = conversation == null || conversation.isGroup
+        ? null
+        : conversation.otherMember(me);
     final title = conversation == null
         ? ''
         : conversation.isGroup
-            ? (conversation.name ?? 'Group')
-            : ref.watch(profileProvider(otherId!)).value?.displayName ?? '…';
-    final othersRead = members.where((m) => m.uid != me).map((m) => m.lastReadAt);
+        ? (conversation.name ?? 'Group')
+        : ref.watch(profileProvider(otherId!)).value?.displayName ?? '…';
+    final othersRead = members
+        .where((m) => m.uid != me)
+        .map((m) => m.lastReadAt);
     final isGroup = conversation?.isGroup ?? false;
-    final myRole = members.where((m) => m.uid == me).firstOrNull?.groupRole ?? GroupRole.none;
+    final myRole =
+        members.where((m) => m.uid == me).firstOrNull?.groupRole ??
+        GroupRole.none;
     // Removed from a group (or never a member): reads are denied from then on.
-    final removed = conversationAsync.hasError ||
+    final removed =
+        conversationAsync.hasError ||
         (conversation != null && !conversation.memberIds.contains(me));
-    final canSend = !removed &&
+    final canSend =
+        !removed &&
         (!isGroup || GroupPolicy.canSend(conversation!.permissions, myRole));
+    final typingSender = canSend && conversation != null
+        ? _typingFor(conversation.typingKey)
+        : null;
+    final typers = conversation == null || removed
+        ? const <String>[]
+        : ref.watch(typingUsersProvider(conversation.typingKey)).value ??
+              const <String>[];
+    final typingLabel = TypingPolicy.label([
+      for (final uid in typers)
+        ref.watch(profileProvider(uid)).value?.displayName.split(' ').first ??
+            '…',
+    ], group: isGroup);
+    final String? subtitle;
+    if (removed || conversation == null) {
+      subtitle = null;
+    } else if (typingLabel != null) {
+      subtitle = typingLabel;
+    } else if (isGroup) {
+      subtitle =
+          '${conversation.memberIds.length} members · tap for group info';
+    } else {
+      final presence = ref.watch(presenceProvider(otherId!)).value;
+      subtitle = presence == null ? null : presenceLabel(presence);
+    }
 
     ref.listen(chatMessagesProvider(widget.conversationId), (_, next) {
       if (next case AsyncData(:final value)) _markReadIfNeeded(value, me);
@@ -219,7 +305,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         title: InkWell(
           key: const Key('chatTitle'),
           onTap: isGroup && !removed
-              ? () => context.push('/conversation/${widget.conversationId}/info')
+              ? () =>
+                    context.push('/conversation/${widget.conversationId}/info')
               : null,
           child: Row(
             children: [
@@ -231,10 +318,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(title, overflow: TextOverflow.ellipsis),
-                    if (isGroup && !removed)
+                    if (subtitle != null)
                       Text(
-                        '${conversation!.memberIds.length} members · tap for group info',
-                        style: Theme.of(context).textTheme.labelSmall,
+                        subtitle,
+                        key: const Key('chatSubtitle'),
+                        style: typingLabel != null
+                            ? Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontStyle: FontStyle.italic,
+                              )
+                            : Theme.of(context).textTheme.labelSmall,
                         overflow: TextOverflow.ellipsis,
                       ),
                   ],
@@ -248,53 +341,69 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         children: [
           Expanded(
             child: switch (messages) {
-              AsyncData(:final value) when value.isEmpty && uploads.isEmpty => Center(
-                  child: Text('No messages yet. Say hello 👋',
-                      style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+              AsyncData(:final value) when value.isEmpty && uploads.isEmpty =>
+                Center(
+                  child: Text(
+                    'No messages yet. Say hello 👋',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
                 ),
               AsyncData(:final value) => ListView.builder(
-                  controller: _scroll,
-                  reverse: true,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: uploads.length + value.length,
-                  itemBuilder: (context, index) {
-                    if (index < uploads.length) {
-                      final u = uploads[index];
-                      final notifier = ref.read(outgoingUploadsProvider(widget.conversationId).notifier);
-                      return UploadBubble(
-                        upload: u,
-                        onRetry: () => notifier.retry(u.messageId),
-                        onCancel: () => notifier.cancel(u.messageId),
-                      );
-                    }
-                    final i = index - uploads.length;
-                    final m = value[i];
-                    final older = i + 1 < value.length ? value[i + 1] : null;
-                    final showDay = m.createdAt != null &&
-                        (older?.createdAt == null || !isSameDay(older!.createdAt!, m.createdAt!));
-                    final mine = m.senderId == me;
-                    String? senderName;
-                    if ((conversation?.isGroup ?? false) && !mine && older?.senderId != m.senderId) {
-                      senderName = ref.watch(profileProvider(m.senderId)).value?.displayName;
-                    }
-                    return Column(
-                      children: [
-                        if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
-                        GestureDetector(
-                          onLongPress: () => _onMessageLongPress(m),
-                          child: MessageBubble(
-                            message: m,
-                            mine: mine,
-                            status: mine ? m.statusFor(othersRead) : null,
-                            senderName: senderName,
-                            onImageTap: () => _openImage(m),
-                          ),
-                        ),
-                      ],
+                controller: _scroll,
+                reverse: true,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: uploads.length + value.length,
+                itemBuilder: (context, index) {
+                  if (index < uploads.length) {
+                    final u = uploads[index];
+                    final notifier = ref.read(
+                      outgoingUploadsProvider(widget.conversationId).notifier,
                     );
-                  },
-                ),
-              AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+                    return UploadBubble(
+                      upload: u,
+                      onRetry: () => notifier.retry(u.messageId),
+                      onCancel: () => notifier.cancel(u.messageId),
+                    );
+                  }
+                  final i = index - uploads.length;
+                  final m = value[i];
+                  final older = i + 1 < value.length ? value[i + 1] : null;
+                  final showDay =
+                      m.createdAt != null &&
+                      (older?.createdAt == null ||
+                          !isSameDay(older!.createdAt!, m.createdAt!));
+                  final mine = m.senderId == me;
+                  String? senderName;
+                  if ((conversation?.isGroup ?? false) &&
+                      !mine &&
+                      older?.senderId != m.senderId) {
+                    senderName = ref
+                        .watch(profileProvider(m.senderId))
+                        .value
+                        ?.displayName;
+                  }
+                  return Column(
+                    children: [
+                      if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
+                      GestureDetector(
+                        onLongPress: () => _onMessageLongPress(m),
+                        child: MessageBubble(
+                          message: m,
+                          mine: mine,
+                          status: mine ? m.statusFor(othersRead) : null,
+                          senderName: senderName,
+                          onImageTap: () => _openImage(m),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              AsyncError(:final error) => Center(
+                child: Text(describeFailure(error)),
+              ),
               _ => const Center(child: CircularProgressIndicator()),
             },
           ),
@@ -305,6 +414,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
               onCancelReply: () => setState(() => _replyTo = null),
               onSend: _send,
               onAttach: _attach,
+              onChanged: typingSender?.onTextChanged,
             )
           else if (conversation != null || removed)
             _ClosedComposer(
@@ -325,14 +435,18 @@ class _ClosedComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        top: false,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: Text(text, key: const Key('closedComposer'), textAlign: TextAlign.center),
-        ),
-      );
+    top: false,
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Text(
+        text,
+        key: const Key('closedComposer'),
+        textAlign: TextAlign.center,
+      ),
+    ),
+  );
 }
 
 class _DayChip extends StatelessWidget {
@@ -342,9 +456,9 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Chip(label: Text(label), visualDensity: VisualDensity.compact),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Chip(label: Text(label), visualDensity: VisualDensity.compact),
+  );
 }
 
 class _Composer extends StatelessWidget {
@@ -353,8 +467,11 @@ class _Composer extends StatelessWidget {
     required this.onSend,
     required this.onCancelReply,
     required this.onAttach,
+    this.onChanged,
     this.replyTo,
   });
+
+  final ValueChanged<String>? onChanged;
 
   final VoidCallback onAttach;
 
@@ -377,7 +494,11 @@ class _Composer extends StatelessWidget {
               ListTile(
                 dense: true,
                 leading: Icon(Icons.reply, color: scheme.primary),
-                title: Text(replyTo!.preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(
+                  replyTo!.preview,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 trailing: IconButton(
                   tooltip: 'Cancel reply',
                   icon: const Icon(Icons.close),
@@ -397,6 +518,7 @@ class _Composer extends StatelessWidget {
                   child: TextField(
                     key: const Key('composer'),
                     controller: controller,
+                    onChanged: onChanged,
                     minLines: 1,
                     maxLines: 6,
                     maxLength: MessagePolicy.maxTextLength,
@@ -406,8 +528,10 @@ class _Composer extends StatelessWidget {
                       counterText: '',
                       filled: true,
                       fillColor: scheme.surfaceContainerHighest,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
                         borderSide: BorderSide.none,

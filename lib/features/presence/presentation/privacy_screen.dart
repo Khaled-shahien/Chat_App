@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/failure.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../domain/presence.dart';
+import 'presence_providers.dart';
+
+/// Who can see when I'm online and when I was last seen. Enforced by the database rules:
+/// with "nobody", other users' reads of that node are denied.
+class PrivacyScreen extends ConsumerWidget {
+  const PrivacyScreen({super.key});
+
+  Future<void> _save(
+    BuildContext context,
+    WidgetRef ref,
+    PrivacySettings next,
+  ) async {
+    try {
+      await ref
+          .read(presenceRepositoryProvider)
+          .setPrivacy(ref.read(currentUidProvider), next);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(myPrivacyProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Privacy')),
+      body: switch (settings) {
+        AsyncData(:final value) => ListView(
+          children: [
+            SwitchListTile(
+              key: const Key('showOnline'),
+              title: const Text('Show when I\'m online'),
+              subtitle: Text(value.showOnline ? 'Everyone' : 'Nobody'),
+              value: value.showOnline,
+              onChanged: (v) => _save(
+                context,
+                ref,
+                PrivacySettings(
+                  showOnline: v,
+                  showLastSeen: value.showLastSeen,
+                ),
+              ),
+            ),
+            SwitchListTile(
+              key: const Key('showLastSeen'),
+              title: const Text('Show my last seen'),
+              subtitle: Text(value.showLastSeen ? 'Everyone' : 'Nobody'),
+              value: value.showLastSeen,
+              onChanged: (v) => _save(
+                context,
+                ref,
+                PrivacySettings(showOnline: value.showOnline, showLastSeen: v),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'When hidden, other people cannot read this at all; the server rules refuse it. '
+                'Typing indicators are shown only to members of the same chat.',
+              ),
+            ),
+          ],
+        ),
+        AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
+    );
+  }
+}

@@ -7,6 +7,8 @@ import '../../../core/time_format.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
+import '../../presence/domain/presence.dart';
+import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/conversation.dart';
 import 'conversation_providers.dart';
@@ -15,7 +17,8 @@ class ConversationsScreen extends ConsumerStatefulWidget {
   const ConversationsScreen({super.key});
 
   @override
-  ConsumerState<ConversationsScreen> createState() => _ConversationsScreenState();
+  ConsumerState<ConversationsScreen> createState() =>
+      _ConversationsScreenState();
 }
 
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
@@ -23,6 +26,8 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
 
   Future<void> _signOut() async {
     await ref.read(pushServiceProvider).unregister();
+    // While still signed in: the rules need auth to end my session and stamp last seen.
+    await ref.read(presenceRepositoryProvider).disconnect();
     await ref.read(authRepositoryProvider).signOut();
   }
 
@@ -43,10 +48,15 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         actions: [
           PopupMenuButton<String>(
             tooltip: 'More',
-            onSelected: (v) => v == 'signOut' ? _signOut() : null,
+            onSelected: (v) => switch (v) {
+              'signOut' => _signOut(),
+              'privacy' => context.push('/privacy'),
+              _ => null,
+            },
             itemBuilder: (_) => [
               if (me != null)
                 PopupMenuItem(enabled: false, child: Text('@${me.username}')),
+              const PopupMenuItem(value: 'privacy', child: Text('Privacy')),
               const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
             ],
           ),
@@ -62,13 +72,13 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
       body: switch (list) {
         AsyncData(:final value) => _buildList(value),
         AsyncError(:final error) => _Message(
-            icon: Icons.cloud_off,
-            text: describeFailure(error),
-            action: TextButton(
-              onPressed: () => ref.invalidate(myConversationsProvider),
-              child: const Text('Retry'),
-            ),
+          icon: Icons.cloud_off,
+          text: describeFailure(error),
+          action: TextButton(
+            onPressed: () => ref.invalidate(myConversationsProvider),
+            child: const Text('Retry'),
           ),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );
@@ -113,13 +123,17 @@ class ConversationTile extends ConsumerWidget {
     final c = item.conversation;
     final title = c.isGroup
         ? (c.name ?? 'Group')
-        : ref.watch(profileProvider(c.otherMember(me))).value?.displayName ?? '…';
-    final unread = ref
-            .watch(unreadCountProvider((
-              conversationId: c.id,
-              lastActivityAt: c.lastActivityAt,
-              lastReadAt: item.state?.lastReadAt,
-            )))
+        : ref.watch(profileProvider(c.otherMember(me))).value?.displayName ??
+              '…';
+    final unread =
+        ref
+            .watch(
+              unreadCountProvider((
+                conversationId: c.id,
+                lastActivityAt: c.lastActivityAt,
+                lastReadAt: item.state?.lastReadAt,
+              )),
+            )
             .value ??
         0;
     final markedUnread = item.state?.markedUnread ?? false;
@@ -141,21 +155,39 @@ class ConversationTile extends ConsumerWidget {
     final preview = last == null
         ? (c.isGroup ? 'Group created' : 'Say hello 👋')
         : '$senderPrefix${last.preview}';
+    final typers =
+        ref.watch(typingUsersProvider(c.typingKey)).value ?? const [];
+    final typing = TypingPolicy.label([
+      for (final uid in typers)
+        ref.watch(profileProvider(uid)).value?.displayName.split(' ').first ??
+            '…',
+    ], group: c.isGroup);
 
     return ListTile(
       leading: Avatar(label: title, group: c.isGroup),
       title: Row(
         children: [
-          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          if (muted) Icon(Icons.volume_off, size: 16, color: theme.colorScheme.outline),
-          if (item.pinned) Icon(Icons.push_pin, size: 16, color: theme.colorScheme.outline),
+          Expanded(
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          if (muted)
+            Icon(Icons.volume_off, size: 16, color: theme.colorScheme.outline),
+          if (item.pinned)
+            Icon(Icons.push_pin, size: 16, color: theme.colorScheme.outline),
         ],
       ),
       subtitle: Text(
-        preview,
+        typing ?? preview,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: emphasize ? const TextStyle(fontWeight: FontWeight.w600) : null,
+        style: typing != null
+            ? TextStyle(
+                color: theme.colorScheme.primary,
+                fontStyle: FontStyle.italic,
+              )
+            : emphasize
+            ? const TextStyle(fontWeight: FontWeight.w600)
+            : null,
       ),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -164,14 +196,24 @@ class ConversationTile extends ConsumerWidget {
           Text(
             listTimestamp(c.lastActivityAt),
             style: theme.textTheme.labelSmall?.copyWith(
-              color: emphasize ? theme.colorScheme.primary : theme.colorScheme.outline,
+              color: emphasize
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outline,
             ),
           ),
           const SizedBox(height: 4),
           if (emphasize)
             Badge(
-              label: Text(unread > 99 ? '99+' : unread > 0 ? '$unread' : ''),
-              backgroundColor: muted ? theme.colorScheme.outline : theme.colorScheme.primary,
+              label: Text(
+                unread > 99
+                    ? '99+'
+                    : unread > 0
+                    ? '$unread'
+                    : '',
+              ),
+              backgroundColor: muted
+                  ? theme.colorScheme.outline
+                  : theme.colorScheme.primary,
               smallSize: 10,
             ),
         ],
@@ -205,7 +247,9 @@ class ConversationTile extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(item.pinned ? Icons.push_pin_outlined : Icons.push_pin),
+              leading: Icon(
+                item.pinned ? Icons.push_pin_outlined : Icons.push_pin,
+              ),
               title: Text(item.pinned ? 'Unpin' : 'Pin'),
               onTap: () => update({'pinned': !item.pinned}),
             ),
@@ -213,7 +257,9 @@ class ConversationTile extends ConsumerWidget {
               leading: Icon(muted ? Icons.volume_up : Icons.volume_off),
               title: Text(muted ? 'Unmute' : 'Mute for 8 hours'),
               onTap: () => update({
-                'mutedUntil': muted ? null : DateTime.now().add(const Duration(hours: 8)),
+                'mutedUntil': muted
+                    ? null
+                    : DateTime.now().add(const Duration(hours: 8)),
               }),
             ),
             ListTile(
@@ -222,7 +268,11 @@ class ConversationTile extends ConsumerWidget {
               onTap: () => update({'markedUnread': true}),
             ),
             ListTile(
-              leading: Icon(item.archived ? Icons.unarchive_outlined : Icons.archive_outlined),
+              leading: Icon(
+                item.archived
+                    ? Icons.unarchive_outlined
+                    : Icons.archive_outlined,
+              ),
               title: Text(item.archived ? 'Unarchive' : 'Archive'),
               onTap: () => update({'archived': !item.archived}),
             ),
@@ -251,7 +301,11 @@ class _Message extends StatelessWidget {
           children: [
             Icon(icon, size: 56, color: color),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: color)),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: color),
+            ),
             ?action,
           ],
         ),

@@ -86,8 +86,18 @@ Environment notes:
   the free tier yet).
 
 ## Phase 7 — Presence & delivery
-RTDB sessions + mirror function · privacy-filtered presence · typing · delivered/read watermarks ·
-message info view — all `[ ]`.
+- [x] Presence on RTDB (no mirror function; Spark has none): one session node per app instance at
+  `status/{uid}/sessions/{sid}`, removed by `onDisconnect`, and `lastSeen/{uid}` stamped with the
+  server time on disconnect. Online only while the app is in the foreground. Header shows
+  "online" / "last seen today at HH:mm" / yesterday / weekday / date. Verified live 2026-12-13.
+- [x] Privacy: `privacy/{uid}` {online, lastSeen} = everyone | nobody, Privacy screen in the menu.
+  Hidden values are refused by the RTDB rules, not just hidden in the UI (verified: a member got
+  permission-denied). No reciprocity rule yet (hiding yours does not hide others' from you).
+- [x] Typing: `typing/{typingKey}/{uid}` with a per-conversation secret key from the conversation
+  doc, refreshed every 3 s, stopped after 4 s idle / on send / on leaving, removed on disconnect,
+  ignored by readers after 6 s (server-time offset). Shown in the chat header and the chat list
+  ("X is typing…", "X and Y are typing…", "N people are typing…" in groups).
+- [ ] Delivered/read watermarks UI polish · message info view · "my contacts" privacy option
 
 ## Phase 8 — Push
 - [x] Token registry (`users/{uid}/devices/{deviceId}`, refresh, removal on sign-out)
@@ -97,7 +107,7 @@ message info view — all `[ ]`.
 - [ ] Per-chat notification prefs UI · iOS (blocked by B2)
 
 ## Phase 9 — Privacy & safety
-Block/unblock · reports · privacy settings UI · rate limits — all `[ ]`.
+Block/unblock · reports · rate limits — all `[ ]`. Presence privacy settings: done in Phase 7.
 
 ## Phase 10 — UI/UX
 Design system tokens (light/dark) · bubbles · composer · animations · audio service · haptic

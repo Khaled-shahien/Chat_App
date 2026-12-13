@@ -3,8 +3,14 @@
 //   node bots.e2e.mjs send <i> <cid> <text> -> bot i sends a message to conversation cid, then notify
 //   node bots.e2e.mjs send-image <i> <cid> <file.jpg> [caption] -> upload via media-url, then message
 //   node bots.e2e.mjs fetch-image <i> <cid> -> download the newest image as a member would
+//   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
+//   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
+//   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
 //   (<cid> may be latest-group or latest-direct)
 //   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
+import {
+  get as dbGet, getDatabase, goOffline, ref as dbRef, remove as dbRemove, serverTimestamp as dbNow, set as dbSet,
+} from 'firebase/database';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { deleteApp, initializeApp } from 'firebase/app';
@@ -19,7 +25,9 @@ const FILE = new URL('./.e2e-bots.json', import.meta.url);
 const options = readFileSync(new URL('../../lib/firebase_options_dev.dart', import.meta.url), 'utf8');
 const android = options.slice(options.indexOf('static const FirebaseOptions android'));
 const pick = (k) => android.match(new RegExp(`${k}: '([^']+)'`))[1];
-const config = { apiKey: pick('apiKey'), projectId: pick('projectId'), appId: pick('appId') };
+const config = {
+  apiKey: pick('apiKey'), projectId: pick('projectId'), appId: pick('appId'), databaseURL: 'https://khaledshahien-chat-dev-default-rtdb.europe-west1.firebasedatabase.app',
+};
 
 async function session(fn) {
   const app = initializeApp(config, `bots-${randomBytes(3).toString('hex')}`);
@@ -49,6 +57,21 @@ async function callFn(user, name, body) {
     body: JSON.stringify(body),
   });
   return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function asBot(i, fn) {
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const rtdb = getDatabase(auth.app);
+    try {
+      await fn(user, db, rtdb);
+    } finally {
+      goOffline(rtdb);
+    }
+  });
 }
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -153,11 +176,66 @@ if (cmd === 'create') {
     console.log(JSON.stringify({ caption: m.text ?? null, path: a.storagePath, mime: a.mime, size: a.size,
       width: a.width, height: a.height, downloaded: got.length, jpeg: got[0] === 0xff && got[1] === 0xd8 }));
   });
+} else if (cmd === 'online') {
+  const [i, seconds] = args;
+  await asBot(i, async (user, _db, rtdb) => {
+    const s = dbRef(rtdb, `status/${user.uid}/sessions/bot`);
+    await dbSet(s, { connectedAt: dbNow(), platform: 'node' });
+    console.log('online');
+    await sleep(Number(seconds) * 1000);
+    await dbRemove(s);
+    await dbSet(dbRef(rtdb, `lastSeen/${user.uid}`), dbNow());
+    console.log('offline; last seen', (await dbGet(dbRef(rtdb, `lastSeen/${user.uid}`))).val());
+  });
+} else if (cmd === 'type') {
+  const [i, cid, seconds] = args;
+  await asBot(i, async (user, db, rtdb) => {
+    const target = await resolveTarget(db, user.uid, cid);
+    const { getDoc } = await import('firebase/firestore');
+    const key = (await getDoc(doc(db, 'conversations', target))).data().typingKey;
+    const t = dbRef(rtdb, `typing/${key}/${user.uid}`);
+    const end = Date.now() + Number(seconds) * 1000;
+    while (Date.now() < end) {
+      await dbSet(t, dbNow());
+      await sleep(3000);
+    }
+    await dbRemove(t);
+    console.log('stopped typing');
+  });
+} else if (cmd === 'privacy') {
+  const [i, field, value] = args;
+  await asBot(i, async (user, _db, rtdb) => {
+    const p = dbRef(rtdb, `privacy/${user.uid}`);
+    const cur = (await dbGet(p)).val() ?? { online: 'everyone', lastSeen: 'everyone' };
+    await dbSet(p, { ...cur, [field]: value });
+    console.log('privacy', JSON.stringify({ ...cur, [field]: value }));
+  });
+} else if (cmd === 'peek') {
+  const [i, cid] = args;
+  await asBot(i, async (user, db, rtdb) => {
+    const target = await resolveTarget(db, user.uid, cid);
+    const { getDoc } = await import('firebase/firestore');
+    const c = (await getDoc(doc(db, 'conversations', target))).data();
+    const other = c.memberIds.find((m) => m !== user.uid);
+    const read = async (path) => {
+      try { return (await dbGet(dbRef(rtdb, path))).val(); } catch (e) { return `denied (${e.message.slice(0, 40)})`; }
+    };
+    console.log(JSON.stringify({
+      conversation: target, typingKeyLength: c.typingKey?.length ?? 0,
+      typing: await read(`typing/${c.typingKey}`),
+      otherSessions: await read(`status/${other}/sessions`),
+      otherLastSeen: await read(`lastSeen/${other}`),
+    }, null, 1));
+  });
 } else if (cmd === 'cleanup') {
   if (!existsSync(FILE)) process.exit(0);
   for (const bot of JSON.parse(readFileSync(FILE, 'utf8'))) {
     await session(async (auth, db) => {
       const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+      const rtdb = getDatabase(auth.app);
+      await dbRemove(dbRef(rtdb, `privacy/${user.uid}`)).catch(() => {});
+      await dbRemove(dbRef(rtdb, `lastSeen/${user.uid}`)).catch(() => {});
+      goOffline(rtdb);
       await deleteDoc(doc(db, 'usernames', bot.username)).catch(() => {});
       await deleteUser(user);
       console.log('deleted', bot.displayName);
@@ -168,3 +246,5 @@ if (cmd === 'create') {
   console.error('usage: node bots.e2e.mjs create | send <i> <cid> <text> | cleanup');
   process.exit(2);
 }
+
+process.exit(0);

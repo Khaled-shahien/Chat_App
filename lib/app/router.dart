@@ -10,6 +10,7 @@ import '../features/conversations/presentation/new_chat_screen.dart';
 import '../features/groups/presentation/add_members_screen.dart';
 import '../features/groups/presentation/create_group_screen.dart';
 import '../features/groups/presentation/group_info_screen.dart';
+import '../features/presence/presentation/privacy_screen.dart';
 import '../features/profile/presentation/profile_providers.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
 
@@ -35,7 +36,9 @@ String? decideRedirect({
   if (authLoading) return location == Routes.splash ? null : Routes.splash;
   if (!signedIn) return location == Routes.signIn ? null : Routes.signIn;
   if (profileLoading) return location == Routes.splash ? null : Routes.splash;
-  if (!hasProfile) return location == Routes.setupProfile ? null : Routes.setupProfile;
+  if (!hasProfile) {
+    return location == Routes.setupProfile ? null : Routes.setupProfile;
+  }
   const entry = {Routes.splash, Routes.signIn, Routes.setupProfile};
   return entry.contains(location) ? Routes.conversations : null;
 }
@@ -69,21 +72,34 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const _Splash()),
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
-      GoRoute(path: Routes.setupProfile, builder: (_, _) => const ProfileSetupScreen()),
-      GoRoute(path: Routes.conversations, builder: (_, _) => const ConversationsScreen()),
+      GoRoute(
+        path: Routes.setupProfile,
+        builder: (_, _) => const ProfileSetupScreen(),
+      ),
+      GoRoute(
+        path: Routes.conversations,
+        builder: (_, _) => const ConversationsScreen(),
+      ),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
-      GoRoute(path: Routes.newGroup, builder: (_, _) => const CreateGroupScreen()),
+      GoRoute(
+        path: Routes.newGroup,
+        builder: (_, _) => const CreateGroupScreen(),
+      ),
+      GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
       GoRoute(
         path: '/conversation/:id',
-        builder: (_, state) => ChatScreen(conversationId: state.pathParameters['id']!),
+        builder: (_, state) =>
+            ChatScreen(conversationId: state.pathParameters['id']!),
         routes: [
           GoRoute(
             path: 'info',
-            builder: (_, state) => GroupInfoScreen(conversationId: state.pathParameters['id']!),
+            builder: (_, state) =>
+                GroupInfoScreen(conversationId: state.pathParameters['id']!),
           ),
           GoRoute(
             path: 'add-members',
-            builder: (_, state) => AddMembersScreen(conversationId: state.pathParameters['id']!),
+            builder: (_, state) =>
+                AddMembersScreen(conversationId: state.pathParameters['id']!),
           ),
         ],
       ),
