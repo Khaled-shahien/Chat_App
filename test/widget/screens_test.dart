@@ -164,6 +164,16 @@ void main() {
       expect(find.text('agreed'), findsNWidgets(2));
     });
 
+    testWidgets('an edited message says so; a deleted one does not', (tester) async {
+      final at = DateTime(2026, 1, 1, 9, 30);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [
+        MessageBubble(message: Message(id: '1', senderId: 'me', type: MessageType.text, text: 'fixed', createdAt: at, editedAt: at), mine: true),
+        MessageBubble(message: Message(id: '2', senderId: 'me', type: MessageType.text, text: 'plain', createdAt: at), mine: true),
+        MessageBubble(message: Message(id: '3', senderId: 'me', type: MessageType.text, createdAt: at, editedAt: at, deletedForEveryone: true), mine: true),
+      ]))));
+      expect(find.text('edited · '), findsOneWidget);
+    });
+
     testWidgets('a collapsed message from someone I blocked can be shown', (tester) async {
       var shown = 0;
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: BlockedMessageBubble(onShow: () => shown++))));

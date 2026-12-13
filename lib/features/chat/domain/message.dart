@@ -86,6 +86,18 @@ abstract final class MessagePolicy {
   /// How long after sending a message its sender may delete it for everyone (mirrors the rules).
   static const deleteWindow = Duration(hours: 1);
 
+  /// How long after sending a text message its sender may edit it (mirrors the rules).
+  static const editWindow = Duration(minutes: 15);
+
+  /// My own text message, delivered to the server (it has a server time), not deleted, sent
+  /// less than [editWindow] ago.
+  static bool canEdit(Message m, {required String me, required DateTime now}) =>
+      m.senderId == me &&
+      m.type == MessageType.text &&
+      !m.deletedForEveryone &&
+      m.createdAt != null &&
+      now.difference(m.createdAt!) < editWindow;
+
   /// My own message, not already deleted, sent less than [deleteWindow] ago. A message still
   /// waiting for the server can be deleted too: the delete is queued behind it.
   static bool canDeleteForEveryone(

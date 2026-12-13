@@ -37,6 +37,15 @@ class FakeMessages implements MessageRepository {
   Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
       locations.add((id: messageId, l: location));
 
+  final edits = <({String cid, String id, String text, bool wasLast})>[];
+  Object? editError;
+
+  @override
+  Future<void> editText({required String conversationId, required String messageId, required String text, required bool wasLast}) async {
+    if (editError != null) throw editError!;
+    edits.add((cid: conversationId, id: messageId, text: text, wasLast: wasLast));
+  }
+
   final deletes = <({String cid, String id, bool wasLast})>[];
 
   Object? deleteError;
@@ -106,6 +115,48 @@ void main() {
     ]);
   });
   tearDown(() => container.dispose());
+
+  group('edit', () {
+    final now = DateTime(2026, 12, 14, 12);
+    Message msg({String sender = 'me', Duration? age = const Duration(minutes: 5), bool deleted = false, MessageType type = MessageType.text}) =>
+        Message(id: 'm1', senderId: sender, type: type, text: 'hi', createdAt: age == null ? null : now.subtract(age), deletedForEveryone: deleted);
+
+    test('only my own delivered text messages, within 15 minutes', () {
+      expect(MessagePolicy.canEdit(msg(), me: 'me', now: now), isTrue);
+      expect(MessagePolicy.canEdit(msg(age: const Duration(minutes: 14, seconds: 59)), me: 'me', now: now), isTrue);
+      expect(MessagePolicy.canEdit(msg(age: const Duration(minutes: 15)), me: 'me', now: now), isFalse);
+      expect(MessagePolicy.canEdit(msg(sender: 'u2'), me: 'me', now: now), isFalse);
+      expect(MessagePolicy.canEdit(msg(deleted: true), me: 'me', now: now), isFalse);
+      expect(MessagePolicy.canEdit(msg(type: MessageType.image), me: 'me', now: now), isFalse);
+      // Still pending (no server time yet): the rules' window would start at an unknown time.
+      expect(MessagePolicy.canEdit(msg(age: null), me: 'me', now: now), isFalse);
+    });
+
+    test('saves trimmed new text; empty, too long or unchanged text is not saved', () async {
+      final sender = container.read(chatSenderProvider);
+      final m = msg();
+      expect(sender.editText('c1', m, '  hi there  ', wasLast: true), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(messages.edits.single, (cid: 'c1', id: 'm1', text: 'hi there', wasLast: true));
+      expect(sender.editText('c1', m, '   ', wasLast: false), isFalse);
+      expect(sender.editText('c1', m, ' hi ', wasLast: false), isFalse);
+      expect(sender.editText('c1', m, 'x' * (MessagePolicy.maxTextLength + 1), wasLast: false), isFalse);
+      expect(messages.edits, hasLength(1));
+    });
+
+    test('a refusal from the server calls onRejected; an offline error does not', () async {
+      final sender = container.read(chatSenderProvider);
+      var rejected = 0;
+      messages.editError = const PermissionFailure('permission-denied');
+      sender.editText('c1', msg(), 'late', wasLast: false, onRejected: () => rejected++);
+      await Future<void>.delayed(Duration.zero);
+      expect(rejected, 1);
+      messages.editError = const NetworkFailure('unavailable');
+      sender.editText('c1', msg(), 'offline', wasLast: false, onRejected: () => rejected++);
+      await Future<void>.delayed(Duration.zero);
+      expect(rejected, 1);
+    });
+  });
 
   group('delete for everyone', () {
     final now = DateTime(2026, 12, 14, 12);

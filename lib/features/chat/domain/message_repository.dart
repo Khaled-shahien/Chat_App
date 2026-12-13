@@ -45,6 +45,15 @@ abstract interface class MessageRepository {
     ReplyRef? replyTo,
   });
 
+  /// Replaces the text of my text message and stamps `editedAt` with the server time; when it
+  /// is the chat's last message ([wasLast]) the list preview follows, in the same batch.
+  Future<void> editText({
+    required String conversationId,
+    required String messageId,
+    required String text,
+    required bool wasLast,
+  });
+
   /// Deletes my message for everyone: clears its content and, when it is the chat's last
   /// message ([wasLast]), the list preview too, in one batch. Completes on server commit.
   Future<void> deleteForEveryone({

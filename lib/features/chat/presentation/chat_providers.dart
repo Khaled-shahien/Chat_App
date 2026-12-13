@@ -126,6 +126,34 @@ class ChatSender {
     return true;
   }
 
+  /// Saves a new text for my message. Like [sendText] it returns at once (Firestore shows the
+  /// edit locally and syncs when online); false when the text is empty, too long or unchanged.
+  /// [onRejected] runs if the server refuses it, for example after the 15-minute window.
+  bool editText(
+    String conversationId,
+    Message message,
+    String raw, {
+    required bool wasLast,
+    void Function()? onRejected,
+  }) {
+    final text = MessagePolicy.normalizeText(raw);
+    if (text == null || text == message.text) return false;
+    unawaited(
+      _ref
+          .read(messageRepositoryProvider)
+          .editText(
+            conversationId: conversationId,
+            messageId: message.id,
+            text: text,
+            wasLast: wasLast,
+          )
+          .catchError((Object e) {
+            if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+          }),
+    );
+    return true;
+  }
+
   /// Deletes my message for everyone, then removes its stored files. Throws if the server
   /// refuses (for example the hour has passed); file removal is best effort, since the server
   /// already refuses download links for deleted messages.

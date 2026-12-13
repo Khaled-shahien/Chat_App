@@ -65,8 +65,15 @@ Environment notes:
   (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
-- [/] Replies (compose and render done) · [x] delete for everyone · [ ] edit · reactions ·
+- [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [ ] reactions ·
   forwarding · pins · starred · search
+- [x] Edit: long-press › Edit on my own text message within 15 minutes (only once it reached
+  the server). The composer switches to edit mode (banner with the original, Cancel, a check
+  button, no attach). One batch writes the text and `editedAt` (server time) and, when it was the
+  chat's last message, the list preview (new `summaryEdited` rule). Bubbles show "edited".
+  Verified live 2026-12-14 (bot sees new text, `editedAt`, updated preview).
+- Known gaps (edit): no edit history; pushes already delivered and reply quotes keep the old
+  text; mentions are not re-parsed on edit.
 - [x] Delete for everyone: long-press › Delete for everyone on my own message within 1 hour, with
   a confirm dialog. One batch clears text/attachments/location/mentions and, when it was the
   chat's last message, sets only the list preview to "This message was deleted" (new

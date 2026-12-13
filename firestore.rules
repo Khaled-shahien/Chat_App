@@ -169,7 +169,7 @@ service cloud.firestore {
       }
 
       allow update: if isMember(cid) && (
-        summaryUpdate() || summaryDeleted() || groupInfoUpdate() || permissionsUpdate()
+        summaryUpdate() || summaryDeleted() || summaryEdited() || groupInfoUpdate() || permissionsUpdate()
         || memberAdd() || memberRemove() || ownershipTransfer()
       );
       allow delete: if false;
@@ -197,6 +197,20 @@ service cloud.firestore {
           && after.diff(before).affectedKeys().hasOnly(['preview'])
           && after.preview == 'This message was deleted'
           && getAfter(msgPath(cid, before.id)).data.get('deletedForEveryone', false) == true;
+      }
+
+      // Editing my last message refreshes the list preview: only `preview` changes, in the
+      // same batch as the edit (the message's editedAt is this request's time).
+      function summaryEdited() {
+        let before = resource.data.lastMessage;
+        let after = data().lastMessage;
+        return onlyChanges(['lastMessage'])
+          && before.senderId == uid()
+          && after.diff(before).affectedKeys().hasOnly(['preview'])
+          && after.preview is string
+          && after.preview.size() > 0
+          && after.preview.size() <= 120
+          && getAfter(msgPath(cid, before.id)).data.get('editedAt', null) == request.time;
       }
 
       function groupInfoUpdate() {

@@ -146,6 +146,25 @@ class FirestoreMessageRepository implements MessageRepository {
   );
 
   @override
+  Future<void> editText({
+    required String conversationId,
+    required String messageId,
+    required String text,
+    required bool wasLast,
+  }) {
+    final conv = _db.doc('conversations/$conversationId');
+    final batch = _db.batch()
+      ..update(conv.collection('messages').doc(messageId), {
+        'text': text,
+        'editedAt': FieldValue.serverTimestamp(),
+      });
+    if (wasLast) {
+      batch.update(conv, {'lastMessage.preview': MessagePolicy.preview(text)});
+    }
+    return batch.commit();
+  }
+
+  @override
   Future<void> deleteForEveryone({
     required String conversationId,
     required String messageId,

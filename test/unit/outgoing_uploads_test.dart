@@ -60,6 +60,15 @@ class FakeMessages implements MessageRepository {
   Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
       locations.add((id: messageId, l: location));
 
+  final edits = <({String cid, String id, String text, bool wasLast})>[];
+  Object? editError;
+
+  @override
+  Future<void> editText({required String conversationId, required String messageId, required String text, required bool wasLast}) async {
+    if (editError != null) throw editError!;
+    edits.add((cid: conversationId, id: messageId, text: text, wasLast: wasLast));
+  }
+
   final deletes = <({String cid, String id, bool wasLast})>[];
 
   @override

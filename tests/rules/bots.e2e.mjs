@@ -333,7 +333,7 @@ if (cmd === 'create') {
     const c = (await getDoc(doc(db, 'conversations', target))).data();
     const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(1));
     const m = (await getDocs(q)).docs[0]?.data();
-    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, deleted: m.deletedForEveryone ?? false, keys: Object.keys(m).sort().join(',') } }));
+    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, text: m.text ?? null, edited: !!m.editedAt, deleted: m.deletedForEveryone ?? false, keys: Object.keys(m).sort().join(',') } }));
   });
 } else if (cmd === 'online') {
   const [i, seconds] = args;

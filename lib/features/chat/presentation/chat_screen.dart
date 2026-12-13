@@ -39,6 +39,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen>
     with WidgetsBindingObserver {
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
+
+  /// The message whose text the composer is editing, if any.
+  Message? _editing;
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
 
@@ -82,6 +86,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _push.setActiveConversation(null);
     _typing?.stop();
     _input.dispose();
+    _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -104,7 +109,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
+  void _startEdit(Message m) {
+    setState(() {
+      _editing = m;
+      _replyTo = null;
+    });
+    _input.value = TextEditingValue(
+      text: m.text ?? '',
+      selection: TextSelection.collapsed(offset: (m.text ?? '').length),
+    );
+    _inputFocus.requestFocus();
+  }
+
+  void _cancelEdit() {
+    _input.clear();
+    setState(() => _editing = null);
+  }
+
+  void _saveEdit() {
+    final m = _editing;
+    if (m == null || MessagePolicy.normalizeText(_input.text) == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final last = ref
+        .read(conversationProvider(widget.conversationId))
+        .value
+        ?.lastMessage;
+    // False for unchanged text: nothing to save, so just leave edit mode.
+    final saved = ref
+        .read(chatSenderProvider)
+        .editText(
+          widget.conversationId,
+          m,
+          _input.text,
+          wasLast: last?.id == m.id,
+          onRejected: () => messenger.showSnackBar(
+            const SnackBar(
+              content: Text('This message can no longer be edited.'),
+            ),
+          ),
+        );
+    if (saved) HapticFeedback.lightImpact();
+    _typing?.stop();
+    _cancelEdit();
+  }
+
   void _send() {
+    if (_editing != null) return _saveEdit();
     final messenger = ScaffoldMessenger.of(context);
     final ok = ref
         .read(chatSenderProvider)
@@ -322,6 +372,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .value
         ?.lastMessage;
     if (_replyTo?.messageId == m.id) setState(() => _replyTo = null);
+    if (_editing?.id == m.id) _cancelEdit();
     try {
       await ref
           .read(chatSenderProvider)
@@ -358,6 +409,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               title: const Text('Reply'),
               onTap: () {
                 Navigator.pop(sheet);
+                if (_editing != null) _cancelEdit();
                 setState(
                   () => _replyTo = ReplyRef(
                     messageId: m.id,
@@ -384,6 +436,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 onTap: () {
                   Navigator.pop(sheet);
                   Clipboard.setData(ClipboardData(text: m.text!));
+                },
+              ),
+            if (MessagePolicy.canEdit(
+              m,
+              me: ref.read(currentUidProvider),
+              now: DateTime.now(),
+            ))
+              ListTile(
+                key: const Key('editMessage'),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _startEdit(m);
                 },
               ),
             if (MessagePolicy.canDeleteForEveryone(
@@ -694,6 +760,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               controller: _input,
               replyTo: _replyTo,
               onCancelReply: () => setState(() => _replyTo = null),
+              editing: _editing,
+              onCancelEdit: _cancelEdit,
+              focusNode: _inputFocus,
               onSend: _send,
               onAttach: _attach,
               onMic: () => setState(() => _recording = true),
@@ -768,9 +837,17 @@ class _Composer extends StatelessWidget {
     required this.onCancelReply,
     required this.onAttach,
     required this.onMic,
+    required this.onCancelEdit,
     this.onChanged,
     this.replyTo,
+    this.editing,
+    this.focusNode,
   });
+
+  /// Set while the composer edits this message: the button saves instead of sending.
+  final Message? editing;
+  final VoidCallback onCancelEdit;
+  final FocusNode? focusNode;
 
   final ValueChanged<String>? onChanged;
 
@@ -792,7 +869,24 @@ class _Composer extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (replyTo != null)
+            if (editing != null)
+              ListTile(
+                key: const Key('editBanner'),
+                dense: true,
+                leading: Icon(Icons.edit_outlined, color: scheme.primary),
+                title: const Text('Edit message'),
+                subtitle: Text(
+                  MessagePolicy.preview(editing!.text ?? ''),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: IconButton(
+                  tooltip: 'Cancel edit',
+                  icon: const Icon(Icons.close),
+                  onPressed: onCancelEdit,
+                ),
+              )
+            else if (replyTo != null)
               ListTile(
                 dense: true,
                 leading: Icon(Icons.reply, color: scheme.primary),
@@ -810,16 +904,18 @@ class _Composer extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                IconButton(
-                  key: const Key('attach'),
-                  tooltip: 'Attach',
-                  onPressed: onAttach,
-                  icon: const Icon(Icons.attach_file),
-                ),
+                if (editing == null)
+                  IconButton(
+                    key: const Key('attach'),
+                    tooltip: 'Attach',
+                    onPressed: onAttach,
+                    icon: const Icon(Icons.attach_file),
+                  ),
                 Expanded(
                   child: TextField(
                     key: const Key('composer'),
                     controller: controller,
+                    focusNode: focusNode,
                     onChanged: onChanged,
                     minLines: 1,
                     maxLines: 6,
@@ -845,7 +941,16 @@ class _Composer extends StatelessWidget {
                 ListenableBuilder(
                   listenable: controller,
                   // Empty composer: the button records a voice message instead.
-                  builder: (_, _) => controller.text.trim().isEmpty
+                  builder: (_, _) => editing != null
+                      ? IconButton.filled(
+                          key: const Key('saveEdit'),
+                          tooltip: 'Save edit',
+                          onPressed: controller.text.trim().isEmpty
+                              ? null
+                              : onSend,
+                          icon: const Icon(Icons.check),
+                        )
+                      : controller.text.trim().isEmpty
                       ? IconButton.filled(
                           key: const Key('mic'),
                           tooltip: 'Record voice message',

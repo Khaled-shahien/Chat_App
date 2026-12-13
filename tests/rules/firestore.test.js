@@ -330,6 +330,45 @@ describe('editing and deleting messages', () => {
     await assertFails(b.commit());
   });
 
+  it('editing my last message also refreshes the list preview, in one batch', async () => {
+    const at = Timestamp.now();
+    const last = (id, preview) => ({ id, senderId: ALICE, type: 'text', preview, createdAt: at });
+    await seed((f) => updateDoc(doc(f, 'conversations', CID), { lastMessage: last('m1', 'hello') }));
+    const f = db(ALICE);
+    const editMsg = { text: 'hello, edited', editedAt: serverTimestamp() };
+
+    // Preview alone, or pointing at another message, fails.
+    await assertFails(updateDoc(doc(f, 'conversations', CID), { lastMessage: last('m1', 'sneaky') }));
+    const moved = writeBatch(f);
+    moved.update(doc(f, `conversations/${CID}/messages/m1`), editMsg);
+    moved.update(doc(f, 'conversations', CID), { lastMessage: last('m2', 'hello, edited') });
+    await assertFails(moved.commit());
+    // An empty preview fails.
+    const empty = writeBatch(f);
+    empty.update(doc(f, `conversations/${CID}/messages/m1`), editMsg);
+    empty.update(doc(f, 'conversations', CID), { lastMessage: last('m1', '') });
+    await assertFails(empty.commit());
+
+    const ok = writeBatch(f);
+    ok.update(doc(f, `conversations/${CID}/messages/m1`), editMsg);
+    ok.update(doc(f, 'conversations', CID), { lastMessage: last('m1', 'hello, edited') });
+    await assertSucceeds(ok.commit());
+  });
+
+  it('only text messages can be edited, and not once deleted', async () => {
+    await seed(async (f) => {
+      await setDoc(doc(f, `conversations/${CID}/messages/img`), {
+        senderId: ALICE, type: 'image', text: 'caption', attachments: [], createdAt: Timestamp.now(),
+      });
+      await setDoc(doc(f, `conversations/${CID}/messages/gone`), {
+        senderId: ALICE, type: 'text', deletedForEveryone: true, createdAt: Timestamp.now(),
+      });
+    });
+    const f = db(ALICE);
+    await assertFails(updateDoc(doc(f, `conversations/${CID}/messages/img`), { text: 'new caption', editedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(f, `conversations/${CID}/messages/gone`), { text: 'back', editedAt: serverTimestamp() }));
+  });
+
   it('delete for everyone fails after an hour', async () => {
     await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/old`), {
       senderId: ALICE, type: 'text', text: 'old', createdAt: Timestamp.fromMillis(Date.now() - 61 * 60 * 1000),
