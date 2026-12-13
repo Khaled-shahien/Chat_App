@@ -5,6 +5,8 @@
 //   node bots.e2e.mjs fetch-image <i> <cid> -> download the newest image as a member would
 //   node bots.e2e.mjs send-voice <i> <cid> <file.m4a> <durationMs> -> upload via media-url, then voice message
 //   node bots.e2e.mjs fetch-voice <i> <cid> [out.m4a] -> download the newest voice note as a member would
+//   node bots.e2e.mjs send-file <i> <cid> <file> <name> <mime> -> bot i sends a document
+//   node bots.e2e.mjs fetch-file <i> <cid> [out] -> download the newest document as a member would
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
 //   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
@@ -227,6 +229,50 @@ if (cmd === 'create') {
     if (out) writeFileSync(out, got);
     console.log(JSON.stringify({ path: a.storagePath, mime: a.mime, size: a.size, durationMs: a.durationMs,
       bars: a.waveform?.length ?? 0, keys: Object.keys(a).join(","), wave: (a.waveform ?? []).slice(0, 8), downloaded: got.length, mp4: got.subarray(4, 8).toString() === 'ftyp' }));
+  });
+} else if (cmd === 'send-file') {
+  const [i, cid, file, name, mime] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  const bytes = readFileSync(file);
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const mid = randomBytes(16).toString('hex');
+    const t = await callFn(user, 'media-url', {
+      action: 'upload', conversationId: target, messageId: mid, fileName: name, contentType: mime, size: bytes.length,
+    });
+    if (t.status !== 200) throw new Error(`upload url ${t.status} ${JSON.stringify(t.body)}`);
+    const up = await fetch(t.body.uploadUrl, { method: 'PUT', headers: { 'content-type': mime }, body: bytes });
+    if (!up.ok) throw new Error(`upload ${up.status}`);
+    const b = writeBatch(db);
+    b.set(doc(db, `conversations/${target}/messages/${mid}`), {
+      senderId: user.uid, type: 'file', createdAt: serverTimestamp(),
+      attachments: [{ storagePath: t.body.path, mime, size: bytes.length, name }],
+    });
+    b.update(doc(db, 'conversations', target), {
+      lastActivityAt: serverTimestamp(),
+      lastMessage: { id: mid, senderId: user.uid, type: 'file', preview: `📄 ${name}`, createdAt: serverTimestamp() },
+    });
+    b.update(doc(db, `conversations/${target}/members/${user.uid}`), { lastReadAt: serverTimestamp() });
+    await b.commit();
+    const n = await callFn(user, 'notify', { conversationId: target, messageId: mid });
+    console.log('file sent', t.body.path, '; notify', n.status, JSON.stringify(n.body));
+  });
+} else if (cmd === 'fetch-file') {
+  const [i, cid, out] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(20));
+    const m = (await getDocs(q)).docs.map((d) => d.data()).find((d) => d.type === 'file');
+    if (!m) throw new Error('no file message');
+    const a = m.attachments[0];
+    const r = await callFn(user, 'media-url', { action: 'download', path: a.storagePath });
+    if (r.status !== 200) throw new Error(`download url ${r.status}`);
+    const got = Buffer.from(await (await fetch(r.body.url)).arrayBuffer());
+    if (out) writeFileSync(out, got);
+    console.log(JSON.stringify({ path: a.storagePath, name: a.name, mime: a.mime, size: a.size, downloaded: got.length }));
   });
 } else if (cmd === 'online') {
   const [i, seconds] = args;

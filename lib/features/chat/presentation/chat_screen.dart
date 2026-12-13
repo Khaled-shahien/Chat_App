@@ -20,6 +20,7 @@ import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'message_bubble.dart';
 import 'outgoing_uploads.dart';
+import '../../media/presentation/document_picking.dart';
 import 'voice_record_bar.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
@@ -145,11 +146,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               title: const Text('Camera'),
               onTap: () => Navigator.pop(sheet, 'camera'),
             ),
+            ListTile(
+              key: const Key('pickDocument'),
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: const Text('Document'),
+              subtitle: const Text('PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB'),
+              onTap: () => Navigator.pop(sheet, 'document'),
+            ),
           ],
         ),
       ),
     );
     if (source == null || !mounted) return;
+    if (source == 'document') return _attachDocument();
     final messenger = ScaffoldMessenger.of(context);
     final PickResult picked;
     try {
@@ -186,6 +195,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       );
     }
     setState(() => _replyTo = null);
+  }
+
+  Future<void> _attachDocument() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String m) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+    final DocumentPick pick;
+    try {
+      pick = await pickDocument();
+    } catch (_) {
+      say('Could not open files.');
+      return;
+    }
+    if (!mounted) return;
+    switch (pick) {
+      case DocumentCancelled():
+        return;
+      case DocumentUnsupported(:final name):
+        say('$name: this file type cannot be sent.');
+      case DocumentTooLarge(:final name):
+        say('$name is larger than 50 MB.');
+      case DocumentPicked(:final document):
+        ref
+            .read(outgoingUploadsProvider(widget.conversationId).notifier)
+            .enqueueDocument(document, replyTo: _replyTo);
+        setState(() => _replyTo = null);
+    }
   }
 
   void _sendVoice(PickedVoice voice) {
@@ -240,6 +277,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     senderId: m.senderId,
                     preview: MessagePolicy.preview(switch (m.type) {
                       MessageType.image => MediaPolicy.previewFor(m.text),
+                      MessageType.file => MediaPolicy.documentPreview(
+                        m.attachments.firstOrNull?.name,
+                      ),
                       MessageType.voice => MediaPolicy.voicePreview(
                         m.attachments.firstOrNull?.durationMs,
                       ),
@@ -632,9 +672,9 @@ class _Composer extends StatelessWidget {
               children: [
                 IconButton(
                   key: const Key('attach'),
-                  tooltip: 'Send photo',
+                  tooltip: 'Attach',
                   onPressed: onAttach,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  icon: const Icon(Icons.attach_file),
                 ),
                 Expanded(
                   child: TextField(

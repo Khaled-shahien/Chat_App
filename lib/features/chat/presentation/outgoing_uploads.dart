@@ -40,12 +40,24 @@ class PickedVoice {
   final List<int> waveform;
 }
 
-/// An image or voice note waiting to become a message: uploading, or failed and waiting for a retry.
+/// A document the user picked: PDF, Office file, ZIP or plain text.
+class PickedDocument {
+  const PickedDocument({required this.bytes, required this.name, required this.mime});
+
+  final Uint8List bytes;
+
+  /// Display name, already shortened by [MediaPolicy.documentName].
+  final String name;
+  final String mime;
+}
+
+/// An image, voice note or document waiting to become a message: uploading, or failed and waiting for a retry.
 class OutgoingUpload {
   const OutgoingUpload({
     required this.messageId,
     this.image,
     this.voice,
+    this.document,
     this.caption,
     this.replyTo,
     this.progress = 0,
@@ -54,9 +66,10 @@ class OutgoingUpload {
 
   final String messageId;
 
-  /// Exactly one of [image] and [voice] is set.
+  /// Exactly one of [image], [voice] and [document] is set.
   final PickedImage? image;
   final PickedVoice? voice;
+  final PickedDocument? document;
   final String? caption;
   final ReplyRef? replyTo;
   final double progress;
@@ -72,6 +85,7 @@ class OutgoingUpload {
     messageId: messageId,
     image: image,
     voice: voice,
+    document: document,
     caption: caption,
     replyTo: replyTo,
     progress: progress ?? this.progress,
@@ -126,6 +140,19 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
     return true;
   }
 
+  /// Queues a picked document. Returns false when it is over the size limit.
+  bool enqueueDocument(PickedDocument doc, {ReplyRef? replyTo}) {
+    if (doc.bytes.length > MediaPolicy.maxDocumentBytes) return false;
+    final upload = OutgoingUpload(
+      messageId: ref.read(idGeneratorProvider)(),
+      document: doc,
+      replyTo: replyTo,
+    );
+    state = [...state, upload];
+    unawaited(_run(upload));
+    return true;
+  }
+
   void retry(String messageId) {
     final u = state.where((u) => u.messageId == messageId).firstOrNull;
     if (u == null || u.error == null) return;
@@ -150,13 +177,14 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
     final media = ref.read(mediaRepositoryProvider);
     final img = u.image;
     final voice = u.voice;
-    final bytes = img?.bytes ?? voice!.bytes;
-    final mime = img?.mime ?? MediaPolicy.voiceMime;
+    final doc = u.document;
+    final bytes = img?.bytes ?? voice?.bytes ?? doc!.bytes;
+    final mime = img?.mime ?? doc?.mime ?? MediaPolicy.voiceMime;
     try {
       final ticket = await media.requestUpload(
         conversationId: conversationId,
         messageId: u.messageId,
-        fileName: img?.fileName ?? MediaPolicy.voiceFileName,
+        fileName: img?.fileName ?? doc?.name ?? MediaPolicy.voiceFileName,
         contentType: mime,
         size: bytes.length,
       );
@@ -190,6 +218,19 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
             height: img.height,
           ),
           caption: u.caption,
+          replyTo: u.replyTo,
+        );
+      } else if (doc != null) {
+        commit = messages.sendFile(
+          conversationId: conversationId,
+          senderId: ref.read(currentUidProvider),
+          messageId: u.messageId,
+          attachment: Attachment(
+            storagePath: ticket.path,
+            mime: doc.mime,
+            size: doc.bytes.length,
+            name: doc.name,
+          ),
           replyTo: u.replyTo,
         );
       } else {

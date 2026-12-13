@@ -106,6 +106,25 @@ class FirestoreMessageRepository implements MessageRepository {
     replyTo: replyTo,
   );
 
+  @override
+  Future<void> sendFile({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Attachment attachment,
+    ReplyRef? replyTo,
+  }) => _send(
+    conversationId: conversationId,
+    senderId: senderId,
+    messageId: messageId,
+    type: 'file',
+    fields: {
+      'attachments': [attachment.toMap()],
+    },
+    preview: MessagePolicy.preview(MediaPolicy.documentPreview(attachment.name)),
+    replyTo: replyTo,
+  );
+
   /// Message + conversation summary + my read watermark in one batch (required by the rules).
   Future<void> _send({
     required String conversationId,

@@ -43,6 +43,12 @@ class FakeMessages implements MessageRepository {
   final images = <({String id, Attachment a, String? caption})>[];
   final voices = <({String id, Attachment a, ReplyRef? replyTo})>[];
 
+  final files = <({String id, Attachment a})>[];
+
+  @override
+  Future<void> sendFile({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>
+      files.add((id: messageId, a: attachment));
+
   @override
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>
       voices.add((id: messageId, a: attachment, replyTo: replyTo));
@@ -151,6 +157,29 @@ void main() {
     expect(messages.images, isEmpty);
     expect(notify.calls, ['msg1abcdef']);
     expect(c.read(outgoingUploadsProvider('c1')), isEmpty);
+  });
+
+  test('document uploads with its type and name and is sent as a file message', () async {
+    final ok = q().enqueueDocument(
+      PickedDocument(bytes: Uint8List(2048), name: 'Q3 report.pdf', mime: 'application/pdf'),
+    );
+    expect(ok, isTrue);
+    await settle();
+    expect(media.log, ['ticket:msg1abcdef:application/pdf:2048', 'upload:c1/msg1abcdef/Q3 report.pdf']);
+    final f = messages.files.single;
+    expect((f.a.mime, f.a.size, f.a.name), ('application/pdf', 2048, 'Q3 report.pdf'));
+    expect(f.a.isDocument, isTrue);
+    expect(messages.images, isEmpty);
+    expect(notify.calls, ['msg1abcdef']);
+  });
+
+  test('oversize document is refused before upload', () async {
+    final ok = q().enqueueDocument(
+      PickedDocument(bytes: Uint8List(MediaPolicy.maxDocumentBytes + 1), name: 'big.zip', mime: 'application/zip'),
+    );
+    expect(ok, isFalse);
+    await settle();
+    expect(media.log, isEmpty);
   });
 
   test('oversize voice note is refused before upload', () async {

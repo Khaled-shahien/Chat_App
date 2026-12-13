@@ -26,6 +26,8 @@ each row gets a test reference when Phase 9/12 verifies it._
 | Media access by non-members | Private Supabase bucket; signed URLs issued only after membership check | edge function tests (pending) |
 | Oversized / wrong-type uploads | Edge function validates size/type before issuing an upload URL; bucket has size and MIME limits | pending |
 | Covert recording | Microphone is used only after the user taps record, with a visible timer and red dot; permission requested at that moment, never at start-up; temp file deleted after upload or discard | code review, live check ✔ |
+| Malicious or oversized documents | Allow-list of document types by extension in the app and by MIME in `media-url` and the bucket (executables, APKs and HTML refused: `.exe` got 415 live); 50 MB cap checked before reading the file; display name stripped of control characters and shortened; local file name stripped of path characters and `.`/`..`; files are opened by another app, never parsed or rendered by this app | unit + widget tests, live check ✔ |
+| Document storage on device | Downloaded copies live in the app's private cache folder (not shared storage); no storage or media permissions are requested; another app sees a file only through a temporary content URI when the user taps it | live check ✔ |
 | Enumerating emails/phones | Only `profiles` is searchable; email lives in owner-only `users/{uid}` | tests/rules ✔ |
 | Spam / flooding | Message size/field limits in rules; edge functions rate-limit per uid; reports. Per-message rate limiting in rules dropped (would double write cost) | partial |
 | Forged notifications | FCM sent only from the `notify` edge function, which re-reads the message server-side and checks sender == caller; no server keys in the app | pending |

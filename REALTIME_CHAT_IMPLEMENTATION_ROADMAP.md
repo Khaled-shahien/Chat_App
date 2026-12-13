@@ -83,7 +83,18 @@ Environment notes:
   tap or drag on the waveform to seek, position/length, 1× / 1.5× / 2×; one note plays at a time
   and audio stops when leaving the chat. Microphone permission is asked on first tap only; refusal
   shows a message. Verified live 2026-12-13 (send, receive, seek, speed, refusal, retry).
-- [ ] Documents/PDF · location
+- [x] Documents: attach › Document opens the system file picker (no storage permission; the
+  permissions open_filex adds are removed in the manifest), filtered to PDF, DOC/DOCX, XLSX, PPTX,
+  ZIP and TXT, up to 50 MB; type and size are checked again in the app and by `media-url`.
+  Same upload-first queue as images; the message is `type: 'file'` with the display name kept
+  in the attachment. Bubble: type icon, name, type and size; tap downloads through a signed URL
+  into the app's cache folder and hands it to an installed app (open_filex), reusing the local
+  copy next time. Verified live 2026-12-13 (send, receive, open PDF in the system viewer,
+  "Open with" for TXT, offline message, `.exe` refused by the server with 415).
+- [ ] Location
+- Known gap: the bubble's download arrow stays after the file is cached; documents are not
+  saved to the user's Downloads folder (share from the opening app instead).
+- Known gap: a document is read into memory before upload (50 MB cap keeps it bounded).
 - Known gap: no background playback or lock-screen controls, and playback is not paused for an
   incoming call; recording stops if the app is killed (nothing is sent).
 - Known gap: the stored duration comes from a stopwatch. On the emulator the audio driver pads

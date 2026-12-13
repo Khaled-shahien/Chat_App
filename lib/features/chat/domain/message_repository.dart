@@ -27,6 +27,15 @@ abstract interface class MessageRepository {
     ReplyRef? replyTo,
   });
 
+  /// Same as [sendText] for an already-uploaded document; `attachment.name` is shown.
+  Future<void> sendFile({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Attachment attachment,
+    ReplyRef? replyTo,
+  });
+
   /// Same as [sendText] for an already-uploaded voice note.
   Future<void> sendVoice({
     required String conversationId,

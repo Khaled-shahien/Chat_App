@@ -25,6 +25,7 @@ class Attachment {
 
   bool get isImage => mime.startsWith('image/');
   bool get isAudio => mime.startsWith('audio/');
+  bool get isDocument => !isImage && !isAudio;
 
   /// Width / height, clamped so extreme panoramas still render as a readable bubble.
   double get aspectRatio {
@@ -127,6 +128,66 @@ abstract final class MediaPolicy {
         }(),
     ];
   }
+
+  // ---- Documents (mirrors the bucket allow-list) ----
+  static const maxDocumentBytes = 50 * 1024 * 1024;
+
+  /// Longest name kept for display; the storage path uses a server-sanitised copy.
+  static const maxDocumentNameLength = 120;
+
+  static const _documentTypes = {
+    'pdf': 'application/pdf',
+    'doc': 'application/msword',
+    'docx':
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'pptx':
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'zip': 'application/zip',
+    'txt': 'text/plain',
+  };
+
+  /// Extensions offered in the file picker.
+  static List<String> get documentExtensions => _documentTypes.keys.toList();
+
+  /// MIME type for an accepted document name, or null when the type is not allowed.
+  static String? documentMimeFor(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    if (dot < 0 || dot == fileName.length - 1) return null;
+    return _documentTypes[fileName.substring(dot + 1).toLowerCase()];
+  }
+
+  /// Display name: one line, trimmed, shortened in the middle so the extension stays.
+  static String documentName(String fileName) {
+    final one = fileName.replaceAll(RegExp(r'[\u0000-\u001f\u007f]+'), ' ').trim();
+    if (one.length <= maxDocumentNameLength) return one.isEmpty ? 'file' : one;
+    const keep = maxDocumentNameLength - 1;
+    final dot = one.lastIndexOf('.');
+    final ext = dot > 0 && one.length - dot <= 10 ? one.substring(dot) : '';
+    return '${one.substring(0, keep - ext.length)}…$ext';
+  }
+
+  /// Short type label shown under the name, e.g. `PDF`, `DOCX`.
+  static String documentLabel(String? fileName) {
+    final name = fileName ?? '';
+    final dot = name.lastIndexOf('.');
+    return dot < 0 ? 'FILE' : name.substring(dot + 1).toUpperCase();
+  }
+
+  /// `512 B`, `1.4 KB`, `12 MB`.
+  static String humanSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    const units = ['KB', 'MB', 'GB'];
+    var v = bytes / 1024;
+    var u = 0;
+    while (v >= 1024 && u < units.length - 1) {
+      v /= 1024;
+      u++;
+    }
+    return '${v < 10 ? v.toStringAsFixed(1) : v.round()} ${units[u]}';
+  }
+
+  static String documentPreview(String? name) => '📄 ${name ?? 'Document'}';
 
   static String previewFor(String? caption) {
     final c = caption?.trim() ?? '';
