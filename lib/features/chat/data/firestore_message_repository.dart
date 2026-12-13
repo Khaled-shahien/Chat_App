@@ -25,6 +25,7 @@ class FirestoreMessageRepository implements MessageRepository {
         for (final a in data['attachments'] as List? ?? const [])
           if (a is Map<String, dynamic>) Attachment.fromMap(a),
       ],
+      location: SharedLocation.fromMap(data['location']),
       replyTo: reply == null
           ? null
           : ReplyRef(
@@ -122,6 +123,23 @@ class FirestoreMessageRepository implements MessageRepository {
       'attachments': [attachment.toMap()],
     },
     preview: MessagePolicy.preview(MediaPolicy.documentPreview(attachment.name)),
+    replyTo: replyTo,
+  );
+
+  @override
+  Future<void> sendLocation({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required SharedLocation location,
+    ReplyRef? replyTo,
+  }) => _send(
+    conversationId: conversationId,
+    senderId: senderId,
+    messageId: messageId,
+    type: 'location',
+    fields: {'location': location.toMap()},
+    preview: LocationPolicy.preview,
     replyTo: replyTo,
   );
 

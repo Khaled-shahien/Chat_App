@@ -7,6 +7,8 @@
 //   node bots.e2e.mjs fetch-voice <i> <cid> [out.m4a] -> download the newest voice note as a member would
 //   node bots.e2e.mjs send-file <i> <cid> <file> <name> <mime> -> bot i sends a document
 //   node bots.e2e.mjs fetch-file <i> <cid> [out] -> download the newest document as a member would
+//   node bots.e2e.mjs send-location <i> <cid> <lat> <lng> [accuracy] -> bot i shares a point
+//   node bots.e2e.mjs fetch-location <i> <cid> -> print the newest location message
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
 //   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
@@ -273,6 +275,38 @@ if (cmd === 'create') {
     const got = Buffer.from(await (await fetch(r.body.url)).arrayBuffer());
     if (out) writeFileSync(out, got);
     console.log(JSON.stringify({ path: a.storagePath, name: a.name, mime: a.mime, size: a.size, downloaded: got.length }));
+  });
+} else if (cmd === 'send-location') {
+  const [i, cid, lat, lng, accuracy] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const mid = randomBytes(16).toString('hex');
+    const location = { lat: Number(lat), lng: Number(lng), ...(accuracy ? { accuracy: Number(accuracy) } : {}) };
+    const b = writeBatch(db);
+    b.set(doc(db, `conversations/${target}/messages/${mid}`), {
+      senderId: user.uid, type: 'location', location, createdAt: serverTimestamp(),
+    });
+    b.update(doc(db, 'conversations', target), {
+      lastActivityAt: serverTimestamp(),
+      lastMessage: { id: mid, senderId: user.uid, type: 'location', preview: '📍 Location', createdAt: serverTimestamp() },
+    });
+    b.update(doc(db, `conversations/${target}/members/${user.uid}`), { lastReadAt: serverTimestamp() });
+    await b.commit();
+    const n = await callFn(user, 'notify', { conversationId: target, messageId: mid });
+    console.log('location sent', JSON.stringify(location), '; notify', n.status, JSON.stringify(n.body));
+  });
+} else if (cmd === 'fetch-location') {
+  const [i, cid] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(20));
+    const m = (await getDocs(q)).docs.map((d) => d.data()).find((d) => d.type === 'location');
+    if (!m) throw new Error('no location message');
+    console.log(JSON.stringify({ type: m.type, location: m.location, keys: Object.keys(m).sort().join(',') }));
   });
 } else if (cmd === 'online') {
   const [i, seconds] = args;

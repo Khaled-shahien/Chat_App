@@ -21,6 +21,7 @@ import 'chat_providers.dart';
 import 'message_bubble.dart';
 import 'outgoing_uploads.dart';
 import '../../media/presentation/document_picking.dart';
+import 'location_message.dart';
 import 'voice_record_bar.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
@@ -153,12 +154,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               subtitle: const Text('PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB'),
               onTap: () => Navigator.pop(sheet, 'document'),
             ),
+            ListTile(
+              key: const Key('pickLocation'),
+              leading: const Icon(Icons.location_on_outlined),
+              title: const Text('Location'),
+              subtitle: const Text('Send where you are now, once'),
+              onTap: () => Navigator.pop(sheet, 'location'),
+            ),
           ],
         ),
       ),
     );
     if (source == null || !mounted) return;
     if (source == 'document') return _attachDocument();
+    if (source == 'location') return _attachLocation();
     final messenger = ScaffoldMessenger.of(context);
     final PickResult picked;
     try {
@@ -195,6 +204,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       );
     }
     setState(() => _replyTo = null);
+  }
+
+  Future<void> _attachLocation() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final location = await showModalBottomSheet<SharedLocation>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => const LocationConfirmSheet(),
+    );
+    if (location == null || !mounted) return;
+    final ok = ref
+        .read(chatSenderProvider)
+        .sendLocation(
+          widget.conversationId,
+          location,
+          replyTo: _replyTo,
+          onRejected: () => messenger.showSnackBar(
+            const SnackBar(content: Text('This message could not be sent.')),
+          ),
+        );
+    if (ok) setState(() => _replyTo = null);
   }
 
   Future<void> _attachDocument() async {
@@ -277,6 +307,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     senderId: m.senderId,
                     preview: MessagePolicy.preview(switch (m.type) {
                       MessageType.image => MediaPolicy.previewFor(m.text),
+                      MessageType.location => LocationPolicy.preview,
                       MessageType.file => MediaPolicy.documentPreview(
                         m.attachments.firstOrNull?.name,
                       ),

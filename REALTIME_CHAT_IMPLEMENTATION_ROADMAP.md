@@ -91,7 +91,16 @@ Environment notes:
   into the app's cache folder and hands it to an installed app (open_filex), reusing the local
   copy next time. Verified live 2026-12-13 (send, receive, open PDF in the system viewer,
   "Open with" for TXT, offline message, `.exe` refused by the server with 415).
-- [ ] Location
+- [x] Location (one-off, not live): attach › Location asks for "while using the app" permission
+  on that tap only, takes one GPS fix through the platform LocationManager (not Google Play
+  services, so Google's "Location Accuracy" opt-in is never required), and shows the point and
+  its accuracy for confirmation before anything is sent. Stored as `location: {lat, lng,
+  accuracy}` (5 decimals, whole metres), validated by the rules. Bubble: pin, coordinates,
+  accuracy; tap opens the Google Maps URL in a maps app or the browser. No map tiles, API keys
+  or billing. Verified live 2026-12-13 (deny then allow, send, bot reads exactly the confirmed
+  point, invalid latitude refused by the rules, received point opens in Google Maps, cancel
+  sends nothing).
+- Known gap: no in-app map preview and no live location; GPS-only fixes can be slow indoors.
 - Known gap: the bubble's download arrow stays after the file is cached; documents are not
   saved to the user's Downloads folder (share from the opening app instead).
 - Known gap: a document is read into memory before upload (50 MB cap keeps it bounded).

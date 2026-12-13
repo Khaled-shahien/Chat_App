@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/document_message.dart';
+import 'location_message.dart';
 import '../../media/presentation/voice_message.dart';
 import '../domain/message.dart';
 import 'outgoing_uploads.dart';
@@ -42,6 +43,7 @@ class MessageBubble extends StatelessWidget {
     final voice = deleted
         ? null
         : message.attachments.where((a) => a.isAudio).firstOrNull;
+    final location = deleted || message.type != MessageType.location ? null : message.location;
     final document = deleted || message.type != MessageType.file
         ? null
         : message.attachments.where((a) => a.isDocument).firstOrNull;
@@ -88,6 +90,7 @@ class MessageBubble extends StatelessWidget {
                 ChatImage(attachment: image, onTap: onImageTap),
               if (voice != null) VoiceNoteBody(attachment: voice, color: fg),
               if (document != null) DocumentBody(attachment: document, color: fg),
+              if (location != null) LocationBody(location: location, color: fg),
               if (deleted || text.isNotEmpty)
                 Padding(
                   padding: image == null

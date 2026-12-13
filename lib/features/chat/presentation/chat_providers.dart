@@ -94,6 +94,35 @@ class ChatSender {
     return true;
   }
 
+  /// Sends a location the user confirmed. Returns false (nothing sent) when it is invalid.
+  bool sendLocation(
+    String conversationId,
+    SharedLocation location, {
+    ReplyRef? replyTo,
+    void Function()? onRejected,
+  }) {
+    if (!LocationPolicy.isValid(location)) return false;
+    final id = _ref.read(idGeneratorProvider)();
+    final notify = _ref.read(notifyClientProvider);
+    unawaited(
+      _ref
+          .read(messageRepositoryProvider)
+          .sendLocation(
+            conversationId: conversationId,
+            senderId: _ref.read(currentUidProvider),
+            messageId: id,
+            location: location,
+            replyTo: replyTo,
+          )
+          .then((_) => notify.notify(conversationId: conversationId, messageId: id))
+          .catchError((Object e) {
+            if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+            return false;
+          }),
+    );
+    return true;
+  }
+
   Future<void> markRead(String conversationId, {String? lastMessageId}) => _ref
       .read(conversationRepositoryProvider)
       .markRead(

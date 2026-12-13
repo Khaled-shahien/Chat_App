@@ -82,7 +82,7 @@ list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limi
 | type | `text`/`image`/`voice`/`file`/`location`/`system` | |
 | text | string? | ≤ 4000 chars |
 | attachments | list<map>? | `storagePath`, `mime`, `size`, `width?`, `height?`, `durationMs?`, `waveform?` (≤64 ints), `thumbPath?`, `name?` |
-| location | map? | `lat`, `lng` |
+| location | map? | `lat`, `lng`, optional `accuracy` (m); present exactly when `type == 'location'` |
 | replyTo | map? | `messageId`, `senderId`, `preview`, `type` (snapshot, survives deletion) |
 | forwarded | bool | |
 | mentions | string[]? | uids |

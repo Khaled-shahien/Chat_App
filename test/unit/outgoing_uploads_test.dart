@@ -49,6 +49,12 @@ class FakeMessages implements MessageRepository {
   Future<void> sendFile({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>
       files.add((id: messageId, a: attachment));
 
+  final locations = <({String id, SharedLocation l})>[];
+
+  @override
+  Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
+      locations.add((id: messageId, l: location));
+
   @override
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>
       voices.add((id: messageId, a: attachment, replyTo: replyTo));

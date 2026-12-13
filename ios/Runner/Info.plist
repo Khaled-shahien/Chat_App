@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos to send in chats.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is read only when you choose to share it in a chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record voice messages to send in chats.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

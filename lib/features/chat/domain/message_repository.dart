@@ -36,6 +36,15 @@ abstract interface class MessageRepository {
     ReplyRef? replyTo,
   });
 
+  /// Same as [sendText] for a point the user chose to share.
+  Future<void> sendLocation({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required SharedLocation location,
+    ReplyRef? replyTo,
+  });
+
   /// Same as [sendText] for an already-uploaded voice note.
   Future<void> sendVoice({
     required String conversationId,

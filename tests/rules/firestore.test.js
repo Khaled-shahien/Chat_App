@@ -204,6 +204,22 @@ describe('conversation and message access', () => {
     await assertFails(setDoc(doc(f, `conversations/${CID}/messages/c`), { ...textMessage(ALICE), reactionCounts: { x: 9 } }));
   });
 
+  it('location messages need a valid point, and only location messages carry one', async () => {
+    const f = db(ALICE);
+    const loc = (location) => ({ senderId: ALICE, type: 'location', location, createdAt: serverTimestamp() });
+    const at = (id) => doc(f, `conversations/${CID}/messages/${id}`);
+    await assertSucceeds(setDoc(at('l1'), loc({ lat: 30.04442, lng: 31.23571, accuracy: 12.5 })));
+    await assertSucceeds(setDoc(at('l2'), loc({ lat: -90, lng: 180 })));
+    await assertFails(setDoc(at('l3'), loc({ lat: 91, lng: 0 })));
+    await assertFails(setDoc(at('l4'), loc({ lat: 0, lng: -181 })));
+    await assertFails(setDoc(at('l5'), loc({ lat: '30', lng: 31 })));
+    await assertFails(setDoc(at('l6'), loc({ lat: 30 })));
+    await assertFails(setDoc(at('l7'), loc({ lat: 30, lng: 31, accuracy: -1 })));
+    await assertFails(setDoc(at('l8'), loc({ lat: 30, lng: 31, address: 'home' })));
+    await assertFails(setDoc(at('l9'), { senderId: ALICE, type: 'location', createdAt: serverTimestamp() }));
+    await assertFails(setDoc(at('l10'), { ...textMessage(ALICE), location: { lat: 1, lng: 2 } }));
+  });
+
   it('blocks sending after either side blocks', async () => {
     await seed((f) => setDoc(doc(f, 'blocks', `${BOB}_${ALICE}`), { blocker: BOB, blocked: ALICE }));
     await assertFails(setDoc(doc(db(ALICE), `conversations/${CID}/messages/m1`), textMessage(ALICE)));

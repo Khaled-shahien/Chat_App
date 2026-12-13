@@ -1,6 +1,8 @@
 import 'attachment.dart';
+import 'shared_location.dart';
 
 export 'attachment.dart';
+export 'shared_location.dart';
 
 enum MessageType { text, image, voice, file, location, system }
 
@@ -28,6 +30,7 @@ class Message {
     this.forwarded = false,
     this.pending = false,
     this.attachments = const [],
+    this.location,
   });
 
   final String id;
@@ -42,6 +45,9 @@ class Message {
   final ReplyRef? replyTo;
   final bool forwarded;
   final List<Attachment> attachments;
+
+  /// Set on `location` messages; null if missing or invalid.
+  final SharedLocation? location;
 
   /// True while the write has not been acknowledged by the server.
   final bool pending;

@@ -28,6 +28,12 @@ class FakeMessages implements MessageRepository {
   Future<void> sendFile({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) =>
       throw UnimplementedError();
 
+  final locations = <({String id, SharedLocation l})>[];
+
+  @override
+  Future<void> sendLocation({required String conversationId, required String senderId, required String messageId, required SharedLocation location, ReplyRef? replyTo}) async =>
+      locations.add((id: messageId, l: location));
+
   @override
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) =>
       throw UnimplementedError();
@@ -63,6 +69,16 @@ void main() {
     ]);
   });
   tearDown(() => container.dispose());
+
+  test('a location is sent once and pushed; an invalid one is refused', () async {
+    const here = SharedLocation(lat: 30.04442, lng: 31.23571, accuracy: 12);
+    expect(container.read(chatSenderProvider).sendLocation('c1', here), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(messages.locations.single, (id: 'msg123456', l: here));
+    expect(notify.calls, ['c1/msg123456']);
+    expect(container.read(chatSenderProvider).sendLocation('c1', const SharedLocation(lat: 99, lng: 0)), isFalse);
+    expect(messages.locations, hasLength(1));
+  });
 
   test('empty text is not sent', () {
     expect(container.read(chatSenderProvider).sendText('c1', '   '), isFalse);
