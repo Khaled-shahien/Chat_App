@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat/core/failure.dart';
 import 'package:chat/core/firebase_providers.dart';
 import 'package:chat/features/auth/presentation/auth_providers.dart';
 import 'package:chat/features/chat/data/notify_client.dart';
@@ -75,5 +76,22 @@ void main() {
     messages.commit.completeError(Exception('offline'));
     await Future<void>.delayed(Duration.zero);
     expect(notify.calls, isEmpty);
+  });
+
+  test('a server rejection (block) calls onRejected; an offline error does not', () async {
+    var rejected = 0;
+    container.read(chatSenderProvider).sendText('c1', 'hi', onRejected: () => rejected++);
+    messages.commit.completeError(const PermissionFailure('permission-denied'));
+    await Future<void>.delayed(Duration.zero);
+    expect(rejected, 1);
+    expect(notify.calls, isEmpty);
+  });
+
+  test('offline failure is not reported as a rejection', () async {
+    var rejected = 0;
+    container.read(chatSenderProvider).sendText('c1', 'hi', onRejected: () => rejected++);
+    messages.commit.completeError(const NetworkFailure('unavailable'));
+    await Future<void>.delayed(Duration.zero);
+    expect(rejected, 0);
   });
 }

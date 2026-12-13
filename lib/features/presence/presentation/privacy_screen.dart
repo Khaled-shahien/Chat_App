@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/presence.dart';
 import 'presence_providers.dart';
+import '../../safety/presentation/safety_providers.dart';
 
 /// Who can see when I'm online and when I was last seen. Enforced by the database rules:
 /// with "nobody", other users' reads of that node are denied.
@@ -61,6 +63,18 @@ class PrivacyScreen extends ConsumerWidget {
                 PrivacySettings(showOnline: value.showOnline, showLastSeen: v),
               ),
             ),
+            const Divider(),
+            ListTile(
+              key: const Key('blockedUsers'),
+              leading: const Icon(Icons.block),
+              title: const Text('Blocked'),
+              subtitle: Text(
+                _blockedCount(
+                  ref.watch(blockedUidsProvider).value?.length ?? 0,
+                ),
+              ),
+              onTap: () => context.push('/privacy/blocked'),
+            ),
             const Padding(
               padding: EdgeInsets.all(16),
               child: Text(
@@ -76,3 +90,9 @@ class PrivacyScreen extends ConsumerWidget {
     );
   }
 }
+
+String _blockedCount(int n) => switch (n) {
+  0 => 'Nobody',
+  1 => '1 person',
+  _ => '$n people',
+};

@@ -1,3 +1,5 @@
+import '../../../core/failure.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +17,8 @@ final messageRepositoryProvider = Provider<MessageRepository>(
 );
 
 final notifyClientProvider = Provider<NotifyClient>(
-  (ref) => NotifyClient(idToken: () => ref.read(authRepositoryProvider).idToken()),
+  (ref) =>
+      NotifyClient(idToken: () => ref.read(authRepositoryProvider).idToken()),
 );
 
 /// Messages of one conversation, with a growing page window.
@@ -46,10 +49,8 @@ class ChatMessages extends StreamNotifier<List<Message>> {
   }
 }
 
-final chatMessagesProvider =
-    StreamNotifierProvider.autoDispose.family<ChatMessages, List<Message>, String>(
-  ChatMessages.new,
-);
+final chatMessagesProvider = StreamNotifierProvider.autoDispose
+    .family<ChatMessages, List<Message>, String>(ChatMessages.new);
 
 /// Sends messages: optimistic local write, then a best-effort push via `notify`.
 class ChatSender {
@@ -57,8 +58,15 @@ class ChatSender {
 
   final Ref _ref;
 
-  /// Returns false when the text is empty or too long (nothing is sent).
-  bool sendText(String conversationId, String raw, {ReplyRef? replyTo}) {
+  /// Returns false when the text is empty or too long (nothing is sent). [onRejected] runs if
+  /// the server refuses the write (for example a block in a direct chat); the local copy is then
+  /// rolled back by Firestore.
+  bool sendText(
+    String conversationId,
+    String raw, {
+    ReplyRef? replyTo,
+    void Function()? onRejected,
+  }) {
     final text = MessagePolicy.normalizeText(raw);
     if (text == null) return false;
     final id = _ref.read(idGeneratorProvider)();
@@ -75,15 +83,24 @@ class ChatSender {
             text: text,
             replyTo: replyTo,
           )
-          .then((_) => notify.notify(conversationId: conversationId, messageId: id))
-          .catchError((Object _) => false),
+          .then(
+            (_) => notify.notify(conversationId: conversationId, messageId: id),
+          )
+          .catchError((Object e) {
+            if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+            return false;
+          }),
     );
     return true;
   }
 
   Future<void> markRead(String conversationId, {String? lastMessageId}) => _ref
       .read(conversationRepositoryProvider)
-      .markRead(conversationId, _ref.read(currentUidProvider), lastMessageId: lastMessageId)
+      .markRead(
+        conversationId,
+        _ref.read(currentUidProvider),
+        lastMessageId: lastMessageId,
+      )
       .catchError((Object _) {});
 }
 

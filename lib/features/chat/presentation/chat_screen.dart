@@ -20,6 +20,8 @@ import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'message_bubble.dart';
 import 'outgoing_uploads.dart';
+import '../../safety/presentation/safety_actions.dart';
+import '../../safety/presentation/safety_providers.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -93,9 +95,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   void _send() {
+    final messenger = ScaffoldMessenger.of(context);
     final ok = ref
         .read(chatSenderProvider)
-        .sendText(widget.conversationId, _input.text, replyTo: _replyTo);
+        .sendText(
+          widget.conversationId,
+          _input.text,
+          replyTo: _replyTo,
+          onRejected: () => messenger.showSnackBar(
+            const SnackBar(content: Text('This message could not be sent.')),
+          ),
+        );
     if (!ok) return;
     HapticFeedback.lightImpact();
     _typing?.stop();
@@ -226,6 +236,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   Clipboard.setData(ClipboardData(text: m.text!));
                 },
               ),
+            if (m.senderId != ref.read(currentUidProvider) &&
+                !m.deletedForEveryone)
+              ListTile(
+                key: const Key('reportMessage'),
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  showReportSheet(
+                    context,
+                    ref,
+                    targetUid: m.senderId,
+                    targetName:
+                        ref
+                            .read(profileProvider(m.senderId))
+                            .value
+                            ?.displayName ??
+                        'this person',
+                    conversationId: widget.conversationId,
+                    messageId: m.id,
+                  );
+                },
+              ),
           ],
         ),
       ),
@@ -267,8 +300,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final removed =
         conversationAsync.hasError ||
         (conversation != null && !conversation.memberIds.contains(me));
+    final iBlocked =
+        otherId != null &&
+        (ref.watch(blockedUidsProvider).value?.contains(otherId) ?? false);
     final canSend =
         !removed &&
+        !iBlocked &&
         (!isGroup || GroupPolicy.canSend(conversation!.permissions, myRole));
     final typingSender = canSend && conversation != null
         ? _typingFor(conversation.typingKey)
@@ -302,6 +339,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
+        actions: [
+          if (otherId != null)
+            PopupMenuButton<String>(
+              key: const Key('chatMenu'),
+              onSelected: (v) => switch (v) {
+                'block' => confirmAndBlock(
+                  context,
+                  ref,
+                  uid: otherId,
+                  name: title,
+                ),
+                'unblock' => unblock(context, ref, uid: otherId, name: title),
+                _ => showReportSheet(
+                  context,
+                  ref,
+                  targetUid: otherId,
+                  targetName: title,
+                  conversationId: widget.conversationId,
+                ),
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: iBlocked ? 'unblock' : 'block',
+                  child: Text(iBlocked ? 'Unblock' : 'Block'),
+                ),
+                const PopupMenuItem(value: 'report', child: Text('Report')),
+              ],
+            ),
+        ],
         title: InkWell(
           key: const Key('chatTitle'),
           onTap: isGroup && !removed
@@ -416,6 +482,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               onAttach: _attach,
               onChanged: typingSender?.onTextChanged,
             )
+          else if (iBlocked)
+            _ClosedComposer(
+              text: 'You blocked $title.',
+              action: TextButton(
+                key: const Key('unblockBanner'),
+                onPressed: () =>
+                    unblock(context, ref, uid: otherId, name: title),
+                child: const Text('Unblock'),
+              ),
+            )
           else if (conversation != null || removed)
             _ClosedComposer(
               text: removed
@@ -429,9 +505,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 }
 
 class _ClosedComposer extends StatelessWidget {
-  const _ClosedComposer({required this.text});
+  const _ClosedComposer({required this.text, this.action});
 
   final String text;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -440,10 +517,16 @@ class _ClosedComposer extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Text(
-        text,
-        key: const Key('closedComposer'),
-        textAlign: TextAlign.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            text,
+            key: const Key('closedComposer'),
+            textAlign: TextAlign.center,
+          ),
+          ?action,
+        ],
       ),
     ),
   );

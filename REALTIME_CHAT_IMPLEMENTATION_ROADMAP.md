@@ -107,7 +107,15 @@ Environment notes:
 - [ ] Per-chat notification prefs UI · iOS (blocked by B2)
 
 ## Phase 9 — Privacy & safety
-Block/unblock · reports · rate limits — all `[ ]`. Presence privacy settings: done in Phase 7.
+- [x] Block / unblock from the direct chat menu (confirm dialog), blocked list in Privacy ›
+  Blocked. Enforced by the existing Firestore rules (`blocks/{blocker}_{blocked}`): no messages either
+  way in the direct chat, no new direct chat, no adding to groups. The blocked person is not told;
+  their send is refused and shows "This message could not be sent." Verified live 2026-12-13.
+- [x] Report a person (chat menu) or a message (long-press), reason + optional note (≤500), with
+  "also block". Create-only `reports/*`, unreadable from any client; reviewed in the Firebase console.
+- Known gaps: blocks do not hide presence or typing (RTDB rules cannot read Firestore blocks); they
+  do not stop messages inside a shared group; no moderation tooling or report retention job yet.
+- [ ] Rate limits · "my contacts" privacy option. Presence privacy settings: done in Phase 7.
 
 ## Phase 10 — UI/UX
 Design system tokens (light/dark) · bubbles · composer · animations · audio service · haptic

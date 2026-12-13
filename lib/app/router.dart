@@ -13,6 +13,7 @@ import '../features/groups/presentation/group_info_screen.dart';
 import '../features/presence/presentation/privacy_screen.dart';
 import '../features/profile/presentation/profile_providers.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
+import '../features/safety/presentation/blocked_users_screen.dart';
 
 /// App routes. `/conversation/:id` is also the notification deep-link target.
 abstract final class Routes {
@@ -86,6 +87,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const CreateGroupScreen(),
       ),
       GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
+      GoRoute(
+        path: '/privacy/blocked',
+        builder: (_, _) => const BlockedUsersScreen(),
+      ),
       GoRoute(
         path: '/conversation/:id',
         builder: (_, state) =>

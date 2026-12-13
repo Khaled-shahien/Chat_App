@@ -6,6 +6,7 @@
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
 //   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
+//   node bots.e2e.mjs block|unblock <i> <cid> -> bot i blocks / unblocks the other member of a direct chat
 //   (<cid> may be latest-group or latest-direct)
 //   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
 import {
@@ -210,6 +211,18 @@ if (cmd === 'create') {
     await dbSet(p, { ...cur, [field]: value });
     console.log('privacy', JSON.stringify({ ...cur, [field]: value }));
   });
+} else if (cmd === 'block' || cmd === 'unblock') {
+  const [i, cid] = args;
+  await asBot(i, async (user, db) => {
+    const { getDoc, setDoc, deleteDoc } = await import('firebase/firestore');
+    const target = await resolveTarget(db, user.uid, cid);
+    const c = (await getDoc(doc(db, 'conversations', target))).data();
+    const other = c.memberIds.find((m) => m !== user.uid);
+    const ref = doc(db, 'blocks', `${user.uid}_${other}`);
+    if (cmd === 'block') await setDoc(ref, { blocker: user.uid, blocked: other, createdAt: serverTimestamp() });
+    else await deleteDoc(ref);
+    console.log(cmd === 'block' ? 'blocked' : 'unblocked', other);
+  });
 } else if (cmd === 'peek') {
   const [i, cid] = args;
   await asBot(i, async (user, db, rtdb) => {
@@ -236,6 +249,9 @@ if (cmd === 'create') {
       await dbRemove(dbRef(rtdb, `privacy/${user.uid}`)).catch(() => {});
       await dbRemove(dbRef(rtdb, `lastSeen/${user.uid}`)).catch(() => {});
       goOffline(rtdb);
+      for (const b of (await getDocs(query(collection(db, 'blocks'), where('blocker', '==', user.uid)))).docs) {
+        await deleteDoc(b.ref);
+      }
       await deleteDoc(doc(db, 'usernames', bot.username)).catch(() => {});
       await deleteUser(user);
       console.log('deleted', bot.displayName);
