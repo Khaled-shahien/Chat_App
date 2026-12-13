@@ -36,7 +36,10 @@ class FirestoreMessageRepository implements MessageRepository {
   }
 
   @override
-  Stream<List<Message>> watchLatest(String conversationId, {required int limit}) => _db
+  Stream<List<Message>> watchLatest(
+    String conversationId, {
+    required int limit,
+  }) => _db
       .collection('conversations/$conversationId/messages')
       .orderBy('createdAt', descending: true)
       .limit(limit)
@@ -50,16 +53,15 @@ class FirestoreMessageRepository implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
-  }) =>
-      _send(
-        conversationId: conversationId,
-        senderId: senderId,
-        messageId: messageId,
-        type: 'text',
-        fields: {'text': text},
-        preview: MessagePolicy.preview(text),
-        replyTo: replyTo,
-      );
+  }) => _send(
+    conversationId: conversationId,
+    senderId: senderId,
+    messageId: messageId,
+    type: 'text',
+    fields: {'text': text},
+    preview: MessagePolicy.preview(text),
+    replyTo: replyTo,
+  );
 
   @override
   Future<void> sendImage({
@@ -84,6 +86,25 @@ class FirestoreMessageRepository implements MessageRepository {
       replyTo: replyTo,
     );
   }
+
+  @override
+  Future<void> sendVoice({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Attachment attachment,
+    ReplyRef? replyTo,
+  }) => _send(
+    conversationId: conversationId,
+    senderId: senderId,
+    messageId: messageId,
+    type: 'voice',
+    fields: {
+      'attachments': [attachment.toMap()],
+    },
+    preview: MediaPolicy.voicePreview(attachment.durationMs),
+    replyTo: replyTo,
+  );
 
   /// Message + conversation summary + my read watermark in one batch (required by the rules).
   Future<void> _send({

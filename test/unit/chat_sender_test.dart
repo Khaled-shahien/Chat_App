@@ -25,6 +25,10 @@ class FakeMessages implements MessageRepository {
       throw UnimplementedError();
 
   @override
+  Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) =>
+      throw UnimplementedError();
+
+  @override
   Stream<List<Message>> watchLatest(String conversationId, {required int limit}) => const Stream.empty();
 }
 

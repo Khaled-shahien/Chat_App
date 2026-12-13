@@ -77,7 +77,18 @@ Environment notes:
   on the first photo, upload progress, "Not sent" with retry/discard, bubble with signed-URL loading
   (URL cached until 5 min before expiry), sender sees own bytes without re-downloading, zoomable
   full-screen viewer. Verified live on the emulator 2026-12-13.
-- [ ] Voice (record, waveform, player, speed) · documents/PDF · location
+- [x] Voice messages: the mic replaces send while the composer is empty; tap to record (AAC-LC
+  mono 48 kbps in m4a, 15 min cap, under 1 s discarded), live level bar, discard or send. Uploaded
+  through the same upload-first queue with `durationMs` and a 40-bar waveform. Bubble: play/pause,
+  tap or drag on the waveform to seek, position/length, 1× / 1.5× / 2×; one note plays at a time
+  and audio stops when leaving the chat. Microphone permission is asked on first tap only; refusal
+  shows a message. Verified live 2026-12-13 (send, receive, seek, speed, refusal, retry).
+- [ ] Documents/PDF · location
+- Known gap: no background playback or lock-screen controls, and playback is not paused for an
+  incoming call; recording stops if the app is killed (nothing is sent).
+- Known gap: the stored duration comes from a stopwatch. On the emulator the audio driver pads
+  silence, so the file ran longer (17.9 s for 11.5 s); the player shows the file's real length once
+  loaded. Check on a physical device.
 - [ ] Thumbnails (`thumbPath`) and on-disk image cache; today images are cached in memory only
 - Known gap: if an upload reaches storage but its response is lost, a retry with the same message
   id gets 409 (object already exists). The user can discard and resend; a proper fix is upsert or a

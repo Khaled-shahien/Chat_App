@@ -62,7 +62,7 @@ class UploadingImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final img = upload.image;
+    final img = upload.image!;
     final ratio = (img.width != null && img.height != null && img.height! > 0)
         ? (img.width! / img.height!).clamp(0.5, 2.0)
         : 4 / 3;

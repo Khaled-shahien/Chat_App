@@ -25,6 +25,7 @@ each row gets a test reference when Phase 9/12 verifies it._
 | Messaging a blocker | Rules check both block directions for direct chats, chat creation and group adds | tests/rules ✔ |
 | Media access by non-members | Private Supabase bucket; signed URLs issued only after membership check | edge function tests (pending) |
 | Oversized / wrong-type uploads | Edge function validates size/type before issuing an upload URL; bucket has size and MIME limits | pending |
+| Covert recording | Microphone is used only after the user taps record, with a visible timer and red dot; permission requested at that moment, never at start-up; temp file deleted after upload or discard | code review, live check ✔ |
 | Enumerating emails/phones | Only `profiles` is searchable; email lives in owner-only `users/{uid}` | tests/rules ✔ |
 | Spam / flooding | Message size/field limits in rules; edge functions rate-limit per uid; reports. Per-message rate limiting in rules dropped (would double write cost) | partial |
 | Forged notifications | FCM sent only from the `notify` edge function, which re-reads the message server-side and checks sender == caller; no server keys in the app | pending |

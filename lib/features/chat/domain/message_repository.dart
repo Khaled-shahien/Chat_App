@@ -2,7 +2,10 @@ import 'message.dart';
 
 abstract interface class MessageRepository {
   /// Newest [limit] messages, newest first. Includes my pending writes.
-  Stream<List<Message>> watchLatest(String conversationId, {required int limit});
+  Stream<List<Message>> watchLatest(
+    String conversationId, {
+    required int limit,
+  });
 
   /// Writes the message, the conversation preview and my read watermark in one batch.
   /// Completes when the server acknowledges it; the UI does not wait for that.
@@ -21,6 +24,15 @@ abstract interface class MessageRepository {
     required String messageId,
     required Attachment attachment,
     String? caption,
+    ReplyRef? replyTo,
+  });
+
+  /// Same as [sendText] for an already-uploaded voice note.
+  Future<void> sendVoice({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Attachment attachment,
     ReplyRef? replyTo,
   });
 }

@@ -20,6 +20,7 @@ import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'message_bubble.dart';
 import 'outgoing_uploads.dart';
+import 'voice_record_bar.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../safety/domain/safety.dart';
@@ -38,6 +39,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final _input = TextEditingController();
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
+
+  /// The voice recorder bar is showing in place of the composer.
+  bool _recording = false;
   String? _lastMarkedId;
   late final _push = ref.read(pushServiceProvider);
   TypingSender? _typing;
@@ -184,6 +188,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     setState(() => _replyTo = null);
   }
 
+  void _sendVoice(PickedVoice voice) {
+    final ok = ref
+        .read(outgoingUploadsProvider(widget.conversationId).notifier)
+        .enqueueVoice(voice, replyTo: _replyTo);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Voice message is larger than 10 MB.')),
+      );
+    }
+    setState(() {
+      _recording = false;
+      _replyTo = null;
+    });
+  }
+
   void _openImage(Message m) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) =>
@@ -219,11 +238,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   () => _replyTo = ReplyRef(
                     messageId: m.id,
                     senderId: m.senderId,
-                    preview: MessagePolicy.preview(
-                      m.type == MessageType.image
-                          ? MediaPolicy.previewFor(m.text)
-                          : (m.text ?? ''),
-                    ),
+                    preview: MessagePolicy.preview(switch (m.type) {
+                      MessageType.image => MediaPolicy.previewFor(m.text),
+                      MessageType.voice => MediaPolicy.voicePreview(
+                        m.attachments.firstOrNull?.durationMs,
+                      ),
+                      _ => m.text ?? '',
+                    }),
                   ),
                 );
               },
@@ -477,13 +498,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               _ => const Center(child: CircularProgressIndicator()),
             },
           ),
-          if (canSend)
+          if (canSend && _recording)
+            VoiceRecordBar(
+              onDone: _sendVoice,
+              onCancel: () => setState(() => _recording = false),
+              onError: (msg) {
+                setState(() => _recording = false);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text(msg)));
+              },
+            )
+          else if (canSend)
             _Composer(
               controller: _input,
               replyTo: _replyTo,
               onCancelReply: () => setState(() => _replyTo = null),
               onSend: _send,
               onAttach: _attach,
+              onMic: () => setState(() => _recording = true),
               onChanged: typingSender?.onTextChanged,
             )
           else if (iBlocked)
@@ -554,6 +587,7 @@ class _Composer extends StatelessWidget {
     required this.onSend,
     required this.onCancelReply,
     required this.onAttach,
+    required this.onMic,
     this.onChanged,
     this.replyTo,
   });
@@ -561,6 +595,7 @@ class _Composer extends StatelessWidget {
   final ValueChanged<String>? onChanged;
 
   final VoidCallback onAttach;
+  final VoidCallback onMic;
 
   final TextEditingController controller;
   final VoidCallback onSend;
@@ -629,12 +664,20 @@ class _Composer extends StatelessWidget {
                 const SizedBox(width: 8),
                 ListenableBuilder(
                   listenable: controller,
-                  builder: (_, _) => IconButton.filled(
-                    key: const Key('send'),
-                    tooltip: 'Send',
-                    onPressed: controller.text.trim().isEmpty ? null : onSend,
-                    icon: const Icon(Icons.send),
-                  ),
+                  // Empty composer: the button records a voice message instead.
+                  builder: (_, _) => controller.text.trim().isEmpty
+                      ? IconButton.filled(
+                          key: const Key('mic'),
+                          tooltip: 'Record voice message',
+                          onPressed: onMic,
+                          icon: const Icon(Icons.mic),
+                        )
+                      : IconButton.filled(
+                          key: const Key('send'),
+                          tooltip: 'Send',
+                          onPressed: onSend,
+                          icon: const Icon(Icons.send),
+                        ),
                 ),
               ],
             ),

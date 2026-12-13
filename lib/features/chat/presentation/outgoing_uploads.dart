@@ -27,11 +27,25 @@ class PickedImage {
   final int? height;
 }
 
-/// An image waiting to become a message: uploading, or failed and waiting for a retry.
+/// A recorded voice note, ready to upload.
+class PickedVoice {
+  const PickedVoice({
+    required this.bytes,
+    required this.duration,
+    this.waveform = const [],
+  });
+
+  final Uint8List bytes;
+  final Duration duration;
+  final List<int> waveform;
+}
+
+/// An image or voice note waiting to become a message: uploading, or failed and waiting for a retry.
 class OutgoingUpload {
   const OutgoingUpload({
     required this.messageId,
-    required this.image,
+    this.image,
+    this.voice,
     this.caption,
     this.replyTo,
     this.progress = 0,
@@ -39,7 +53,10 @@ class OutgoingUpload {
   });
 
   final String messageId;
-  final PickedImage image;
+
+  /// Exactly one of [image] and [voice] is set.
+  final PickedImage? image;
+  final PickedVoice? voice;
   final String? caption;
   final ReplyRef? replyTo;
   final double progress;
@@ -47,14 +64,19 @@ class OutgoingUpload {
   /// Non-null when the upload failed; the bubble offers a retry.
   final Object? error;
 
-  OutgoingUpload copyWith({double? progress, Object? error, bool clearError = false}) => OutgoingUpload(
-        messageId: messageId,
-        image: image,
-        caption: caption,
-        replyTo: replyTo,
-        progress: progress ?? this.progress,
-        error: clearError ? null : (error ?? this.error),
-      );
+  OutgoingUpload copyWith({
+    double? progress,
+    Object? error,
+    bool clearError = false,
+  }) => OutgoingUpload(
+    messageId: messageId,
+    image: image,
+    voice: voice,
+    caption: caption,
+    replyTo: replyTo,
+    progress: progress ?? this.progress,
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 /// Upload-first media sending for one conversation. The message is written only after the
@@ -91,6 +113,19 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
     return rejected;
   }
 
+  /// Queues a recorded voice note. Returns false when it is over the size limit.
+  bool enqueueVoice(PickedVoice voice, {ReplyRef? replyTo}) {
+    if (voice.bytes.length > MediaPolicy.maxVoiceBytes) return false;
+    final upload = OutgoingUpload(
+      messageId: ref.read(idGeneratorProvider)(),
+      voice: voice,
+      replyTo: replyTo,
+    );
+    state = [...state, upload];
+    unawaited(_run(upload));
+    return true;
+  }
+
   void retry(String messageId) {
     final u = state.where((u) => u.messageId == messageId).firstOrNull;
     if (u == null || u.error == null) return;
@@ -98,57 +133,93 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
     unawaited(_run(u));
   }
 
-  void cancel(String messageId) => state = [for (final u in state) if (u.messageId != messageId) u];
+  void cancel(String messageId) => state = [
+    for (final u in state)
+      if (u.messageId != messageId) u,
+  ];
 
   void _replace(OutgoingUpload next) => state = [
-        for (final u in state)
-          if (u.messageId == next.messageId) next else u,
-      ];
+    for (final u in state)
+      if (u.messageId == next.messageId) next else u,
+  ];
 
-  OutgoingUpload? _current(String id) => state.where((u) => u.messageId == id).firstOrNull;
+  OutgoingUpload? _current(String id) =>
+      state.where((u) => u.messageId == id).firstOrNull;
 
   Future<void> _run(OutgoingUpload u) async {
     final media = ref.read(mediaRepositoryProvider);
     final img = u.image;
+    final voice = u.voice;
+    final bytes = img?.bytes ?? voice!.bytes;
+    final mime = img?.mime ?? MediaPolicy.voiceMime;
     try {
       final ticket = await media.requestUpload(
         conversationId: conversationId,
         messageId: u.messageId,
-        fileName: img.fileName,
-        contentType: img.mime,
-        size: img.bytes.length,
+        fileName: img?.fileName ?? MediaPolicy.voiceFileName,
+        contentType: mime,
+        size: bytes.length,
       );
       var lastShown = 0.0;
-      await media.upload(ticket, img.bytes, contentType: img.mime, onProgress: (p) {
-        final cur = _current(u.messageId);
-        // Throttle state updates to whole-percent steps.
-        if (cur != null && p - lastShown >= 0.02) {
-          lastShown = p;
-          _replace(cur.copyWith(progress: p));
-        }
-      });
-      ref.read(localMediaProvider.notifier).put(ticket.path, img.bytes);
-      final attachment = Attachment(
-        storagePath: ticket.path,
-        mime: img.mime,
-        size: img.bytes.length,
-        width: img.width,
-        height: img.height,
+      await media.upload(
+        ticket,
+        bytes,
+        contentType: mime,
+        onProgress: (p) {
+          final cur = _current(u.messageId);
+          // Throttle state updates to whole-percent steps.
+          if (cur != null && p - lastShown >= 0.02) {
+            lastShown = p;
+            _replace(cur.copyWith(progress: p));
+          }
+        },
       );
-      final commit = ref.read(messageRepositoryProvider).sendImage(
-            conversationId: conversationId,
-            senderId: ref.read(currentUidProvider),
-            messageId: u.messageId,
-            attachment: attachment,
-            caption: u.caption,
-            replyTo: u.replyTo,
-          );
+      final messages = ref.read(messageRepositoryProvider);
+      final Future<void> commit;
+      if (img != null) {
+        ref.read(localMediaProvider.notifier).put(ticket.path, img.bytes);
+        commit = messages.sendImage(
+          conversationId: conversationId,
+          senderId: ref.read(currentUidProvider),
+          messageId: u.messageId,
+          attachment: Attachment(
+            storagePath: ticket.path,
+            mime: img.mime,
+            size: img.bytes.length,
+            width: img.width,
+            height: img.height,
+          ),
+          caption: u.caption,
+          replyTo: u.replyTo,
+        );
+      } else {
+        commit = messages.sendVoice(
+          conversationId: conversationId,
+          senderId: ref.read(currentUidProvider),
+          messageId: u.messageId,
+          attachment: Attachment(
+            storagePath: ticket.path,
+            mime: mime,
+            size: bytes.length,
+            durationMs: voice!.duration.inMilliseconds,
+            waveform: voice.waveform,
+          ),
+          replyTo: u.replyTo,
+        );
+      }
       // The local write shows the real message at once; drop the placeholder.
       cancel(u.messageId);
       final notify = ref.read(notifyClientProvider);
-      unawaited(commit
-          .then((_) => notify.notify(conversationId: conversationId, messageId: u.messageId))
-          .catchError((Object _) => false));
+      unawaited(
+        commit
+            .then(
+              (_) => notify.notify(
+                conversationId: conversationId,
+                messageId: u.messageId,
+              ),
+            )
+            .catchError((Object _) => false),
+      );
     } catch (e) {
       final cur = _current(u.messageId);
       if (cur != null) _replace(cur.copyWith(error: AppFailure.from(e)));
@@ -157,4 +228,6 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
 }
 
 final outgoingUploadsProvider =
-    NotifierProvider.family<OutgoingUploads, List<OutgoingUpload>, String>(OutgoingUploads.new);
+    NotifierProvider.family<OutgoingUploads, List<OutgoingUpload>, String>(
+      OutgoingUploads.new,
+    );

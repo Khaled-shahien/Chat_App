@@ -41,6 +41,11 @@ class FakeMedia implements MediaRepository {
 
 class FakeMessages implements MessageRepository {
   final images = <({String id, Attachment a, String? caption})>[];
+  final voices = <({String id, Attachment a, ReplyRef? replyTo})>[];
+
+  @override
+  Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>
+      voices.add((id: messageId, a: attachment, replyTo: replyTo));
 
   @override
   Future<void> sendImage({required String conversationId, required String senderId, required String messageId, required Attachment attachment, String? caption, ReplyRef? replyTo}) async =>
@@ -128,6 +133,31 @@ void main() {
     expect(rejected, 1);
     await settle();
     expect(messages.images.map((m) => m.caption), ['hi', null]);
+  });
+
+  test('voice note uploads as m4a and is sent with its length and waveform', () async {
+    const reply = ReplyRef(messageId: 'm0', senderId: 'u2', preview: 'hey');
+    final ok = q().enqueueVoice(
+      PickedVoice(bytes: Uint8List(300), duration: const Duration(milliseconds: 4200), waveform: const [10, 90]),
+      replyTo: reply,
+    );
+    expect(ok, isTrue);
+    await settle();
+    expect(media.log, ['ticket:msg1abcdef:audio/mp4:300', 'upload:c1/msg1abcdef/voice.m4a']);
+    final v = messages.voices.single;
+    expect((v.a.mime, v.a.size, v.a.durationMs), ('audio/mp4', 300, 4200));
+    expect(v.a.waveform, [10, 90]);
+    expect(v.replyTo?.messageId, 'm0');
+    expect(messages.images, isEmpty);
+    expect(notify.calls, ['msg1abcdef']);
+    expect(c.read(outgoingUploadsProvider('c1')), isEmpty);
+  });
+
+  test('oversize voice note is refused before upload', () async {
+    final ok = q().enqueueVoice(PickedVoice(bytes: Uint8List(MediaPolicy.maxVoiceBytes + 1), duration: const Duration(seconds: 5)));
+    expect(ok, isFalse);
+    await settle();
+    expect(media.log, isEmpty);
   });
 
   test('discarding a failed upload removes it', () async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../media/presentation/chat_image.dart';
+import '../../media/presentation/voice_message.dart';
 import '../domain/message.dart';
 import 'outgoing_uploads.dart';
 
@@ -37,6 +38,9 @@ class MessageBubble extends StatelessWidget {
     final image = deleted
         ? null
         : message.attachments.where((a) => a.isImage).firstOrNull;
+    final voice = deleted
+        ? null
+        : message.attachments.where((a) => a.isAudio).firstOrNull;
     final text = message.text ?? '';
     final time = message.createdAt == null
         ? ''
@@ -78,6 +82,7 @@ class MessageBubble extends StatelessWidget {
                 _ReplyPreview(reply: message.replyTo!, color: fg),
               if (image != null)
                 ChatImage(attachment: image, onTap: onImageTap),
+              if (voice != null) VoiceNoteBody(attachment: voice, color: fg),
               if (deleted || text.isNotEmpty)
                 Padding(
                   padding: image == null
@@ -164,11 +169,18 @@ class UploadBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              UploadingImage(
-                upload: upload,
-                onRetry: onRetry,
-                onCancel: onCancel,
-              ),
+              if (upload.voice != null)
+                UploadingVoice(
+                  upload: upload,
+                  onRetry: onRetry,
+                  onCancel: onCancel,
+                )
+              else
+                UploadingImage(
+                  upload: upload,
+                  onRetry: onRetry,
+                  onCancel: onCancel,
+                ),
               if (caption.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 6, 6, 2),
