@@ -206,6 +206,8 @@ class OutgoingUploads extends Notifier<List<OutgoingUpload>> {
       final Future<void> commit;
       if (img != null) {
         ref.read(localMediaProvider.notifier).put(ticket.path, img.bytes);
+        // Also on disk, so my own photos need no download after a restart.
+        ref.read(mediaDiskCacheProvider).write(ticket.path, img.bytes).ignore();
         commit = messages.sendImage(
           conversationId: conversationId,
           senderId: ref.read(currentUidProvider),

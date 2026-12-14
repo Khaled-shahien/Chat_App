@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../media/presentation/group_photo.dart';
+import '../../media/presentation/media_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
 import '../../invites/domain/invite.dart';
@@ -75,6 +76,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     // While still signed in: the rules need auth to end my session and stamp last seen.
     await ref.read(presenceRepositoryProvider).disconnect();
     await ref.read(authRepositoryProvider).signOut();
+    await ref.read(mediaDiskCacheProvider).clear().catchError((Object _) {});
   }
 
   @override

@@ -222,7 +222,13 @@ Environment notes:
 - Known gap: the stored duration comes from a stopwatch. On the emulator the audio driver pads
   silence, so the file ran longer (17.9 s for 11.5 s); the player shows the file's real length once
   loaded. Check on a physical device.
-- [ ] Thumbnails (`thumbPath`) and on-disk image cache; today images are cached in memory only
+- [x] On-disk image cache: chat images are kept in the app's private cache folder by storage path
+  (paths are never reused, so nothing goes stale), up to 200 MB, least recently seen dropped first,
+  cleared on sign-out. My own uploads go there too. A restart opens them with no signed URL or
+  download, even offline. Profile and group photos are not cached on disk, because a block ends
+  access to them. Verified live 2026-12-14.
+- [ ] Thumbnails (`thumbPath`): deferred. Images are already resized on device before upload, and
+  thumbnails would need a second upload plus matching forward, delete and cleanup paths.
 - Known gap: if an upload reaches storage but its response is lost, a retry with the same message
   id gets 409 (object already exists). The user can discard and resend; a proper fix is upsert or a
   new id on retry.

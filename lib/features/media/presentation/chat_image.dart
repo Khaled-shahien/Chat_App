@@ -16,6 +16,8 @@ class ChatImage extends ConsumerWidget {
   final Attachment attachment;
   final VoidCallback? onTap;
 
+  void _retry(WidgetRef ref) => ref.invalidate(mediaBytesProvider(attachment.storagePath));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final local = ref.watch(localMediaProvider.select((m) => m[attachment.storagePath]));
@@ -23,17 +25,14 @@ class ChatImage extends ConsumerWidget {
     if (local != null) {
       image = Image.memory(local, fit: BoxFit.cover, gaplessPlayback: true);
     } else {
-      image = switch (ref.watch(signedUrlProvider(attachment.storagePath))) {
-        AsyncData(:final value) => Image.network(
+      image = switch (ref.watch(mediaBytesProvider(attachment.storagePath))) {
+        AsyncData(:final value) => Image.memory(
             value,
             fit: BoxFit.cover,
             gaplessPlayback: true,
-            loadingBuilder: (_, child, progress) => progress == null ? child : const _Placeholder(),
-            errorBuilder: (_, _, _) => _Failed(
-              onRetry: () => ref.invalidate(signedUrlProvider(attachment.storagePath)),
-            ),
+            errorBuilder: (_, _, _) => _Failed(onRetry: () => _retry(ref)),
           ),
-        AsyncError() => _Failed(onRetry: () => ref.invalidate(signedUrlProvider(attachment.storagePath))),
+        AsyncError() => _Failed(onRetry: () => _retry(ref)),
         _ => const _Placeholder(),
       };
     }
@@ -163,7 +162,7 @@ class ImageViewerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Uint8List? local = ref.watch(localMediaProvider.select((m) => m[attachment.storagePath]));
-    final url = local == null ? ref.watch(signedUrlProvider(attachment.storagePath)).value : null;
+    final bytes = local ?? ref.watch(mediaBytesProvider(attachment.storagePath)).value;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
@@ -175,11 +174,9 @@ class ImageViewerScreen extends ConsumerWidget {
               child: Center(
                 child: Hero(
                   tag: attachment.storagePath,
-                  child: local != null
-                      ? Image.memory(local, fit: BoxFit.contain)
-                      : url != null
-                          ? Image.network(url, fit: BoxFit.contain)
-                          : const CircularProgressIndicator(),
+                  child: bytes != null
+                      ? Image.memory(bytes, fit: BoxFit.contain)
+                      : const CircularProgressIndicator(),
                 ),
               ),
             ),
