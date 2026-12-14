@@ -69,6 +69,7 @@ Environment notes:
   (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
+- [x] Group bubbles: sender photo beside the newest message of each run from one sender (2026-12-14)
 - [x] Replies (compose, render, quoted author, tap quote to jump with highlight, swipe to reply with a haptic tick; RTL-aware) · [x] delete for everyone · [x] edit · [x] reactions · [x]
   forwarding · [x] pins · [x] starred · [x] search (in a chat)
 - [x] Group system lines: added / removed / left, made or dismissed as admin, ownership handed

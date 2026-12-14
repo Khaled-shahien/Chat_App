@@ -1,3 +1,4 @@
+import '../../../core/time_format.dart';
 import 'attachment.dart';
 import 'shared_location.dart';
 
@@ -210,5 +211,21 @@ abstract final class MessagePolicy {
     return oneLine.length <= previewLength
         ? oneLine
         : '${oneLine.substring(0, previewLength - 1)}…';
+  }
+}
+
+/// Runs of consecutive messages from one sender on one day, as the chat groups them.
+abstract final class MessageRuns {
+  /// Whether message [i] of a newest-first list is the newest of its run (where a group shows
+  /// the sender's photo).
+  static bool lastOfRun(List<Message> newestFirst, int i) {
+    if (i == 0) return true;
+    final newer = newestFirst[i - 1];
+    final m = newestFirst[i];
+    return newer.senderId != m.senderId ||
+        newer.type == MessageType.system ||
+        (newer.createdAt != null &&
+            m.createdAt != null &&
+            !isSameDay(newer.createdAt!, m.createdAt!));
   }
 }

@@ -22,7 +22,12 @@ class MessageBubble extends StatelessWidget {
     this.starred = false,
     this.onReplyTap,
     this.replyAuthor,
+    this.leading,
   });
+
+  /// Beside others' messages in groups: the sender's photo on the last message of a run,
+  /// an equal gap on the others so bubbles line up.
+  final Widget? leading;
 
   /// Tapping the quote jumps to the quoted message.
   final VoidCallback? onReplyTap;
@@ -72,136 +77,154 @@ class MessageBubble extends StatelessWidget {
         ? ''
         : DateFormat.Hm().format(message.createdAt!.toLocal());
 
-    return Align(
-      alignment: mine
-          ? AlignmentDirectional.centerEnd
-          : AlignmentDirectional.centerStart,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          padding: image == null
-              ? const EdgeInsets.fromLTRB(12, 8, 10, 6)
-              : const EdgeInsets.fromLTRB(4, 4, 4, 6),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadiusDirectional.only(
-              topStart: const Radius.circular(16),
-              topEnd: const Radius.circular(16),
-              bottomStart: Radius.circular(mine ? 16 : 4),
-              bottomEnd: Radius.circular(mine ? 4 : 16),
-            ),
+    final lead = mine ? null : leading;
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth:
+            MediaQuery.sizeOf(context).width * (lead == null ? 0.78 : 0.70),
+      ),
+      child: Container(
+        margin: lead == null
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 2)
+            : const EdgeInsetsDirectional.fromSTEB(6, 2, 12, 2),
+        padding: image == null
+            ? const EdgeInsets.fromLTRB(12, 8, 10, 6)
+            : const EdgeInsets.fromLTRB(4, 4, 4, 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: const Radius.circular(16),
+            topEnd: const Radius.circular(16),
+            bottomStart: Radius.circular(mine ? 16 : 4),
+            bottomEnd: Radius.circular(mine ? 4 : 16),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (senderName != null)
-                Text(
-                  senderName!,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.primary,
-                  ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (senderName != null)
+              Text(
+                senderName!,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.primary,
                 ),
-              if (message.forwarded && !deleted)
-                Padding(
-                  key: const Key('forwardedLabel'),
-                  padding: image == null
-                      ? const EdgeInsets.only(bottom: 2)
-                      : const EdgeInsets.fromLTRB(6, 2, 6, 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.shortcut,
-                        size: 14,
-                        color: fg.withValues(alpha: 0.6),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Forwarded',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: fg.withValues(alpha: 0.6),
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (message.replyTo != null)
-                _ReplyPreview(
-                  reply: message.replyTo!,
-                  color: fg,
-                  placeholder: replyPlaceholder,
-                  author: replyAuthor,
-                  onTap: onReplyTap,
-                ),
-              if (image != null)
-                ChatImage(attachment: image, onTap: onImageTap),
-              if (voice != null) VoiceNoteBody(attachment: voice, color: fg),
-              if (document != null)
-                DocumentBody(attachment: document, color: fg),
-              if (location != null) LocationBody(location: location, color: fg),
-              if (deleted || text.isNotEmpty)
-                Padding(
-                  padding: image == null
-                      ? EdgeInsets.zero
-                      : const EdgeInsets.fromLTRB(8, 6, 6, 0),
-                  child: Text(
-                    deleted ? MessagePolicy.deletedText : text,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: deleted ? fg.withValues(alpha: 0.6) : fg,
-                      fontStyle: deleted ? FontStyle.italic : null,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 2),
+              ),
+            if (message.forwarded && !deleted)
               Padding(
+                key: const Key('forwardedLabel'),
                 padding: image == null
-                    ? EdgeInsets.zero
-                    : const EdgeInsets.symmetric(horizontal: 6),
+                    ? const EdgeInsets.only(bottom: 2)
+                    : const EdgeInsets.fromLTRB(6, 2, 6, 4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (starred && !deleted) ...[
-                      Icon(
-                        Icons.star,
-                        key: const Key('starredIcon'),
-                        size: 14,
-                        color: fg.withValues(alpha: 0.6),
-                        semanticLabel: 'Starred',
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    if (message.editedAt != null && !deleted)
-                      Text(
-                        'edited · ',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: fg.withValues(alpha: 0.6),
-                        ),
-                      ),
+                    Icon(
+                      Icons.shortcut,
+                      size: 14,
+                      color: fg.withValues(alpha: 0.6),
+                    ),
+                    const SizedBox(width: 4),
                     Text(
-                      time,
+                      'Forwarded',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: fg.withValues(alpha: 0.6),
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (message.replyTo != null)
+              _ReplyPreview(
+                reply: message.replyTo!,
+                color: fg,
+                placeholder: replyPlaceholder,
+                author: replyAuthor,
+                onTap: onReplyTap,
+              ),
+            if (image != null) ChatImage(attachment: image, onTap: onImageTap),
+            if (voice != null) VoiceNoteBody(attachment: voice, color: fg),
+            if (document != null) DocumentBody(attachment: document, color: fg),
+            if (location != null) LocationBody(location: location, color: fg),
+            if (deleted || text.isNotEmpty)
+              Padding(
+                padding: image == null
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.fromLTRB(8, 6, 6, 0),
+                child: Text(
+                  deleted ? MessagePolicy.deletedText : text,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: deleted ? fg.withValues(alpha: 0.6) : fg,
+                    fontStyle: deleted ? FontStyle.italic : null,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 2),
+            Padding(
+              padding: image == null
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (starred && !deleted) ...[
+                    Icon(
+                      Icons.star,
+                      key: const Key('starredIcon'),
+                      size: 14,
+                      color: fg.withValues(alpha: 0.6),
+                      semanticLabel: 'Starred',
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  if (message.editedAt != null && !deleted)
+                    Text(
+                      'edited · ',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: fg.withValues(alpha: 0.6),
                       ),
                     ),
-                    if (mine && status != null) ...[
-                      const SizedBox(width: 4),
-                      StatusIcon(
-                        status: status!,
-                        color: fg.withValues(alpha: 0.6),
-                        readColor: scheme.primary,
-                      ),
-                    ],
+                  Text(
+                    time,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: fg.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  if (mine && status != null) ...[
+                    const SizedBox(width: 4),
+                    StatusIcon(
+                      status: status!,
+                      color: fg.withValues(alpha: 0.6),
+                      readColor: scheme.primary,
+                    ),
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+    return Align(
+      alignment: mine
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: lead == null
+          ? bubble
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 8,
+                    bottom: 2,
+                  ),
+                  child: lead,
+                ),
+                Flexible(child: bubble),
+              ],
+            ),
     );
   }
 }
@@ -339,41 +362,41 @@ class _ReplyPreview extends StatelessWidget {
     key: Key('replyQuote_${reply.messageId}'),
     onTap: onTap,
     child: Container(
-    margin: const EdgeInsets.only(bottom: 4),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      border: BorderDirectional(
-        start: BorderSide(
-          color: Theme.of(context).colorScheme.primary,
-          width: 3,
-        ),
-      ),
-      color: color.withValues(alpha: 0.06),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (author != null && placeholder == null)
-          Text(
-            author!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(
+            color: Theme.of(context).colorScheme.primary,
+            width: 3,
           ),
-        Text(
-          placeholder ?? reply.preview,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: placeholder != null
-              ? const TextStyle(fontStyle: FontStyle.italic)
-              : null,
         ),
-      ],
-    ),
+        color: color.withValues(alpha: 0.06),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (author != null && placeholder == null)
+            Text(
+              author!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          Text(
+            placeholder ?? reply.preview,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: placeholder != null
+                ? const TextStyle(fontStyle: FontStyle.italic)
+                : null,
+          ),
+        ],
+      ),
     ),
   );
 }

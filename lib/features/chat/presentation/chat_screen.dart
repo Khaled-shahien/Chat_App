@@ -1113,6 +1113,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           senderName: senderName,
                           onImageTap: () => _openImage(m),
                           starred: starredIds.contains(m.id),
+                          leading: isGroup && !mine
+                              ? (MessageRuns.lastOfRun(value, i)
+                                    ? UserAvatar(
+                                        key: Key('senderPhoto_${m.id}'),
+                                        uid: m.senderId,
+                                        label: ref.watch(
+                                          displayNameProvider(m.senderId),
+                                        ),
+                                        radius: 16,
+                                      )
+                                    : const SizedBox(width: 32))
+                              : null,
                           onReplyTap: reply == null
                               ? null
                               : () => _jumpTo(reply.messageId),
