@@ -16,6 +16,7 @@ import '../features/invites/presentation/invite_link_screen.dart';
 import '../features/invites/presentation/join_group_screen.dart';
 import '../features/presence/presentation/privacy_screen.dart';
 import '../features/profile/domain/profile.dart';
+import '../features/profile/presentation/contact_info_screen.dart';
 import '../features/profile/presentation/profile_providers.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
@@ -146,6 +147,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'info',
             builder: (_, state) =>
                 GroupInfoScreen(conversationId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'contact',
+            builder: (_, state) =>
+                ContactInfoScreen(conversationId: state.pathParameters['id']!),
           ),
           GoRoute(
             path: 'invite',

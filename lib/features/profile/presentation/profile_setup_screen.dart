@@ -31,14 +31,17 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await ref.read(profileRepositoryProvider).create(
+      await ref
+          .read(profileRepositoryProvider)
+          .create(
             uid: ref.read(currentUidProvider),
             displayName: _name.text,
             username: _username.text,
           );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -63,7 +66,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              const Text('Others find you by your username. Your email stays private.'),
+              const Text(
+                'Others find you by your username. Your email stays private.',
+              ),
               const SizedBox(height: 24),
               TextFormField(
                 key: const Key('displayName'),
@@ -74,7 +79,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   labelText: 'Display name',
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your name.' : null,
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? 'Enter your name.' : null,
               ),
               const SizedBox(height: 8),
               TextFormField(

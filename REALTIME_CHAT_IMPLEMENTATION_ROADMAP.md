@@ -88,8 +88,12 @@ Environment notes:
   Visible to any signed-in user except when either of the two blocked the other (checked by
   the function). `profile-photo-cleanup` deletes replaced files, and files older than a
   removal at once. Verified live 2026-12-14.
-- Known gaps (profile photos): no cropping or camera option; name and bio cannot be edited
-  yet; message bubbles in groups show no sender photo; installed with a profile build on the
+- [x] Edit name and bio: Profile › Name / About open an editor (name 1–60 characters, bio up to
+  140, empty bio removes it); search follows the new name. Tapping a direct chat's header opens
+  Contact info (photo, name, @username, About, Block/Unblock, Report). Verified live 2026-12-14.
+- Known gaps (name and bio): usernames cannot be changed; group member lists show no bio;
+  old system lines show the current name, not the name at the time.
+- Known gaps (profile photos): no cropping or camera option; message bubbles in groups show no sender photo; installed with a profile build on the
   emulator (debug APK did not fit its storage).
 - [x] Invite links: Group info › Invite via link (for whoever may add members) › create, copy,
   reset or turn off `https://khaledshahien-chat-dev.web.app/join/<code>` (22-character random

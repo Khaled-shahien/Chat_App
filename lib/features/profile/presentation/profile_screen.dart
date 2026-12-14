@@ -11,6 +11,37 @@ import 'profile_providers.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    Profile p, {
+    required bool bio,
+  }) async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditDialog(
+        title: bio ? 'About' : 'Your name',
+        initial: bio ? (p.bio ?? '') : p.displayName,
+        maxLength: bio ? ProfilePolicy.maxBio : ProfilePolicy.maxName,
+        validate: bio ? ProfilePolicy.validateBio : ProfilePolicy.validateName,
+        multiline: bio,
+      ),
+    );
+    if (text == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(profileRepositoryProvider)
+          .updateDetails(
+            p.uid,
+            displayName: bio ? p.displayName : text,
+            bio: bio ? text : (p.bio ?? ''),
+          );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(describeFailure(e))));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(myProfileProvider);
@@ -23,9 +54,25 @@ class ProfileScreen extends ConsumerWidget {
             Center(child: _PhotoHeader(profile: value)),
             const SizedBox(height: 24),
             ListTile(
+              key: const Key('editName'),
               leading: const Icon(Icons.person_outline),
               title: const Text('Name'),
               subtitle: Text(value.displayName),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _edit(context, ref, value, bio: false),
+            ),
+            ListTile(
+              key: const Key('editBio'),
+              leading: const Icon(Icons.info_outline),
+              title: const Text('About'),
+              subtitle: Text(
+                value.bio ?? 'Add a few words about yourself',
+                style: value.bio == null
+                    ? TextStyle(color: Theme.of(context).colorScheme.outline)
+                    : null,
+              ),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _edit(context, ref, value, bio: true),
             ),
             ListTile(
               leading: const Icon(Icons.alternate_email),
@@ -130,4 +177,68 @@ class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
       ],
     );
   }
+}
+
+/// One text field with a counter; returns the trimmed text, or null when cancelled.
+class _EditDialog extends StatefulWidget {
+  const _EditDialog({
+    required this.title,
+    required this.initial,
+    required this.maxLength,
+    required this.validate,
+    required this.multiline,
+  });
+
+  final String title;
+  final String initial;
+  final int maxLength;
+  final String? Function(String) validate;
+  final bool multiline;
+
+  @override
+  State<_EditDialog> createState() => _EditDialogState();
+}
+
+class _EditDialogState extends State<_EditDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final error = widget.validate(_controller.text);
+    if (error != null) return setState(() => _error = error);
+    Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: const Key('profileField'),
+      controller: _controller,
+      autofocus: true,
+      maxLength: widget.maxLength,
+      minLines: 1,
+      maxLines: widget.multiline ? 4 : 1,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(errorText: _error),
+      onSubmitted: widget.multiline ? null : (_) => _save(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const Key('profileSave'),
+        onPressed: _save,
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

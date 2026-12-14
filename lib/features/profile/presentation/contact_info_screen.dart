@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/presentation/conversation_providers.dart';
+import '../../safety/presentation/safety_actions.dart';
+import '../../safety/presentation/safety_providers.dart';
+import 'profile_photo.dart';
+import 'profile_providers.dart';
+
+/// The other person of a direct chat: photo, name, username, bio, and block / report.
+class ContactInfoScreen extends ConsumerWidget {
+  const ContactInfoScreen({super.key, required this.conversationId});
+
+  final String conversationId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentUidProvider);
+    final conv = ref.watch(conversationProvider(conversationId)).value;
+    final otherId = conv == null || conv.isGroup ? null : conv.otherMember(me);
+    final profile = otherId == null
+        ? null
+        : ref.watch(profileProvider(otherId)).value;
+    final iBlocked =
+        otherId != null &&
+        (ref.watch(blockedUidsProvider).value?.contains(otherId) ?? false);
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Contact info')),
+      body: otherId == null || profile == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              children: [
+                Center(
+                  child: UserAvatar(
+                    uid: otherId,
+                    label: profile.displayName,
+                    radius: 56,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  profile.displayName,
+                  key: const Key('contactName'),
+                  style: theme.textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                Text(
+                  '@${profile.username}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                if (profile.bio != null)
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: const Text('About'),
+                    subtitle: Text(profile.bio!, key: const Key('contactBio')),
+                  ),
+                const Divider(),
+                ListTile(
+                  key: const Key('contactBlock'),
+                  leading: Icon(Icons.block, color: theme.colorScheme.error),
+                  title: Text(
+                    iBlocked
+                        ? 'Unblock ${profile.displayName}'
+                        : 'Block ${profile.displayName}',
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  onTap: () => iBlocked
+                      ? unblock(
+                          context,
+                          ref,
+                          uid: otherId,
+                          name: profile.displayName,
+                        )
+                      : confirmAndBlock(
+                          context,
+                          ref,
+                          uid: otherId,
+                          name: profile.displayName,
+                        ),
+                ),
+                ListTile(
+                  key: const Key('contactReport'),
+                  leading: Icon(
+                    Icons.flag_outlined,
+                    color: theme.colorScheme.error,
+                  ),
+                  title: Text(
+                    'Report ${profile.displayName}',
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  onTap: () => showReportSheet(
+                    context,
+                    ref,
+                    targetUid: otherId,
+                    targetName: profile.displayName,
+                    conversationId: conversationId,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}

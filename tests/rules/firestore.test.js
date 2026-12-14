@@ -929,6 +929,27 @@ describe('users, profiles and usernames', () => {
     await assertFails(setDoc(doc(db(BOB), 'profiles', BOB), profile('alice_1')));
   });
 
+  it('name and bio: shown name drives search, bounded sizes, own profile only', async () => {
+    await seed(async (f) => {
+      await setDoc(doc(f, 'usernames', 'alice_1'), { uid: ALICE });
+      await setDoc(doc(f, 'profiles', ALICE), {
+        displayName: 'Alice', username: 'alice_1', usernameLower: 'alice_1', searchName: 'alice',
+      });
+    });
+    const edit = (changes, who = ALICE) =>
+      updateDoc(doc(db(who), 'profiles', ALICE), { ...changes, updatedAt: serverTimestamp() });
+    await assertSucceeds(edit({ displayName: 'Alice Smith', searchName: 'alice smith', bio: 'Hi there' }));
+    await assertSucceeds(edit({ bio: deleteField() }));
+    await assertSucceeds(edit({ displayName: 'سارة', searchName: 'سارة' }));
+    // Search terms that differ from the name, empty or long names, long or non-text bios.
+    await assertFails(edit({ displayName: 'Alice', searchName: 'admin' }));
+    await assertFails(edit({ displayName: '', searchName: '' }));
+    await assertFails(edit({ displayName: 'x'.repeat(61), searchName: 'x'.repeat(61) }));
+    await assertFails(edit({ bio: 'b'.repeat(141) }));
+    await assertFails(edit({ bio: 42 }));
+    await assertFails(edit({ bio: 'hi' }, BOB));
+  });
+
   it('profile photo: only a file in your own photo folder', async () => {
     await seed(async (f) => {
       await setDoc(doc(f, 'usernames', 'alice_1'), { uid: ALICE });

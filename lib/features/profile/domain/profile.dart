@@ -19,8 +19,14 @@ class Profile {
   final String? bio;
 
   String get initials {
-    final parts = displayName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
-    return parts.take(2).map((p) => String.fromCharCode(p.runes.first).toUpperCase()).join();
+    final parts = displayName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty);
+    return parts
+        .take(2)
+        .map((p) => String.fromCharCode(p.runes.first).toUpperCase())
+        .join();
   }
 }
 
@@ -37,4 +43,20 @@ abstract final class UsernamePolicy {
     if (!_pattern.hasMatch(v)) return 'Use English letters, digits and _ only.';
     return null;
   }
+}
+
+/// Name and bio limits mirrored from `firestore.rules`.
+abstract final class ProfilePolicy {
+  static const maxName = 60;
+  static const maxBio = 140;
+
+  static String? validateName(String input) {
+    final v = input.trim();
+    if (v.isEmpty) return 'Enter a name.';
+    if (v.length > maxName) return 'At most $maxName characters.';
+    return null;
+  }
+
+  static String? validateBio(String input) =>
+      input.trim().length > maxBio ? 'At most $maxBio characters.' : null;
 }

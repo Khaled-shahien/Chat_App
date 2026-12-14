@@ -26,6 +26,8 @@
 //   node bots.e2e.mjs invite <i> <on|off> -> bot i makes (or resets) / turns off its latest group's link
 //   node bots.e2e.mjs invite-preview <i> <code> -> what invite-preview answers bot i
 //   node bots.e2e.mjs join <i> <code> -> bot i joins the code's group (writes allowed only by the rules)
+//   node bots.e2e.mjs bio <i> <text|-> -> bot i sets (or with "-" removes) its bio
+//   node bots.e2e.mjs profile-of <i> <uid> -> the public profile fields bot i can read for uid
 //   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
 import {
   get as dbGet, getDatabase, goOffline, ref as dbRef, remove as dbRemove, serverTimestamp as dbNow, set as dbSet,
@@ -608,6 +610,20 @@ if (cmd === 'create') {
     } catch (e) {
       console.log('join rejected:', e.code, 'preview', r.status);
     }
+  });
+} else if (cmd === 'bio') {
+  const [i, text] = args;
+  await asBot(i, async (user, db) => {
+    await updateDoc(doc(db, 'profiles', user.uid), {
+      bio: text === '-' ? deleteField() : text, updatedAt: serverTimestamp(),
+    });
+    console.log('bio set');
+  });
+} else if (cmd === 'profile-of') {
+  const [i, uid] = args;
+  await asBot(i, async (user, db) => {
+    const p = (await getDoc(doc(db, 'profiles', uid))).data();
+    console.log(JSON.stringify({ displayName: p?.displayName, searchName: p?.searchName, bio: p?.bio ?? null }));
   });
 } else if (cmd === 'cleanup') {
   if (!existsSync(FILE)) process.exit(0);

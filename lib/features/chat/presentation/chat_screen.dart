@@ -880,6 +880,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           onTap: isGroup && !removed
               ? () =>
                     context.push('/conversation/${widget.conversationId}/info')
+              : otherId != null
+              ? () => context.push(
+                  '/conversation/${widget.conversationId}/contact',
+                )
               : null,
           child: Row(
             children: [

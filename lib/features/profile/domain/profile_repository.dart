@@ -12,6 +12,13 @@ abstract interface class ProfileRepository {
     required String username,
   });
 
+  /// Changes my shown name (search follows it) and bio; an empty [bio] removes it.
+  Future<void> updateDetails(
+    String uid, {
+    required String displayName,
+    required String bio,
+  });
+
   /// Sets my profile photo to an uploaded file at [path], or removes it when null.
   Future<void> setPhoto(String uid, {String? path});
 
