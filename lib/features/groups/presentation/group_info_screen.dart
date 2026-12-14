@@ -6,6 +6,7 @@ import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
+import '../../conversations/presentation/mute_actions.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
@@ -90,7 +91,6 @@ class _GroupInfoBody extends ConsumerWidget {
         if (b.uid == me) return 1;
         return a.uid.compareTo(b.uid);
       });
-    final muted = myState?.isMuted(DateTime.now()) ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -126,18 +126,7 @@ class _GroupInfoBody extends ConsumerWidget {
             ),
           const SizedBox(height: 8),
           const Divider(),
-          SwitchListTile(
-            secondary: const Icon(Icons.notifications_off_outlined),
-            title: const Text('Mute notifications'),
-            subtitle: muted ? const Text('Muted for 8 hours') : null,
-            value: muted,
-            onChanged: (v) => _run(
-              context,
-              () => repo.updateMyState(c.id, me, {
-                'mutedUntil': v ? DateTime.now().add(const Duration(hours: 8)) : null,
-              }),
-            ),
-          ),
+          MuteTile(conversationId: c.id),
           const Divider(),
           _SectionTitle('${c.memberIds.length} members'),
           if (GroupPolicy.canAddMembers(perms, myRole) && c.memberIds.length < GroupPolicy.maxMembers)

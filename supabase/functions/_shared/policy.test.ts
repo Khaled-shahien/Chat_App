@@ -43,6 +43,8 @@ test('mute windows', () => {
   const now = Date.parse('2026-12-13T12:00:00Z');
   assert.equal(isMuted({ mutedUntil: '2026-12-14T00:00:00Z' }, now), true);
   assert.equal(isMuted({ mutedUntil: '2026-12-13T11:00:00Z' }, now), false);
+  // "Always" is stored as the start of year 9999.
+  assert.equal(isMuted({ mutedUntil: '9999-01-01T00:00:00Z' }, now), true);
   assert.equal(isMuted(null, now), false);
 });
 

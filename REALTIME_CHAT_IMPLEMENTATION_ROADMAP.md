@@ -255,7 +255,11 @@ Environment notes:
 - [x] Fan-out with preview privacy (Edge Function `notify`) · Android channels messages/groups/mentions
 - [x] Foreground display (local notification, suppressed for the open chat)
 - [/] Deep links: background tap → chat verified on emulator; cold-start tap not yet verified
-- [ ] Per-chat notification prefs UI · iOS (blocked by B2)
+- [x] Per-chat mute: 8 hours / 1 week / Always from the chat list (long-press), Contact info and
+  Group info, with "Muted until 20:30" / "Muted until Mon 21 Dec" / "Muted" labels. "Always" is a
+  `mutedUntil` in year 9999, so rules and `notify` need no change; mentions still break through.
+  Verified live 2026-12-14 (notify sent 1 → skipped 1 while muted → sent 1 after unmute).
+- [ ] iOS (blocked by B2)
 
 ## Phase 9 — Privacy & safety
 - [x] Block / unblock from the direct chat menu (confirm dialog), blocked list in Privacy ›

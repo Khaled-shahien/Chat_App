@@ -12,7 +12,9 @@ import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/conversation.dart';
+import '../domain/mute.dart';
 import 'conversation_providers.dart';
+import 'mute_actions.dart';
 import '../../safety/domain/safety.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
@@ -321,13 +323,21 @@ class ConversationTile extends ConsumerWidget {
               onTap: () => update({'pinned': !item.pinned}),
             ),
             ListTile(
+              key: const Key('listMute'),
               leading: Icon(muted ? Icons.volume_up : Icons.volume_off),
-              title: Text(muted ? 'Unmute' : 'Mute for 8 hours'),
-              onTap: () => update({
-                'mutedUntil': muted
-                    ? null
-                    : DateTime.now().add(const Duration(hours: 8)),
-              }),
+              title: Text(muted ? 'Unmute' : 'Mute notifications…'),
+              subtitle: muted
+                  ? Text(
+                      MutePolicy.label(
+                        item.state!.mutedUntil!,
+                        DateTime.now(),
+                      ),
+                    )
+                  : null,
+              onTap: () {
+                Navigator.of(context).pop();
+                muted ? unmute(context, ref, id) : pickMute(context, ref, id);
+              },
             ),
             ListTile(
               leading: const Icon(Icons.mark_chat_unread_outlined),
