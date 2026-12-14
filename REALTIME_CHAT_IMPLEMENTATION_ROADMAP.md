@@ -99,7 +99,9 @@ Environment notes:
   `invite-preview` function; Join adds me as a plain member with a "joined via invite link"
   line, checked only by the rules. A link opened while signed out or starting is kept until
   the app is ready. Verified live 2026-12-14.
-- Known gaps (invite links): no Share sheet (Copy only); no admin approval; anyone with the
+- [x] Share link: opens the system share sheet with `Join "<group>" on Chat: <link>`
+  (`share_plus`, user-requested). Verified live 2026-12-14.
+- Known gaps (invite links): no admin approval; anyone with the
   link joins, including someone an admin blocked or removed earlier (until the link is reset);
   `assetlinks.json` lists only the debug signing key; no QR code.
 - Known gaps (system lines): changes made before this have no lines; description and

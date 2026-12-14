@@ -208,3 +208,4 @@ watermarks with the message timestamp. Users with read receipts disabled don't p
 `flutter_local_notifications`, `image_picker`, `flutter_image_compress`, `file_picker`, `record`,
 `just_audio`, `audio_session`, `cached_network_image`, `connectivity_plus`, `uuid`,
 `permission_handler`.
+Added later: `share_plus` (system share sheet for invite links, 2026-12-14).

@@ -120,6 +120,27 @@ class _InviteLinkScreenState extends ConsumerState<InviteLinkScreen> {
                       key: const Key('inviteLinkText'),
                     ),
                   ),
+                  Builder(
+                    builder: (tile) => ListTile(
+                      key: const Key('shareInviteLink'),
+                      leading: const Icon(Icons.share),
+                      title: const Text('Share link'),
+                      onTap: () async {
+                        final box = tile.findRenderObject() as RenderBox?;
+                        try {
+                          await ref.read(shareTextProvider)(
+                            'Join "${conv.name ?? 'our group'}" on Chat: ${InviteLinks.linkFor(code)}',
+                            subject: 'Group invite',
+                            origin: box == null
+                                ? null
+                                : box.localToGlobal(Offset.zero) & box.size,
+                          );
+                        } catch (e) {
+                          if (mounted) _say(describeFailure(e));
+                        }
+                      },
+                    ),
+                  ),
                   ListTile(
                     key: const Key('copyInviteLink'),
                     leading: const Icon(Icons.copy),

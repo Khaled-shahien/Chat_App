@@ -69,8 +69,9 @@ void main() {
     Future<RecordingRepo> pump(
       WidgetTester tester,
       Conversation c,
-      String myRole,
-    ) async {
+      String myRole, {
+      ShareText? share,
+    }) async {
       final repo = RecordingRepo();
       await tester.pumpWidget(
         ProviderScope(
@@ -84,6 +85,7 @@ void main() {
               ]),
             ),
             inviteCodeGeneratorProvider.overrideWithValue(() => newCode),
+            if (share != null) shareTextProvider.overrideWithValue(share),
           ],
           child: const MaterialApp(
             home: InviteLinkScreen(conversationId: 'g1'),
@@ -93,6 +95,38 @@ void main() {
       await tester.pumpAndSettle();
       return repo;
     }
+
+    testWidgets('Share opens the share sheet with the group name and link', (
+      tester,
+    ) async {
+      final shared = <String>[];
+      await pump(
+        tester,
+        makeGroup(code: oldCode),
+        'admin',
+        share: (text, {subject, origin}) async {
+          shared.add('$subject|$text|${origin != null}');
+        },
+      );
+      await tester.tap(find.byKey(const Key('shareInviteLink')));
+      await tester.pump();
+      expect(shared, [
+        'Group invite|Join "Trip" on Chat: ${InviteLinks.linkFor(oldCode)}|true',
+      ]);
+    });
+
+    testWidgets('a failing share sheet says so', (tester) async {
+      await pump(
+        tester,
+        makeGroup(code: oldCode),
+        'admin',
+        share: (text, {subject, origin}) async =>
+            throw const NetworkFailure('x'),
+      );
+      await tester.tap(find.byKey(const Key('shareInviteLink')));
+      await tester.pumpAndSettle();
+      expect(find.text('No connection. Check your internet.'), findsOneWidget);
+    });
 
     testWidgets('a plain member (admins-only adding) cannot manage the link', (
       tester,
@@ -145,22 +179,25 @@ void main() {
     );
   });
 
-  test('a dead link fails at once instead of retrying like a loading state', () async {
-    final c = ProviderContainer(
-      overrides: [
-        invitePreviewSourceProvider.overrideWithValue(
-          FakePreviews(const InviteNotFoundFailure()),
-        ),
-      ],
-    );
-    addTearDown(c.dispose);
-    final sub = c.listen(invitePreviewProvider(oldCode), (_, _) {});
-    addTearDown(sub.close);
-    await Future<void>.delayed(Duration.zero);
-    final state = c.read(invitePreviewProvider(oldCode));
-    expect(state, isA<AsyncError<InvitePreview>>());
-    expect(state.isLoading, isFalse);
-  });
+  test(
+    'a dead link fails at once instead of retrying like a loading state',
+    () async {
+      final c = ProviderContainer(
+        overrides: [
+          invitePreviewSourceProvider.overrideWithValue(
+            FakePreviews(const InviteNotFoundFailure()),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(invitePreviewProvider(oldCode), (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(Duration.zero);
+      final state = c.read(invitePreviewProvider(oldCode));
+      expect(state, isA<AsyncError<InvitePreview>>());
+      expect(state.isLoading, isFalse);
+    },
+  );
 
   group('JoinGroupScreen', () {
     Future<RecordingRepo> pump(
