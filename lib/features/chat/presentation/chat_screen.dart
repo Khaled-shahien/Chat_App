@@ -37,6 +37,7 @@ import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../safety/domain/safety.dart';
 import '../../profile/presentation/profile_photo.dart';
+import 'swipe_to_reply.dart';
 import 'pin_banner.dart';
 import 'message_search_screen.dart';
 
@@ -492,6 +493,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   /// Scrolls until [messageId]'s row is built, loading older pages when needed, then brings it
   /// into view and tints it for a moment. The list is reversed, so older means a larger offset.
+  void _startReply(Message m) {
+    if (_editing != null) _cancelEdit();
+    setState(
+      () => _replyTo = ReplyRef(
+        messageId: m.id,
+        senderId: m.senderId,
+        preview: MessagePolicy.summary(m),
+      ),
+    );
+    _inputFocus.requestFocus();
+  }
+
   Future<void> _jumpTo(String messageId) async {
     final notifier = ref.read(
       chatMessagesProvider(widget.conversationId).notifier,
@@ -613,14 +626,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               title: const Text('Reply'),
               onTap: () {
                 Navigator.pop(sheet);
-                if (_editing != null) _cancelEdit();
-                setState(
-                  () => _replyTo = ReplyRef(
-                    messageId: m.id,
-                    senderId: m.senderId,
-                    preview: MessagePolicy.summary(m),
-                  ),
-                );
+                _startReply(m);
               },
             ),
             if (m.text != null && !m.deletedForEveryone)
@@ -1082,7 +1088,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   final row = Column(
                     children: [
                       if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
-                      GestureDetector(
+                      SwipeToReply(
+                        key: Key('swipe_${m.id}'),
+                        onReply: canSend && !m.deletedForEveryone
+                            ? () => _startReply(m)
+                            : null,
+                        child: GestureDetector(
                         onLongPress: () => _onMessageLongPress(
                           m,
                           canReact: canSend,
@@ -1102,6 +1113,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           senderName: senderName,
                           onImageTap: () => _openImage(m),
                           starred: starredIds.contains(m.id),
+                          onReplyTap: reply == null
+                              ? null
+                              : () => _jumpTo(reply.messageId),
+                          replyAuthor: reply == null
+                              ? null
+                              : reply.senderId == me
+                              ? 'You'
+                              : ref.watch(displayNameProvider(reply.senderId)),
                           replyPlaceholder: reply == null
                               ? null
                               : value.any(
@@ -1119,6 +1138,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                               ? BlockPolicy.hiddenMessage
                               : null,
                         ),
+                      ),
                       ),
                       if (reactionGroups.isNotEmpty)
                         ReactionChips(

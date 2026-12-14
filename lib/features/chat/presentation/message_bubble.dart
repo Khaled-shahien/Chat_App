@@ -20,7 +20,15 @@ class MessageBubble extends StatelessWidget {
     this.onImageTap,
     this.replyPlaceholder,
     this.starred = false,
+    this.onReplyTap,
+    this.replyAuthor,
   });
+
+  /// Tapping the quote jumps to the quoted message.
+  final VoidCallback? onReplyTap;
+
+  /// Who wrote the quoted message ("You" or their name); null hides the line.
+  final String? replyAuthor;
 
   /// I starred this message (only I see the star).
   final bool starred;
@@ -126,6 +134,8 @@ class MessageBubble extends StatelessWidget {
                   reply: message.replyTo!,
                   color: fg,
                   placeholder: replyPlaceholder,
+                  author: replyAuthor,
+                  onTap: onReplyTap,
                 ),
               if (image != null)
                 ChatImage(attachment: image, onTap: onImageTap),
@@ -314,14 +324,21 @@ class _ReplyPreview extends StatelessWidget {
     required this.reply,
     required this.color,
     this.placeholder,
+    this.author,
+    this.onTap,
   });
 
   final ReplyRef reply;
   final Color color;
   final String? placeholder;
+  final String? author;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => GestureDetector(
+    key: Key('replyQuote_${reply.messageId}'),
+    onTap: onTap,
+    child: Container(
     margin: const EdgeInsets.only(bottom: 4),
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
@@ -333,13 +350,30 @@ class _ReplyPreview extends StatelessWidget {
       ),
       color: color.withValues(alpha: 0.06),
     ),
-    child: Text(
-      placeholder ?? reply.preview,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: placeholder != null
-          ? const TextStyle(fontStyle: FontStyle.italic)
-          : null,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (author != null && placeholder == null)
+          Text(
+            author!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        Text(
+          placeholder ?? reply.preview,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: placeholder != null
+              ? const TextStyle(fontStyle: FontStyle.italic)
+              : null,
+        ),
+      ],
+    ),
     ),
   );
 }
