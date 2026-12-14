@@ -540,6 +540,26 @@ describe('delete for me and clear chat', () => {
   });
 });
 
+describe('private read watermark (read receipts off)', () => {
+  const read = (who, owner, cid, extra = {}) =>
+    setDoc(doc(db(who), `users/${owner}/reads/${cid}`), { readAt: serverTimestamp(), ...extra });
+  beforeEach(seedDirectChat);
+
+  it('I keep my own read time for my chats, unseen by others', async () => {
+    await assertSucceeds(read(ALICE, ALICE, CID));
+    await assertSucceeds(read(ALICE, ALICE, CID));
+    await assertSucceeds(getDocs(collection(db(ALICE), `users/${ALICE}/reads`)));
+    await assertFails(getDoc(doc(db(BOB), `users/${ALICE}/reads/${CID}`)));
+  });
+
+  it('refuses others, chats I am not in, client times and extra fields', async () => {
+    await assertFails(read(BOB, ALICE, CID));
+    await assertFails(read(EVE, EVE, CID));
+    await assertFails(read(ALICE, ALICE, CID, { readAt: Timestamp.now() }));
+    await assertFails(read(ALICE, ALICE, CID, { messageId: 'm1' }));
+  });
+});
+
 describe('search tokens', () => {
   const at = (who, id) => doc(db(who), `conversations/${CID}/messages/${id}`);
   beforeEach(seedDirectChat);

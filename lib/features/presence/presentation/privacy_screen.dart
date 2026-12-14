@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/domain/read_receipts.dart';
+import '../../conversations/presentation/conversation_providers.dart';
 import '../domain/presence.dart';
 import 'presence_providers.dart';
 import '../../safety/presentation/safety_providers.dart';
@@ -63,6 +65,7 @@ class PrivacyScreen extends ConsumerWidget {
                 PrivacySettings(showOnline: value.showOnline, showLastSeen: v),
               ),
             ),
+            const _ReadReceiptsTile(),
             const Divider(),
             ListTile(
               key: const Key('blockedUsers'),
@@ -96,3 +99,37 @@ String _blockedCount(int n) => switch (n) {
   1 => '1 person',
   _ => '$n people',
 };
+
+/// Read receipts on / off; see [ReadReceiptsPolicy].
+class _ReadReceiptsTile extends ConsumerWidget {
+  const _ReadReceiptsTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(readReceiptsEnabledProvider).value;
+    return SwitchListTile(
+      key: const Key('readReceipts'),
+      title: const Text('Read receipts'),
+      subtitle: const Text(
+        'If turned off, people in direct chats won\'t see when you read their messages, '
+        'and you won\'t see when they read yours. Group chats always send read receipts.',
+      ),
+      value: enabled ?? true,
+      onChanged: enabled == null
+          ? null
+          : (v) async {
+              try {
+                await ref
+                    .read(readReceiptsRepositoryProvider)
+                    .setEnabled(ref.read(currentUidProvider), v);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(describeFailure(e))),
+                  );
+                }
+              }
+            },
+    );
+  }
+}

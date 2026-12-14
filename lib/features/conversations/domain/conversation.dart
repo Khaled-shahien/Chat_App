@@ -154,6 +154,10 @@ class Conversation {
   String otherMember(String me) => memberIds.firstWhere((m) => m != me, orElse: () => me);
 
   /// Deterministic direct-chat id shared by both users (mirrors `firestore.rules`).
+  /// Direct chat ids are `d_…` ([directId]); anything else is a group. Known from the id alone,
+  /// before the conversation doc loads.
+  static bool isDirectId(String id) => id.startsWith('d_');
+
   static String directId(String a, String b) {
     final pair = [a, b]..sort();
     return 'd_${pair[0]}_${pair[1]}';

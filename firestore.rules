@@ -96,6 +96,16 @@ service cloud.firestore {
           && isMember(data().conversationId);
       }
 
+      // Read receipts off: my read watermark for a direct chat, kept private (the member doc's
+      // lastReadAt is readable by the other member). One doc per chat.
+      match /reads/{cid} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && data().keys().hasOnly(['readAt'])
+          && data().readAt == request.time
+          && isMember(cid);
+      }
+
       // "Clear chat": everything up to clearedAt is hidden from my view. One doc per chat.
       match /cleared/{cid} {
         allow read, delete: if isSelf(userId);

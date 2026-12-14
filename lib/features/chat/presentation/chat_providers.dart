@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/firebase_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/domain/read_receipts.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../media/presentation/media_providers.dart';
@@ -434,14 +435,28 @@ class ChatSender {
     }
   }
 
-  Future<void> markRead(String conversationId, {String? lastMessageId}) => _ref
-      .read(conversationRepositoryProvider)
-      .markRead(
-        conversationId,
-        _ref.read(currentUidProvider),
-        lastMessageId: lastMessageId,
-      )
-      .catchError((Object _) {});
+  /// With read receipts off, a direct chat is marked read privately (see [ReadReceiptsPolicy]).
+  Future<void> markRead(
+    String conversationId, {
+    required bool isGroup,
+    String? lastMessageId,
+  }) async {
+    final uid = _ref.read(currentUidProvider);
+    final conversations = _ref.read(conversationRepositoryProvider);
+    final receipts = _ref.read(readReceiptsRepositoryProvider);
+    try {
+      final enabled = await _ref.read(readReceiptsEnabledProvider.future);
+      if (ReadReceiptsPolicy.sharesReads(enabled: enabled, isGroup: isGroup)) {
+        await conversations.markRead(
+          conversationId,
+          uid,
+          lastMessageId: lastMessageId,
+        );
+      } else {
+        await receipts.markReadPrivately(conversationId, uid);
+      }
+    } catch (_) {}
+  }
 }
 
 final chatSenderProvider = Provider<ChatSender>(ChatSender.new);

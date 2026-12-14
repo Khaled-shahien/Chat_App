@@ -8,6 +8,7 @@ import '../../../core/time_format.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/domain/read_receipts.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
@@ -365,7 +366,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     ),
   );
 
-  void _markReadIfNeeded(List<Message> messages, String me) {
+  void _markReadIfNeeded(List<Message> messages, String me, bool isGroup) {
     final newest = messages.where((m) => !m.pending).firstOrNull;
     if (newest == null || newest.id == _lastMarkedId || newest.senderId == me) {
       return;
@@ -373,7 +374,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _lastMarkedId = newest.id;
     ref
         .read(chatSenderProvider)
-        .markRead(widget.conversationId, lastMessageId: newest.id);
+        .markRead(
+          widget.conversationId,
+          isGroup: isGroup,
+          lastMessageId: newest.id,
+        );
   }
 
   Future<void> _confirmDelete(Message m) async {
@@ -795,8 +800,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         : conversation.isGroup
         ? (conversation.name ?? 'Group')
         : ref.watch(displayNameProvider(otherId!));
-    final others = members.where((m) => m.uid != me).toList();
     final isGroup = conversation?.isGroup ?? false;
+    final others = ReadReceiptsPolicy.visible(
+      members.where((m) => m.uid != me),
+      enabled: ref.watch(readReceiptsEnabledProvider).value ?? true,
+      isGroup: isGroup,
+    );
     final myRole =
         members.where((m) => m.uid == me).firstOrNull?.groupRole ??
         GroupRole.none;
@@ -869,7 +878,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
 
     ref.listen(chatMessagesProvider(widget.conversationId), (_, next) {
-      if (next case AsyncData(:final value)) _markReadIfNeeded(value, me);
+      if (next case AsyncData(:final value)) {
+        _markReadIfNeeded(
+          value,
+          me,
+          !Conversation.isDirectId(widget.conversationId),
+        );
+      }
     });
 
     return Scaffold(

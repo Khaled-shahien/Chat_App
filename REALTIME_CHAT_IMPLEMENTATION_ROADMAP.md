@@ -68,7 +68,6 @@ Environment notes:
 - [x] Groups: create with members, info/edit, add/remove members, admin roles, permissions
   (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
-- [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
 - [x] Group bubbles: sender photo beside the newest message of each run from one sender (2026-12-14)
 - [x] Replies (compose, render, quoted author, tap quote to jump with highlight, swipe to reply with a haptic tick; RTL-aware) · [x] delete for everyone · [x] edit · [x] reactions · [x]
   forwarding · [x] pins · [x] starred · [x] search (in a chat)
@@ -257,8 +256,13 @@ Environment notes:
   (grey double) → read (coloured) once every member who was in the chat at the time got there.
   Long-press › Info on my own message lists Read by / Delivered to / Not delivered yet, live.
   Verified live 2026-12-14 in a 3-person group.
+- [x] Read receipts setting (Privacy › Read receipts). Off: in direct chats my read time goes to
+  `users/{uid}/reads/{cid}`, which only I can read, instead of the member doc. The other person
+  sees "Delivered", and in return I don't see their reads; unread counts use the later of both
+  times. Group chats always share reads. Verified live 2026-12-14 (bot saw no read time while off;
+  my tick showed Delivered, then Read once turned back on).
 - Known gaps (receipts): delivery is recorded only while the app is open (not from a background
-  push); the `readReceipts` setting is stored but not yet honoured; no per-person read times.
+  push); no per-person read times.
 - [ ] "my contacts" privacy option
 
 ## Phase 8 — Push

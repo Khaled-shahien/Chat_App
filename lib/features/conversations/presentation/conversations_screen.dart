@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../domain/read_receipts.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../media/presentation/group_photo.dart';
@@ -189,7 +190,10 @@ class ConversationTile extends ConsumerWidget {
               unreadCountProvider((
                 conversationId: c.id,
                 lastActivityAt: c.lastActivityAt,
-                lastReadAt: item.state?.lastReadAt,
+                lastReadAt: ReadReceiptsPolicy.latest(
+                  item.state?.lastReadAt,
+                  ref.watch(privateReadsProvider).value?[c.id],
+                ),
               )),
             )
             .value ??

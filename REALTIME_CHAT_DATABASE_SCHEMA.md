@@ -152,6 +152,8 @@ chats/{cid}/{messageId}/{file}           members read, sender write, size by typ
 
 ## Retention and deletion
 
+- Read receipts off (direct chats): `users/{uid}/reads/{cid}` {readAt}, owner-only, server time; the
+  setting itself is `users/{uid}.settings.readReceipts`.
 - Delete for me: `users/{uid}/hiddenMessages/{cid}_{mid}` {conversationId, messageId, hiddenAt}.
   Clear chat: `users/{uid}/cleared/{cid}` {clearedAt}. Both owner-only, server time. (The member
   `hiddenBefore` field is unused: it would be visible to the other members.)

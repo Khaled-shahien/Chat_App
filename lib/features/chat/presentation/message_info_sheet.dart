@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../conversations/domain/conversation.dart';
+import '../../conversations/domain/read_receipts.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
@@ -39,7 +41,11 @@ class MessageInfoSheet extends ConsumerWidget {
         const [];
     final groups = MessageInfo.byReceipt(
       message,
-      members.where((m) => m.uid != me),
+      ReadReceiptsPolicy.visible(
+        members.where((m) => m.uid != me),
+        enabled: ref.watch(readReceiptsEnabledProvider).value ?? true,
+        isGroup: !Conversation.isDirectId(conversationId),
+      ),
     );
     final theme = Theme.of(context);
     Widget section(Receipt r, String title, IconData icon, Color? color) {

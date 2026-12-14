@@ -3,11 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/firebase_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../data/firestore_conversation_repository.dart';
+import '../data/firestore_read_receipts_repository.dart';
 import '../domain/conversation.dart';
 import '../domain/conversation_repository.dart';
+import '../domain/read_receipts.dart';
 
 final conversationRepositoryProvider = Provider<ConversationRepository>(
   (ref) => FirestoreConversationRepository(ref.watch(firestoreProvider)),
+);
+
+final readReceiptsRepositoryProvider = Provider<ReadReceiptsRepository>(
+  (ref) => FirestoreReadReceiptsRepository(ref.watch(firestoreProvider)),
+);
+
+/// My read receipts setting (on until loaded otherwise).
+final readReceiptsEnabledProvider = StreamProvider<bool>(
+  (ref) => ref.watch(readReceiptsRepositoryProvider).watchEnabled(ref.watch(currentUidProvider)),
+);
+
+/// Chats I read with receipts off, by conversation id.
+final privateReadsProvider = StreamProvider<Map<String, DateTime>>(
+  (ref) =>
+      ref.watch(readReceiptsRepositoryProvider).watchPrivateReads(ref.watch(currentUidProvider)),
 );
 
 final myConversationsProvider = StreamProvider<List<Conversation>>(
