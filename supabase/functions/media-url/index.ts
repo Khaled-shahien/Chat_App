@@ -10,6 +10,10 @@
 //   { "action": "forward", "from": { conversationId, messageId }, "to": { conversationId, messageId } }
 //     -> { "paths": [...] }          (copies of the message's files for a forwarded message, in order;
 //                                     the caller must be a member of both chats)
+//   { "action": "group-photo", "conversationId", "contentType", "size" }
+//     -> { "path", "uploadUrl", "token" }  (cid/photo/<uuid>.<ext>; caller may edit group info)
+//   { "action": "group-photo-cleanup", "conversationId" }
+//     -> { "removed": n }            (deletes the group's photo files other than the current one)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import {
   getDoc,
@@ -19,7 +23,14 @@ import {
   requireMembership,
   verifyFirebaseIdToken,
 } from '../_shared/firebase.ts';
-import { forwardPaths, sanitizeFileName, sizeLimitFor } from '../_shared/media_policy.ts';
+import {
+  forwardPaths,
+  groupPhotoExtension,
+  mayEditGroupInfo,
+  sanitizeFileName,
+  sizeLimitFor,
+  stalePhotoPaths,
+} from '../_shared/media_policy.ts';
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
@@ -66,6 +77,15 @@ Deno.serve(handle(async (req) => {
     const [conversationId = '', messageId = ''] = path.split('/');
     if (path.includes('..') || path.split('/').length !== 3) throw new HttpError(400, 'bad path');
     await requireMembership(conversationId, uid);
+    // Group photos (`cid/photo/<file>`): any member may view; none deleted here.
+    if (messageId === 'photo') {
+      if (body.action === 'delete') throw new HttpError(403, 'not a message file');
+      const { data, error } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrl(path, DOWNLOAD_TTL_SECONDS);
+      if (error || !data) throw new HttpError(404, 'not found');
+      return json(200, { url: data.signedUrl, expiresIn: DOWNLOAD_TTL_SECONDS });
+    }
     // The path's middle segment is the message id it was uploaded for.
     const message = await getDoc(`conversations/${conversationId}/messages/${messageId}`);
     const deleted = message?.deletedForEveryone === true;
@@ -120,6 +140,35 @@ Deno.serve(handle(async (req) => {
       copied.push(toPath);
     }
     return json(200, { paths: copied });
+  }
+
+  if (body.action === 'group-photo') {
+    const conversationId = String(body.conversationId ?? '');
+    const ext = groupPhotoExtension(String(body.contentType ?? ''), Number(body.size ?? 0));
+    if (!ext) throw new HttpError(415, 'unsupported photo');
+    const conv = await requireMembership(conversationId, uid);
+    const me = await getDoc(`conversations/${conversationId}/members/${uid}`);
+    if (!mayEditGroupInfo(conv, me?.role)) throw new HttpError(403, 'cannot edit group info');
+    const path = `${conversationId}/photo/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (error || !data) throw new HttpError(409, 'cannot create upload url');
+    return json(200, { path, uploadUrl: data.signedUrl, token: data.token });
+  }
+
+  if (body.action === 'group-photo-cleanup') {
+    const conversationId = String(body.conversationId ?? '');
+    const conv = await requireMembership(conversationId, uid);
+    if (conv.type !== 'group') throw new HttpError(400, 'not a group');
+    const { data, error } = await supabase.storage
+      .from(BUCKET)
+      .list(`${conversationId}/photo`, { limit: 100 });
+    if (error) throw new HttpError(502, 'storage list failed');
+    const stale = stalePhotoPaths(conversationId, conv.photoPath, data ?? [], Date.now());
+    if (stale.length) {
+      const { error: rmError } = await supabase.storage.from(BUCKET).remove(stale);
+      if (rmError) throw new HttpError(502, 'storage delete failed');
+    }
+    return json(200, { removed: stale.length });
   }
 
   throw new HttpError(400, 'unknown action');

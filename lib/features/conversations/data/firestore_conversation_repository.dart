@@ -28,6 +28,7 @@ class FirestoreConversationRepository implements ConversationRepository {
       description: data['description'] as String?,
       permissions: GroupPermissions.fromMap(data['permissions'] as Map<String, dynamic>?),
       photoUrl: data['photoUrl'] as String?,
+      photoPath: data['photoPath'] as String?,
       ownerId: data['ownerId'] as String?,
       lastActivityAt: _time(data['lastActivityAt']),
       pinnedMessageIds: [
@@ -274,6 +275,14 @@ class FirestoreConversationRepository implements ConversationRepository {
     if (previousName != null && previousName != name.trim()) {
       _eventLine(batch, ref, me, {'action': 'rename', 'name': name.trim()});
     }
+    return _guard(batch.commit);
+  }
+
+  @override
+  Future<void> setGroupPhoto(String conversationId, {required String me, String? path}) {
+    final ref = _conv(conversationId);
+    final batch = _db.batch()..update(ref, {'photoPath': path ?? FieldValue.delete()});
+    _eventLine(batch, ref, me, {'action': path == null ? 'photo_removed' : 'photo'});
     return _guard(batch.commit);
   }
 

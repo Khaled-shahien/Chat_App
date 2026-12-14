@@ -35,6 +35,9 @@ abstract interface class ConversationRepository {
   Future<void> setRole(String conversationId,
       {required String me, required String uid, required GroupRole role});
   Future<void> transferOwnership(String conversationId, {required String me, required String to});
+  /// Sets the group photo to an uploaded [path], or removes it when null.
+  Future<void> setGroupPhoto(String conversationId, {required String me, String? path});
+
   /// Pass [previousName] to record a rename line when the name changed.
   Future<void> updateGroupInfo(String conversationId,
       {required String me, required String name, String? description, String? previousName});

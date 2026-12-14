@@ -11,6 +11,10 @@ final mediaRepositoryProvider = Provider<MediaRepository>(
   (ref) => SupabaseMediaRepository(idToken: () => ref.read(authRepositoryProvider).idToken()),
 );
 
+final groupPhotoStoreProvider = Provider<GroupPhotoStore>(
+  (ref) => ref.watch(mediaRepositoryProvider) as GroupPhotoStore,
+);
+
 /// Signed download URL per storage path, kept until shortly before it expires so scrolling
 /// back and forth does not call the function again (or bust the image cache key).
 final signedUrlProvider = FutureProvider.autoDispose.family<String, String>((ref, path) async {

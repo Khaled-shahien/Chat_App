@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
@@ -881,7 +882,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               : null,
           child: Row(
             children: [
-              Avatar(label: title, radius: 18, group: isGroup),
+              isGroup
+                  ? GroupPhotoAvatar(
+                      label: title,
+                      photoPath: conversation?.photoPath,
+                      radius: 18,
+                    )
+                  : Avatar(label: title, radius: 18),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

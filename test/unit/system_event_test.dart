@@ -17,6 +17,8 @@ void main() {
     expect(line('demote', target: 'o'), 'Sara removed Omar as admin');
     expect(line('owner', target: 'o'), 'Sara made Omar the group owner');
     expect(line('rename', name: 'Crew'), 'Sara changed the group name to "Crew"');
+    expect(line('photo'), 'Sara changed the group photo');
+    expect(line('photo_removed', actor: 'me'), 'You removed the group photo');
     expect(line('mystery'), 'Sara updated the group');
   });
 

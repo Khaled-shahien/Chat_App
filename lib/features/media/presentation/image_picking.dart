@@ -34,6 +34,19 @@ class ImagePicking {
     return _read([?file]);
   }
 
+  /// One small photo for a group: up to 640 px, re-encoded on device.
+  Future<PickedImage?> groupPhoto() async {
+    final file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 640,
+      maxHeight: 640,
+      imageQuality: 85,
+    );
+    if (file == null) return null;
+    final r = await _read([file]);
+    return r.images.isEmpty ? null : r.images.first;
+  }
+
   Future<PickResult> _read(List<XFile> files) async {
     final images = <PickedImage>[];
     var skipped = 0;

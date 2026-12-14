@@ -1,7 +1,14 @@
 // Run: node --test --experimental-strip-types supabase/functions/_shared/policy.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forwardPaths, sanitizeFileName, sizeLimitFor } from './media_policy.ts';
+import {
+  forwardPaths,
+  groupPhotoExtension,
+  mayEditGroupInfo,
+  sanitizeFileName,
+  sizeLimitFor,
+  stalePhotoPaths,
+} from './media_policy.ts';
 import { buildContent, isMuted } from './notify_policy.ts';
 
 test('size limits per content type', () => {
@@ -51,4 +58,35 @@ test('forwarded files must belong to the source message', () => {
   assert.equal(forwardPaths([{ storagePath: 'c1/m1/' }], from, to), null);
   assert.equal(forwardPaths([], from, to), null);
   assert.equal(forwardPaths(undefined, from, to), null);
+});
+
+test('group photos: small images, editors only, old files cleaned', () => {
+  assert.equal(groupPhotoExtension('image/jpeg', 1000), 'jpg');
+  assert.equal(groupPhotoExtension('image/webp', 5 * 1024 * 1024), 'webp');
+  assert.equal(groupPhotoExtension('image/gif', 1000), null);
+  assert.equal(groupPhotoExtension('image/png', 5 * 1024 * 1024 + 1), null);
+  assert.equal(groupPhotoExtension('image/png', 0), null);
+
+  const group = { type: 'group', permissions: { editInfo: 'admins' } };
+  assert.equal(mayEditGroupInfo(group, 'member'), false);
+  assert.equal(mayEditGroupInfo(group, 'admin'), true);
+  assert.equal(mayEditGroupInfo({ ...group, permissions: { editInfo: 'all' } }, 'member'), true);
+  assert.equal(mayEditGroupInfo({ type: 'direct' }, 'owner'), false);
+
+  const now = Date.parse('2026-12-14T10:00:00Z');
+  const files = [
+    { name: 'old.jpg', created_at: '2026-12-14T09:00:00Z' },
+    { name: 'current.jpg', created_at: '2026-12-14T09:00:00Z' },
+    { name: 'fresh.jpg', created_at: '2026-12-14T09:59:30Z' },
+    { name: '../x.jpg', created_at: '2026-12-14T09:00:00Z' },
+    { name: '.emptyFolderPlaceholder', created_at: null },
+  ];
+  assert.deepEqual(stalePhotoPaths('g1', 'g1/photo/current.jpg', files, now), ['g1/photo/old.jpg']);
+  assert.deepEqual(stalePhotoPaths('g1', undefined, files, now), ['g1/photo/old.jpg', 'g1/photo/current.jpg']);
+  // Replaced a moment ago: the previous photo is older than the current one, so it goes now.
+  const quick = [
+    { name: 'prev.jpg', created_at: '2026-12-14T09:59:00Z' },
+    { name: 'now.jpg', created_at: '2026-12-14T09:59:50Z' },
+  ];
+  assert.deepEqual(stalePhotoPaths('g1', 'g1/photo/now.jpg', quick, now), ['g1/photo/prev.jpg']);
 });

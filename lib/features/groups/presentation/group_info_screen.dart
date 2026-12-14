@@ -7,6 +7,7 @@ import '../../../core/widgets/avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
+import '../../media/presentation/group_photo.dart';
 import '../../profile/presentation/profile_providers.dart';
 
 /// Group details: info, members and roles, permissions, leave.
@@ -110,7 +111,7 @@ class _GroupInfoBody extends ConsumerWidget {
       body: ListView(
         children: [
           const SizedBox(height: 16),
-          Center(child: Avatar(label: c.name ?? 'Group', radius: 48, group: true)),
+          Center(child: _PhotoHeader(conversation: c, canEdit: GroupPolicy.canEditInfo(perms, myRole))),
           const SizedBox(height: 12),
           Text(c.name ?? 'Group', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
           Text(
@@ -427,4 +428,82 @@ class _EditInfoDialogState extends ConsumerState<_EditInfoDialog> {
           FilledButton(onPressed: _busy ? null : _save, child: const Text('Save')),
         ],
       );
+}
+
+/// The group photo, with a camera button for whoever may edit the group info.
+class _PhotoHeader extends ConsumerStatefulWidget {
+  const _PhotoHeader({required this.conversation, required this.canEdit});
+
+  final Conversation conversation;
+  final bool canEdit;
+
+  @override
+  ConsumerState<_PhotoHeader> createState() => _PhotoHeaderState();
+}
+
+class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
+  bool _busy = false;
+
+  Future<void> _change() async {
+    final c = widget.conversation;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (s) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const Key('chooseGroupPhoto'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose photo'),
+              onTap: () => Navigator.pop(s, 'choose'),
+            ),
+            if (c.photoPath != null)
+              ListTile(
+                key: const Key('removeGroupPhoto'),
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Remove photo'),
+                onTap: () => Navigator.pop(s, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _busy = true);
+    await _run(context, () async {
+      if (choice == 'choose') {
+        await changeGroupPhoto(ref, c.id);
+      } else {
+        await removeGroupPhoto(ref, c.id);
+      }
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.conversation;
+    final photo = GroupPhotoAvatar(label: c.name ?? 'Group', photoPath: c.photoPath, radius: 48);
+    if (!widget.canEdit) return photo;
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      children: [
+        photo,
+        if (_busy)
+          const Positioned.fill(child: Center(child: CircularProgressIndicator())),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: IconButton.filled(
+            key: const Key('changeGroupPhoto'),
+            tooltip: 'Change group photo',
+            onPressed: _busy ? null : _change,
+            style: IconButton.styleFrom(backgroundColor: scheme.primary),
+            icon: Icon(Icons.photo_camera_outlined, size: 20, color: scheme.onPrimary),
+          ),
+        ),
+      ],
+    );
+  }
 }

@@ -225,8 +225,12 @@ service cloud.firestore {
 
       function groupInfoUpdate() {
         return resource.data.type == 'group'
-          && onlyChanges(['name', 'description', 'photoUrl'])
+          && onlyChanges(['name', 'description', 'photoUrl', 'photoPath'])
           && groupAllows(cid, 'editInfo')
+          // A photo uploaded through media-url for this group: `cid/photo/<uuid>.<ext>`.
+          && (!('photoPath' in data())
+              || (data().photoPath is string
+                  && data().photoPath.matches(cid + '/photo/[A-Za-z0-9-]+[.](jpg|png|webp)')))
           && data().name is string && data().name.size() > 0 && data().name.size() <= 80
           && (!('description' in data()) || data().description.size() <= 500);
       }
@@ -416,6 +420,16 @@ service cloud.firestore {
               && before.ownerId == uid()
               && after.ownerId == e.target
               && e.target != uid())
+            ||
+            (e.action == 'photo'
+              && e.keys().hasOnly(['action'])
+              && 'photoPath' in after
+              && after.photoPath != before.get('photoPath', ''))
+            ||
+            (e.action == 'photo_removed'
+              && e.keys().hasOnly(['action'])
+              && 'photoPath' in before
+              && !('photoPath' in after))
             ||
             (e.action == 'rename'
               && e.keys().hasOnly(['action', 'name'])

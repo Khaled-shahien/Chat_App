@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
 import '../../presence/domain/presence.dart';
@@ -183,7 +184,7 @@ class ConversationTile extends ConsumerWidget {
     ], group: c.isGroup);
 
     return ListTile(
-      leading: Avatar(label: title, group: c.isGroup),
+      leading: c.isGroup ? GroupPhotoAvatar(label: title, photoPath: c.photoPath) : Avatar(label: title),
       title: Row(
         children: [
           Expanded(

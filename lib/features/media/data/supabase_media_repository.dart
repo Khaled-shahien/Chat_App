@@ -9,7 +9,7 @@ import '../../../core/failure.dart';
 import '../domain/media_repository.dart';
 
 /// Talks to the `media-url` Edge Function; bytes go straight to Supabase Storage.
-class SupabaseMediaRepository implements MediaRepository {
+class SupabaseMediaRepository implements MediaRepository, GroupPhotoStore {
   SupabaseMediaRepository({
     required Future<String> Function() idToken,
     http.Client? client,
@@ -132,4 +132,28 @@ class SupabaseMediaRepository implements MediaRepository {
   @override
   Future<void> delete(String storagePath) =>
       _call({'action': 'delete', 'path': storagePath});
+
+  @override
+  Future<UploadTicket> requestGroupPhotoUpload({
+    required String conversationId,
+    required String contentType,
+    required int size,
+  }) async {
+    final r = await _call({
+      'action': 'group-photo',
+      'conversationId': conversationId,
+      'contentType': contentType,
+      'size': size,
+    });
+    return UploadTicket(
+      path: r['path'] as String,
+      uploadUrl: r['uploadUrl'] as String,
+    );
+  }
+
+  @override
+  Future<void> cleanupGroupPhotos(String conversationId) => _call({
+    'action': 'group-photo-cleanup',
+    'conversationId': conversationId,
+  });
 }

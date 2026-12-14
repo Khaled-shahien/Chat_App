@@ -56,6 +56,7 @@ Sorted pair id. `blockedBy: [uid]`.
 | type | `direct` \| `group` | |
 | directKey | string? | `uidA_uidB` sorted; doc id for direct chats is `d_<directKey>` → no duplicates |
 | name, photoUrl, description | string? | groups only |
+| photoPath | string? | groups only: `{cid}/photo/{uuid}.{jpg,png,webp}` in the private `chat-media` bucket, uploaded via `media-url` (`group-photo`); set by whoever may edit group info, with a `photo` / `photo_removed` event line. `photoUrl` is unused |
 | ownerId | string? | groups only |
 | memberIds | string[] | for `array-contains` queries; max 256 for groups |
 | permissions | map | `send`, `addMembers`, `editInfo`, `manageAdmins` each `all`/`admins` |
@@ -93,7 +94,7 @@ list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limi
 | deletedForEveryone | bool | text/attachments cleared by function |
 | createdAt | timestamp | server |
 | clientCreatedAt | timestamp | device clock, display hint only |
-| event | map | Group event lines only (`type: system`): `{action, target}` for add / remove / promote / demote / owner, `{action: 'rename', name}`. Written with the change it records; such a line has only `senderId`, `type`, `event`, `createdAt` |
+| event | map | Group event lines only (`type: system`): `{action, target}` for add / remove / promote / demote / owner, `{action: 'rename', name}`, `{action: 'photo'}`, `{action: 'photo_removed'}`. Written with the change it records; such a line has only `senderId`, `type`, `event`, `createdAt` |
 
 Indexes: `createdAt` desc (single field, automatic).
 

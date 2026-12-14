@@ -14,7 +14,7 @@ enum MessageStatus { sending, sent, read }
 class SystemEvent {
   const SystemEvent({required this.action, this.target, this.name});
 
-  /// `add`, `remove`, `promote`, `demote`, `owner` or `rename`.
+  /// `add`, `remove`, `promote`, `demote`, `owner`, `rename`, `photo` or `photo_removed`.
   final String action;
 
   /// The member it is about (not for `rename`).
@@ -55,6 +55,8 @@ class SystemEvent {
       'demote' => '$who removed $whom as admin',
       'owner' => '$who made $whom the group owner',
       'rename' => '$who changed the group name to "${name ?? ''}"',
+      'photo' => '$who changed the group photo',
+      'photo_removed' => '$who removed the group photo',
       _ => '$who updated the group',
     };
   }

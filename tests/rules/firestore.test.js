@@ -363,6 +363,25 @@ describe('group event lines', () => {
     await assertSucceeds(withLine(b, f, ALICE, { action: 'owner', target: CAROL }).commit());
   });
 
+  it('group photo: own photo folder only, editors only, with a matching line', async () => {
+    const f = db(ALICE);
+    const photo = `${GID}/photo/0f8c2b1e-aaaa-4bbb-8ccc-123456789abc.jpg`;
+    let b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), { photoPath: photo });
+    await assertSucceeds(withLine(b, f, ALICE, { action: 'photo' }).commit());
+    // Another group's file, a message's file, or a bad name.
+    for (const bad of ['other/photo/a.jpg', `${GID}/m1/a.jpg`, `${GID}/photo/a.gif`, `${GID}/photo/../x.jpg`]) {
+      await assertFails(updateDoc(doc(db(ALICE), 'conversations', GID), { photoPath: bad }));
+    }
+    // A plain member while only admins may edit info.
+    await assertFails(updateDoc(doc(db(BOB), 'conversations', GID), { photoPath: `${GID}/photo/b.jpg` }));
+    // A "changed the photo" line without a change, and a removal line.
+    await assertFails(withLine(writeBatch(f), f, ALICE, { action: 'photo' }).commit());
+    b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), { photoPath: deleteField() });
+    await assertSucceeds(withLine(b, f, ALICE, { action: 'photo_removed' }).commit());
+  });
+
   it('no lines in direct chats; lines cannot be deleted for everyone', async () => {
     await seedDirectChat();
     await assertFails(setDoc(doc(db(ALICE), `conversations/${CID}/messages/x1`), {

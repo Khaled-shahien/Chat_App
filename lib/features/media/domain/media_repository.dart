@@ -46,3 +46,16 @@ abstract interface class MediaRepository {
   /// Removes the stored file of a message I deleted for everyone (the server checks both).
   Future<void> delete(String storagePath);
 }
+
+/// Group photos in private storage: the server checks that I may edit the group's info.
+abstract interface class GroupPhotoStore {
+  /// A one-time upload URL for a new photo of [conversationId] (`cid/photo/<uuid>.<ext>`).
+  Future<UploadTicket> requestGroupPhotoUpload({
+    required String conversationId,
+    required String contentType,
+    required int size,
+  });
+
+  /// Deletes the group's photo files other than its current one.
+  Future<void> cleanupGroupPhotos(String conversationId);
+}

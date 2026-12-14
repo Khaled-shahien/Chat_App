@@ -3,6 +3,8 @@ import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:chat/features/conversations/domain/conversation_repository.dart';
 import 'package:chat/features/conversations/presentation/conversation_providers.dart';
 import 'package:chat/features/groups/presentation/group_info_screen.dart';
+import 'package:chat/features/media/domain/media_repository.dart';
+import 'package:chat/features/media/presentation/media_providers.dart';
 import 'package:chat/features/profile/domain/profile.dart';
 import 'package:chat/features/profile/presentation/profile_providers.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +22,20 @@ class RecordingRepo implements ConversationRepository {
   @override
   Future<void> removeMember(String id, {required String me, required String uid}) async =>
       calls.add('remove:$uid');
+
+  @override
+  Future<void> setGroupPhoto(String id, {required String me, String? path}) async =>
+      calls.add('photo:${path ?? 'none'}');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class FakePhotoStore implements GroupPhotoStore {
+  final cleaned = <String>[];
+
+  @override
+  Future<void> cleanupGroupPhotos(String conversationId) async => cleaned.add(conversationId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -40,7 +56,12 @@ List<MemberState> members(String myRole) => [
       const MemberState(conversationId: 'g1', uid: 'bob', role: 'member'),
     ];
 
-Future<RecordingRepo> pump(WidgetTester tester, String myRole) async {
+Future<RecordingRepo> pump(
+  WidgetTester tester,
+  String myRole, {
+  Conversation conversation = group,
+  FakePhotoStore? photos,
+}) async {
   final repo = RecordingRepo();
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2;
@@ -49,7 +70,9 @@ Future<RecordingRepo> pump(WidgetTester tester, String myRole) async {
     overrides: [
       currentUidProvider.overrideWithValue('me'),
       conversationRepositoryProvider.overrideWithValue(repo),
-      conversationProvider.overrideWith((ref, id) => Stream.value(group)),
+      conversationProvider.overrideWith((ref, id) => Stream.value(conversation)),
+      signedUrlProvider.overrideWith((ref, path) async => 'https://example.invalid/$path'),
+      groupPhotoStoreProvider.overrideWithValue(photos ?? FakePhotoStore()),
       conversationMembersProvider.overrideWith((ref, id) => Stream.value(members(myRole))),
       profileProvider.overrideWith(
         (ref, uid) => Stream.value(Profile(uid: uid, displayName: 'User $uid', username: uid)),
@@ -100,5 +123,32 @@ void main() {
     expect(find.text('Message User ann'), findsOneWidget);
     expect(find.text('Remove from group'), findsNothing);
     expect(find.text('Make group admin'), findsNothing);
+  });
+
+  testWidgets('a plain member cannot change the photo', (tester) async {
+    await pump(tester, 'member');
+    expect(find.byKey(const Key('changeGroupPhoto')), findsNothing);
+  });
+
+  testWidgets('an admin removes the photo; the change is recorded and old files cleaned',
+      (tester) async {
+    const withPhoto = Conversation(
+      id: 'g1',
+      type: ConversationType.group,
+      memberIds: ['me', 'ann', 'bob'],
+      typingKey: 'k',
+      name: 'Trip',
+      ownerId: 'ann',
+      photoPath: 'g1/photo/abc.jpg',
+    );
+    final photos = FakePhotoStore();
+    final repo = await pump(tester, 'admin', conversation: withPhoto, photos: photos);
+    await tester.tap(find.byKey(const Key('changeGroupPhoto')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chooseGroupPhoto')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('removeGroupPhoto')));
+    await tester.pumpAndSettle();
+    expect(repo.calls, ['photo:none']);
+    expect(photos.cleaned, ['g1']);
   });
 }

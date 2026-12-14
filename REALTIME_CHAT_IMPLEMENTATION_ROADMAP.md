@@ -72,6 +72,15 @@ Environment notes:
   the change. The rules check every line against the change it came with, so a line cannot be
   faked; lines cannot be deleted for everyone and do not change the chat list preview.
   Verified live 2026-12-14.
+- [x] Group photos: Group info › camera button (for whoever may edit group info) › Choose /
+  Remove photo. Picked from the gallery, resized on device (≤640 px), uploaded to the private
+  `chat-media` bucket at `cid/photo/<uuid>.<ext>` through the `media-url` function (`group-photo`
+  checks the edit-info permission; 5 MB, jpeg/png/webp), then `photoPath` is set with a
+  "changed / removed the group photo" line. Members see it through signed URLs in the chat
+  list, chat header, forward sheet and group info. `group-photo-cleanup` deletes replaced files.
+  Verified live 2026-12-14.
+- Known gaps (group photos): no cropping (centre-cut to a circle); no camera option; profile
+  photos are still initials.
 - Known gaps (system lines): changes made before this have no lines; description and
   permission changes write none; group creation has no "created the group" line.
 - [x] Starred messages: long-press › Star / Unstar (my own private list in

@@ -43,3 +43,43 @@ export function forwardPaths(
   }
   return out;
 }
+
+/** Group photos: small images only. Returns the file extension, or null if not allowed. */
+export const GROUP_PHOTO_MAX = 5 * MB;
+export function groupPhotoExtension(contentType: string, size: number): string | null {
+  const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[contentType];
+  if (!ext || !Number.isFinite(size) || size <= 0 || size > GROUP_PHOTO_MAX) return null;
+  return ext;
+}
+
+/** Whether [uid] may change a group's photo: same as editing group info. */
+export function mayEditGroupInfo(
+  conv: Record<string, unknown>,
+  role: unknown,
+): boolean {
+  if (conv.type !== 'group') return false;
+  const perms = (conv.permissions ?? {}) as Record<string, unknown>;
+  return perms.editInfo === 'all' || role === 'admin' || role === 'owner';
+}
+
+/**
+ * Photo files of a group that can go: every file under `cid/photo/` except the current one.
+ * Files older than the current one were replaced and go at once; newer ones (or any, once there
+ * is no photo) are kept for [graceMs], as their photo change may not have landed yet.
+ */
+export function stalePhotoPaths(
+  conversationId: string,
+  current: unknown,
+  files: Array<{ name: string; created_at?: string | null }>,
+  now: number,
+  graceMs = 2 * 60 * 1000,
+): string[] {
+  const photos = files
+    .filter((f) => /^[A-Za-z0-9-]+\.(jpg|png|webp)$/.test(f.name))
+    .map((f) => ({ path: `${conversationId}/photo/${f.name}`, at: Date.parse(f.created_at ?? '') }))
+    .filter((f) => Number.isFinite(f.at));
+  const currentAt = photos.find((f) => f.path === current)?.at ?? -Infinity;
+  return photos
+    .filter((f) => f.path !== current && (f.at < currentAt || now - f.at > graceMs))
+    .map((f) => f.path);
+}

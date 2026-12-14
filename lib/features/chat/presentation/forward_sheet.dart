@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/avatar.dart';
+import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
@@ -149,7 +150,9 @@ class _TargetTile extends ConsumerWidget {
       value: selected,
       enabled: enabled,
       onChanged: (_) => onTap(),
-      secondary: Avatar(label: title, group: c.isGroup),
+      secondary: c.isGroup
+          ? GroupPhotoAvatar(label: title, photoPath: c.photoPath)
+          : Avatar(label: title),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: c.isGroup ? const Text('Group') : null,
     );

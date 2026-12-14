@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/widgets/avatar.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/presentation/conversation_providers.dart';
+import 'image_picking.dart';
+import 'media_providers.dart';
+
+/// A group's avatar: its photo (via a signed URL, or the bytes this device just uploaded), or
+/// the group icon while there is none, it loads, or it fails.
+class GroupPhotoAvatar extends ConsumerWidget {
+  const GroupPhotoAvatar({
+    super.key,
+    required this.label,
+    this.photoPath,
+    this.radius = 24,
+  });
+
+  final String label;
+  final String? photoPath;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fallback = Avatar(label: label, radius: radius, group: true);
+    final path = photoPath;
+    if (path == null) return fallback;
+    final local = ref.watch(localMediaProvider.select((m) => m[path]));
+    final ImageProvider? image = local != null
+        ? MemoryImage(local)
+        : switch (ref.watch(signedUrlProvider(path))) {
+            AsyncData(:final value) => NetworkImage(value),
+            _ => null,
+          };
+    if (image == null) return fallback;
+    return Semantics(
+      label: '$label photo',
+      image: true,
+      excludeSemantics: true,
+      child: ClipOval(
+        child: SizedBox.square(
+          dimension: radius * 2,
+          child: Image(
+            image: image,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => fallback,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Uploads a new group photo and records the change; returns false if I cancelled picking.
+/// Throws the failure if the upload or the change is refused.
+Future<bool> changeGroupPhoto(
+  WidgetRef ref,
+  String conversationId, {
+  ImagePicking? picking,
+}) async {
+  final image = await (picking ?? ImagePicking()).groupPhoto();
+  if (image == null) return false;
+  final store = ref.read(groupPhotoStoreProvider);
+  final ticket = await store.requestGroupPhotoUpload(
+    conversationId: conversationId,
+    contentType: image.mime,
+    size: image.bytes.length,
+  );
+  await ref
+      .read(mediaRepositoryProvider)
+      .upload(ticket, image.bytes, contentType: image.mime);
+  ref.read(localMediaProvider.notifier).put(ticket.path, image.bytes);
+  await ref
+      .read(conversationRepositoryProvider)
+      .setGroupPhoto(
+        conversationId,
+        me: ref.read(currentUidProvider),
+        path: ticket.path,
+      );
+  _cleanup(ref, conversationId);
+  return true;
+}
+
+Future<void> removeGroupPhoto(WidgetRef ref, String conversationId) async {
+  await ref
+      .read(conversationRepositoryProvider)
+      .setGroupPhoto(conversationId, me: ref.read(currentUidProvider));
+  _cleanup(ref, conversationId);
+}
+
+/// Best effort: old files are also removed by the next change.
+void _cleanup(WidgetRef ref, String conversationId) {
+  ref.read(groupPhotoStoreProvider).cleanupGroupPhotos(conversationId).ignore();
+}

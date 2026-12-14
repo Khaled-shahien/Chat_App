@@ -118,6 +118,7 @@ class Conversation {
     this.name,
     this.description,
     this.photoUrl,
+    this.photoPath,
     this.ownerId,
     this.permissions = const GroupPermissions(),
     this.lastMessage,
@@ -136,6 +137,9 @@ class Conversation {
   final String? description;
   final GroupPermissions permissions;
   final String? photoUrl;
+
+  /// Group photo in private storage (`cid/photo/<uuid>.<ext>`), shown via a signed URL.
+  final String? photoPath;
   final String? ownerId;
   final LastMessage? lastMessage;
   final DateTime? lastActivityAt;
