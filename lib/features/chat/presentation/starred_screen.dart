@@ -73,13 +73,12 @@ class StarredTile extends ConsumerWidget {
         ? ''
         : conv.isGroup
         ? (conv.name ?? 'Group')
-        : ref.watch(profileProvider(conv.otherMember(me))).value?.displayName ??
-              '…';
+        : ref.watch(displayNameProvider(conv.otherMember(me)));
     final sender = m == null
         ? ''
         : m.senderId == me
         ? 'You'
-        : ref.watch(profileProvider(m.senderId)).value?.displayName ?? '…';
+        : ref.watch(displayNameProvider(m.senderId));
 
     return ListTile(
       key: Key('starred_${star.messageId}'),

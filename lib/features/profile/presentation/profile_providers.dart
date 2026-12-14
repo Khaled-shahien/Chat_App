@@ -33,3 +33,14 @@ final _profileOfUidProvider = StreamProvider.family<Profile?, String>(
 final profileProvider = StreamProvider.autoDispose.family<Profile?, String>(
   (ref, uid) => ref.watch(profileRepositoryProvider).watch(uid),
 );
+
+/// Shown for someone whose profile is gone (a deleted account).
+const deletedAccountName = 'Deleted account';
+
+/// A person's shown name: '…' while loading, [deletedAccountName] once known to be missing.
+final displayNameProvider = Provider.autoDispose.family<String, String>(
+  (ref, uid) => switch (ref.watch(profileProvider(uid))) {
+    AsyncData(:final value) => value?.displayName ?? deletedAccountName,
+    _ => '…',
+  },
+);

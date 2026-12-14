@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat/features/auth/presentation/auth_providers.dart';
 import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:chat/features/conversations/presentation/conversation_providers.dart';
@@ -18,7 +20,7 @@ const direct = Conversation(
 
 Future<void> pump(
   WidgetTester tester,
-  Profile sara, {
+  Profile? sara, {
   Set<String> blocked = const {},
 }) async {
   await tester.pumpWidget(
@@ -77,6 +79,38 @@ void main() {
     await tester.tap(find.byKey(const Key('contactBlock')));
     await tester.pumpAndSettle();
     expect(find.text('Block Sara Ali?'), findsOneWidget);
+  });
+
+  testWidgets('a deleted account says so instead of loading forever', (
+    tester,
+  ) async {
+    await pump(tester, null);
+    expect(find.text('This account was deleted.'), findsOneWidget);
+    expect(find.byKey(const Key('contactBlock')), findsNothing);
+  });
+
+  test('displayNameProvider: loading, name, deleted', () async {
+    final names = <String>[];
+    final ctrl = StreamController<Profile?>();
+    final c = ProviderContainer(
+      overrides: [profileProvider.overrideWith((ref, uid) => ctrl.stream)],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(
+      displayNameProvider('x'),
+      (_, n) => names.add(n),
+      fireImmediately: true,
+    );
+    addTearDown(sub.close);
+    ctrl.add(
+      const Profile(uid: 'x', displayName: 'Sara Ali', username: 'sara'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    ctrl.add(null);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(names, ['…', 'Sara Ali', deletedAccountName]);
+    await ctrl.close();
   });
 
   test('name and bio limits match the rules', () {

@@ -25,7 +25,7 @@ class BlockedUsersScreen extends ConsumerWidget {
               Builder(
                 builder: (context) {
                   final p = ref.watch(profileProvider(uid)).value;
-                  final name = p?.displayName ?? '…';
+                  final name = ref.watch(displayNameProvider(uid));
                   return ListTile(
                     leading: Avatar(label: name),
                     title: Text(name),

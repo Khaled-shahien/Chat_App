@@ -42,7 +42,8 @@ Sorted pair id. `blockedBy: [uid]`.
 ### `profiles/{uid}` — public
 `displayName`, `username`, `usernameLower`, `searchName` (lowercased), `photoUrl` (unused), `photoPath` (optional: `profiles/{uid}/{uuid}.{jpg,png,webp}` in the private `chat-media` bucket, uploaded via `media-url` `profile-photo`; the rules accept only the owner's own folder), `bio` (optional, ≤140; removed when emptied),
 `updatedAt`. The rules require `searchName == displayName.lower()` (2026-12-14) so search
-matches the shown name. Index: `usernameLower` asc, `searchName` asc.
+matches the shown name. Only the owner may delete a profile; a missing profile reads as
+"Deleted account". Index: `usernameLower` asc, `searchName` asc.
 
 ### `presence/{uid}` — function-written mirror of RTDB
 `online: bool`, `lastSeenAt`. Readable according to the subject's visibility settings

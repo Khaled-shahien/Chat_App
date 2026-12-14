@@ -153,8 +153,7 @@ class ConversationTile extends ConsumerWidget {
     final c = item.conversation;
     final title = c.isGroup
         ? (c.name ?? 'Group')
-        : ref.watch(profileProvider(c.otherMember(me))).value?.displayName ??
-              '…';
+        : ref.watch(displayNameProvider(c.otherMember(me)));
     final unread =
         ref
             .watch(
@@ -177,7 +176,8 @@ class ConversationTile extends ConsumerWidget {
     } else if (last.senderId == me) {
       senderPrefix = 'You: ';
     } else if (c.isGroup) {
-      final n = ref.watch(profileProvider(last.senderId)).value?.displayName;
+      final n = ref.watch(profileProvider(last.senderId)).value?.displayName ??
+          (ref.watch(profileProvider(last.senderId)).hasValue ? deletedAccountName : null);
       senderPrefix = n == null ? '' : '${n.split(' ').first}: ';
     } else {
       senderPrefix = '';

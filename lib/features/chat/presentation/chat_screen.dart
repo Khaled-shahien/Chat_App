@@ -717,11 +717,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     ref,
                     targetUid: m.senderId,
                     targetName:
-                        ref
-                            .read(profileProvider(m.senderId))
-                            .value
-                            ?.displayName ??
-                        'this person',
+                        ref.read(displayNameProvider(m.senderId)),
                     conversationId: widget.conversationId,
                     messageId: m.id,
                   );
@@ -756,7 +752,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ? ''
         : conversation.isGroup
         ? (conversation.name ?? 'Group')
-        : ref.watch(profileProvider(otherId!)).value?.displayName ?? '…';
+        : ref.watch(displayNameProvider(otherId!));
     final othersRead = members
         .where((m) => m.uid != me)
         .map((m) => m.lastReadAt);
@@ -992,10 +988,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       !mine &&
                       (older?.senderId != m.senderId ||
                           older?.type == MessageType.system)) {
-                    senderName = ref
-                        .watch(profileProvider(m.senderId))
-                        .value
-                        ?.displayName;
+                    senderName = ref.watch(displayNameProvider(m.senderId));
                   }
                   final isGroup = conversation?.isGroup ?? false;
                   final blocked =
@@ -1003,8 +996,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   if (m.type == MessageType.system) {
                     final e = m.event;
                     String nameOf(String uid) =>
-                        ref.watch(profileProvider(uid)).value?.displayName ??
-                        '…';
+                        ref.watch(displayNameProvider(uid));
                     return Column(
                       children: [
                         if (showDay)

@@ -143,8 +143,7 @@ class _TargetTile extends ConsumerWidget {
     final me = ref.watch(currentUidProvider);
     final title = c.isGroup
         ? (c.name ?? 'Group')
-        : ref.watch(profileProvider(c.otherMember(me))).value?.displayName ??
-              '…';
+        : ref.watch(displayNameProvider(c.otherMember(me)));
     return CheckboxListTile(
       key: Key('forwardTarget_${c.id}'),
       value: selected,

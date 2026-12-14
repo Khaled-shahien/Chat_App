@@ -28,7 +28,7 @@
 //   node bots.e2e.mjs join <i> <code> -> bot i joins the code's group (writes allowed only by the rules)
 //   node bots.e2e.mjs bio <i> <text|-> -> bot i sets (or with "-" removes) its bio
 //   node bots.e2e.mjs profile-of <i> <uid> -> the public profile fields bot i can read for uid
-//   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
+//   node bots.e2e.mjs cleanup           -> deletes the bots' profiles, usernames and accounts
 import {
   get as dbGet, getDatabase, goOffline, ref as dbRef, remove as dbRemove, serverTimestamp as dbNow, set as dbSet,
 } from 'firebase/database';
@@ -641,6 +641,8 @@ if (cmd === 'create') {
         await deleteDoc(b.ref);
       }
       await deleteDoc(doc(db, 'usernames', bot.username)).catch(() => {});
+      // Without this the profile outlives the account and keeps showing up in search.
+      await deleteDoc(doc(db, 'profiles', user.uid)).catch((e) => console.error('profile left:', e.code));
       await deleteUser(user);
       console.log('deleted', bot.displayName);
     });

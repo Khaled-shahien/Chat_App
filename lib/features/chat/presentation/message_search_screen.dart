@@ -135,8 +135,7 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
           final m = visible[i];
           final name = m.senderId == me
               ? 'You'
-              : ref.watch(profileProvider(m.senderId)).value?.displayName ??
-                    '…';
+              : ref.watch(displayNameProvider(m.senderId));
           return ListTile(
             key: Key('searchResult_${m.id}'),
             title: Text(name, style: theme.textTheme.labelLarge),

@@ -263,7 +263,7 @@ class _MemberTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider(member.uid)).value;
-    final name = profile?.displayName ?? '…';
+    final name = ref.watch(displayNameProvider(member.uid));
     final isMe = member.uid == me;
     final role = member.groupRole;
     return ListTile(

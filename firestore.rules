@@ -109,7 +109,8 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(data().usernameLower)).data.uid == userId
         && (!('bio' in data()) || (data().bio is string && data().bio.size() <= 140))
         && data().updatedAt == request.time;
-      allow delete: if false;
+      // Only the owner, e.g. when deleting their account; others then see "Deleted account".
+      allow delete: if isSelf(userId);
     }
 
     // Username claims: unique by document id. The owner can release their own claim.

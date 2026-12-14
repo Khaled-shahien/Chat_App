@@ -257,7 +257,7 @@ class _ReactorTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final name = isMe
         ? 'You'
-        : ref.watch(profileProvider(uid)).value?.displayName ?? '…';
+        : ref.watch(displayNameProvider(uid));
     return ListTile(
       key: Key('reactor_$uid'),
       title: Text(name),

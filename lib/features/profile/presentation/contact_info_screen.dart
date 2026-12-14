@@ -5,6 +5,7 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
+import '../domain/profile.dart';
 import 'profile_photo.dart';
 import 'profile_providers.dart';
 
@@ -19,16 +20,23 @@ class ContactInfoScreen extends ConsumerWidget {
     final me = ref.watch(currentUidProvider);
     final conv = ref.watch(conversationProvider(conversationId)).value;
     final otherId = conv == null || conv.isGroup ? null : conv.otherMember(me);
-    final profile = otherId == null
+    final profileAsync = otherId == null
         ? null
-        : ref.watch(profileProvider(otherId)).value;
+        : ref.watch(profileProvider(otherId));
+    final profile = profileAsync?.value;
+    final deleted = profileAsync is AsyncData<Profile?> && profile == null;
     final iBlocked =
         otherId != null &&
         (ref.watch(blockedUidsProvider).value?.contains(otherId) ?? false);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Contact info')),
-      body: otherId == null || profile == null
+      body: deleted
+          ? const Center(
+              key: Key('contactDeleted'),
+              child: Text('This account was deleted.'),
+            )
+          : otherId == null || profile == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.symmetric(vertical: 24),

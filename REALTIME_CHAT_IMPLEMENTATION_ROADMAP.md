@@ -94,6 +94,10 @@ Environment notes:
 - [x] Retry spinners: an app-wide retry policy retries only connection problems (3 quick tries);
   permission, not-found and other errors show at once instead of ~40 s of spinner. Replaces the
   invite-preview-only fix. Verified live 2026-12-14.
+- [x] Deleted accounts: a person whose profile is gone shows as "Deleted account" everywhere
+  (chat list, header, group members, reactions, search, starred) and Contact info says the account
+  was deleted. Owners may delete their own profile; the test-bot cleanup now does. 42 leftover
+  bot profiles/usernames on chat-dev removed 2026-12-14.
 - Known gaps (name and bio): usernames cannot be changed; group member lists show no bio;
   old system lines show the current name, not the name at the time.
 - Known gaps (profile photos): no cropping or camera option; message bubbles in groups show no sender photo; installed with a profile build on the

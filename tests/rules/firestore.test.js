@@ -950,6 +950,16 @@ describe('users, profiles and usernames', () => {
     await assertFails(edit({ bio: 'hi' }, BOB));
   });
 
+  it('profile delete: only your own', async () => {
+    await seed(async (f) => {
+      await setDoc(doc(f, 'profiles', ALICE), {
+        displayName: 'Alice', username: 'alice_1', usernameLower: 'alice_1', searchName: 'alice',
+      });
+    });
+    await assertFails(deleteDoc(doc(db(BOB), 'profiles', ALICE)));
+    await assertSucceeds(deleteDoc(doc(db(ALICE), 'profiles', ALICE)));
+  });
+
   it('profile photo: only a file in your own photo folder', async () => {
     await seed(async (f) => {
       await setDoc(doc(f, 'usernames', 'alice_1'), { uid: ALICE });
