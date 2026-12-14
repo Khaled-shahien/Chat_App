@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
+import '../../chat/presentation/hidden_actions.dart';
 import '../../conversations/presentation/mute_actions.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
@@ -71,6 +72,7 @@ class ContactInfoScreen extends ConsumerWidget {
                     subtitle: Text(profile.bio!, key: const Key('contactBio')),
                   ),
                 MuteTile(conversationId: conversationId),
+                ClearChatTile(conversationId: conversationId),
                 const Divider(),
                 ListTile(
                   key: const Key('contactBlock'),

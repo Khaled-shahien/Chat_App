@@ -6,6 +6,7 @@ import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
+import '../../chat/presentation/hidden_actions.dart';
 import '../../conversations/presentation/mute_actions.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../profile/presentation/profile_providers.dart';
@@ -127,6 +128,7 @@ class _GroupInfoBody extends ConsumerWidget {
           const SizedBox(height: 8),
           const Divider(),
           MuteTile(conversationId: c.id),
+          ClearChatTile(conversationId: c.id),
           const Divider(),
           _SectionTitle('${c.memberIds.length} members'),
           if (GroupPolicy.canAddMembers(perms, myRole) && c.memberIds.length < GroupPolicy.maxMembers)

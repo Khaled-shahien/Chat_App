@@ -60,6 +60,9 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-14 | Edit message | Live: long-press › Edit loads the text into the composer with a banner; "Meet at 5pm" → "Meet at 6pm" › check; bubble shows "edited"; bot sees new text, `editedAt` and preview "Meet at 6pm". Not checked live: Edit hidden on someone else's message (unit test only) | Pass |
 | 2026-12-14 | Reactions | Rules emulator: set/change (incl. ZWJ family)/remove own; others' key, extra fields, empty, >16, non-string, non-member, deleted message, across a block all fail | 68/68 pass |
 | 2026-12-14 | Reactions | `flutter test`: toggle, grouping/order/mine/hidden, emoji normalizing (flags, ZWJ, text refused), sender set/replace/remove, refusal reported, quick bar, chips, any-emoji dialog | 116/116 pass |
+| 2026-12-14 | Delete for me / clear chat | Rules emulator: own hidden/cleared docs, private; others, non-members, mismatched ids, client times and extra fields refused | 93/93 pass |
+| 2026-12-14 | Delete for me / clear chat | `flutter test`: hidden ids and clear cut-off (unsent kept), system lines not hideable, both actions ask first, delete-for-me also unstars | 215/215 pass |
+| 2026-12-14 | Delete for me / clear chat | Live: deleted a bot message for me (gone for me, bot still sees it, list preview blank); Clear chat emptied the group for me; a later message showed normally | pass |
 | 2026-12-14 | Image disk cache | `flutter test`: safe flat file names (no `/` or `..`), write/read/miss, pruning drops least recently seen past the limit, clear on sign-out, a second start reads from disk with no signed URL and no download | 210/210 pass |
 | 2026-12-14 | Image disk cache | Live: bot photo downloaded and shown; Wi-Fi and data off, app force-stopped and reopened → the photo still shows from disk | pass |
 | 2026-12-14 | Notification cold start | `flutter test`: a tap waits until ready, opens once, latest wins | 205/205 pass |

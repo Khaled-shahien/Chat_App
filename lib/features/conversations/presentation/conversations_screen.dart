@@ -12,6 +12,8 @@ import '../../invites/domain/invite.dart';
 import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../chat/domain/hidden.dart';
+import '../../chat/presentation/chat_providers.dart';
 import '../domain/conversation.dart';
 import '../domain/mute.dart';
 import 'conversation_providers.dart';
@@ -205,7 +207,11 @@ class ConversationTile extends ConsumerWidget {
     } else if (c.isGroup) {
       final n = ref.watch(profileProvider(last.senderId)).value?.displayName ??
           (ref.watch(profileProvider(last.senderId)).hasValue ? deletedAccountName : null);
-      senderPrefix = n == null ? '' : '${n.split(' ').first}: ';
+      senderPrefix = n == null
+          ? ''
+          : n == deletedAccountName
+          ? '$n: '
+          : '${n.split(' ').first}: ';
     } else {
       senderPrefix = '';
     }
@@ -217,8 +223,20 @@ class ConversationTile extends ConsumerWidget {
           me: me,
           blocked: ref.watch(blockedUidsProvider).value ?? const {},
         );
+    final (hiddenIds, cleared) = ref.watch(listHiddenProvider);
+    final removedForMe =
+        last != null &&
+        HiddenView(
+          ids: {
+            for (final key in hiddenIds)
+              if (key.startsWith('${c.id}_')) key.substring(c.id.length + 1),
+          },
+          clearedAt: cleared[c.id],
+        ).hides(last.id, last.createdAt);
     final preview = last == null
         ? (c.isGroup ? 'Group created' : 'Say hello 👋')
+        : removedForMe
+        ? ''
         : hiddenLast
         ? BlockPolicy.hiddenMessage
         : '$senderPrefix${last.preview}';

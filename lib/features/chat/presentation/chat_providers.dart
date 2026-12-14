@@ -10,9 +10,11 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../media/presentation/media_providers.dart';
+import '../data/firestore_hidden_repository.dart';
 import '../data/firestore_message_repository.dart';
 import '../data/firestore_star_repository.dart';
 import '../data/notify_client.dart';
+import '../domain/hidden.dart';
 import '../domain/forwarding.dart';
 import '../domain/message.dart';
 import '../domain/reactions.dart';
@@ -140,6 +142,37 @@ final starredInProvider = StreamProvider.autoDispose
           .watch(starRepositoryProvider)
           .watchIn(ref.watch(currentUidProvider), conversationId),
     );
+
+final hiddenRepositoryProvider = Provider<HiddenRepository>(
+  (ref) => FirestoreHiddenRepository(ref.watch(firestoreProvider)),
+);
+
+final _clearedProvider = StreamProvider.autoDispose<Map<String, DateTime>>(
+  (ref) => ref.watch(hiddenRepositoryProvider).watchCleared(ref.watch(currentUidProvider)),
+);
+
+/// What I deleted for me or cleared in one chat.
+final hiddenViewProvider = Provider.autoDispose.family<HiddenView, String>((ref, cid) {
+  final ids = ref.watch(_hiddenInProvider(cid)).value ?? const <String>{};
+  final cleared = ref.watch(_clearedProvider).value?[cid];
+  return HiddenView(ids: ids, clearedAt: cleared);
+});
+
+final _hiddenInProvider = StreamProvider.autoDispose.family<Set<String>, String>(
+  (ref, cid) =>
+      ref.watch(hiddenRepositoryProvider).watchIn(ref.watch(currentUidProvider), cid),
+);
+
+/// For chat list previews: `{cid}_{mid}` of every message I hid, and my cleared times.
+final listHiddenProvider = Provider.autoDispose<(Set<String>, Map<String, DateTime>)>((ref) {
+  final ids =
+      ref.watch(_allHiddenProvider).value ?? const <String>{};
+  return (ids, ref.watch(_clearedProvider).value ?? const <String, DateTime>{});
+});
+
+final _allHiddenProvider = StreamProvider.autoDispose<Set<String>>(
+  (ref) => ref.watch(hiddenRepositoryProvider).watchAll(ref.watch(currentUidProvider)),
+);
 
 /// One message, live (null once it no longer exists): pins and starred messages.
 final messageProvider = StreamProvider.autoDispose

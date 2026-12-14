@@ -510,6 +510,36 @@ describe('starred messages', () => {
   });
 });
 
+describe('delete for me and clear chat', () => {
+  const hide = (who, owner, cid, mid, extra = {}) => setDoc(doc(db(who), `users/${owner}/hiddenMessages/${cid}_${mid}`), {
+    conversationId: cid, messageId: mid, hiddenAt: serverTimestamp(), ...extra,
+  });
+  const clear = (who, owner, cid, at = serverTimestamp()) =>
+    setDoc(doc(db(who), `users/${owner}/cleared/${cid}`), { clearedAt: at });
+  beforeEach(seedDirectChat);
+
+  it('I hide messages and clear chats of mine, privately', async () => {
+    await assertSucceeds(hide(ALICE, ALICE, CID, 'm1'));
+    await assertSucceeds(getDocs(query(collection(db(ALICE), `users/${ALICE}/hiddenMessages`), where('conversationId', '==', CID))));
+    await assertFails(getDoc(doc(db(BOB), `users/${ALICE}/hiddenMessages/${CID}_m1`)));
+    await assertSucceeds(deleteDoc(doc(db(ALICE), `users/${ALICE}/hiddenMessages/${CID}_m1`)));
+    await assertSucceeds(clear(ALICE, ALICE, CID));
+    await assertSucceeds(clear(ALICE, ALICE, CID));
+    await assertFails(getDoc(doc(db(BOB), `users/${ALICE}/cleared/${CID}`)));
+  });
+
+  it('refuses others, chats I am not in, mismatched ids, client times and extra fields', async () => {
+    await assertFails(hide(BOB, ALICE, CID, 'm1'));
+    await assertFails(hide(EVE, EVE, CID, 'm1'));
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}/hiddenMessages/x_m1`), { conversationId: CID, messageId: 'm1', hiddenAt: serverTimestamp() }));
+    await assertFails(hide(ALICE, ALICE, CID, 'm1', { hiddenAt: Timestamp.now() }));
+    await assertFails(hide(ALICE, ALICE, CID, 'm1', { text: 'copy' }));
+    await assertFails(clear(EVE, EVE, CID));
+    await assertFails(clear(BOB, ALICE, CID));
+    await assertFails(clear(ALICE, ALICE, CID, Timestamp.fromDate(new Date('2030-01-01'))));
+  });
+});
+
 describe('search tokens', () => {
   const at = (who, id) => doc(db(who), `conversations/${CID}/messages/${id}`);
   beforeEach(seedDirectChat);

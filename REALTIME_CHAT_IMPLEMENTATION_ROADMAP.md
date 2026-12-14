@@ -57,7 +57,11 @@ Environment notes:
 - [x] P4.3 conversation list (memberIds query + member states, pinned first)
 - [x] P4.4 message pagination (growing live window, 30 per page)
 - [x] P4.5 unread counts (`count()` aggregation since lastReadAt) and read watermark on open
-- [/] P4.6 archive / pin / mute / mark unread done; delete-for-me `[ ]`
+- [x] P4.6 archive / pin / mute / mark unread; delete for me (long-press, any message but system
+  lines) and Clear chat (Contact info / Group info), both private to me in
+  `users/{uid}/hiddenMessages/{cid}_{mid}` and `users/{uid}/cleared/{cid}`, so other members
+  cannot see what I hid. The list preview goes blank for a hidden last message. Verified live
+  2026-12-14.
 - Verified live on the emulator: receive, reply, sent tick. Read ticks covered by unit tests only.
 
 ## Phase 5 — Advanced messaging
@@ -177,7 +181,7 @@ Environment notes:
   deleted messages (410). Reply quotes of a deleted message show the placeholder. Verified live
   2026-12-14 (bot: delete of my file 403, list preview updated, content gone, new link 410, a
   signed URL issued before the delete stops working).
-- Known gaps: no "delete for me"; push notifications already on other devices keep the text;
+- Known gaps: push notifications already on other devices keep the text;
   copies a recipient already downloaded or opened stay on their device; a reply's stored quote
   keeps the text in Firestore (only hidden in the app while the original is loaded).
 - Known gap: deleted accounts keep a searchable profile and username claim (rules forbid profile

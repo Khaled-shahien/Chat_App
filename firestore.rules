@@ -83,8 +83,26 @@ service cloud.firestore {
           && isMember(data().conversationId);
       }
 
+      // "Delete for me": messages hidden only from my own view, private to me. Same shape as
+      // starred, so others cannot learn what I hid.
       match /hiddenMessages/{id} {
-        allow read, write: if isSelf(userId);
+        allow read, delete: if isSelf(userId);
+        allow create: if isSelf(userId)
+          && data().keys().hasOnly(['conversationId', 'messageId', 'hiddenAt'])
+          && data().conversationId is string
+          && data().messageId is string
+          && id == data().conversationId + '_' + data().messageId
+          && data().hiddenAt == request.time
+          && isMember(data().conversationId);
+      }
+
+      // "Clear chat": everything up to clearedAt is hidden from my view. One doc per chat.
+      match /cleared/{cid} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && data().keys().hasOnly(['clearedAt'])
+          && data().clearedAt == request.time
+          && isMember(cid);
       }
     }
 

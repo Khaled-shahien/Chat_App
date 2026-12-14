@@ -17,6 +17,7 @@ import '../../profile/presentation/profile_providers.dart';
 import '../domain/forwarding.dart';
 import '../domain/reactions.dart';
 import '../domain/starred.dart';
+import '../domain/hidden.dart';
 import '../domain/message_info.dart';
 import '../domain/message.dart';
 import '../../media/presentation/chat_image.dart';
@@ -24,6 +25,7 @@ import '../../media/presentation/image_picking.dart';
 import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'forward_sheet.dart';
+import 'hidden_actions.dart';
 import 'message_info_sheet.dart';
 import 'message_bubble.dart';
 import 'reaction_widgets.dart';
@@ -720,6 +722,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   );
                 },
               ),
+            if (HidePolicy.canHide(m))
+              ListTile(
+                key: const Key('deleteForMe'),
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: const Text('Delete for me'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  deleteForMe(
+                    context,
+                    ref,
+                    conversationId: widget.conversationId,
+                    messageId: m.id,
+                  );
+                },
+              ),
             if (m.senderId != ref.read(currentUidProvider) &&
                 !m.deletedForEveryone)
               ListTile(
@@ -755,7 +772,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final members =
         ref.watch(conversationMembersProvider(widget.conversationId)).value ??
         [];
-    final messages = ref.watch(chatMessagesProvider(widget.conversationId));
+    final hidden = ref.watch(hiddenViewProvider(widget.conversationId));
+    final messages = ref
+        .watch(chatMessagesProvider(widget.conversationId))
+        .whenData(hidden.visible);
     // Newest first, to sit at the bottom of the reversed list above the latest message.
     final uploads = ref
         .watch(outgoingUploadsProvider(widget.conversationId))
