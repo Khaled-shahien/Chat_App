@@ -57,6 +57,7 @@ Sorted pair id. `blockedBy: [uid]`.
 | directKey | string? | `uidA_uidB` sorted; doc id for direct chats is `d_<directKey>` → no duplicates |
 | name, photoUrl, description | string? | groups only |
 | photoPath | string? | groups only: `{cid}/photo/{uuid}.{jpg,png,webp}` in the private `chat-media` bucket, uploaded via `media-url` (`group-photo`); set by whoever may edit group info, with a `photo` / `photo_removed` event line. `photoUrl` is unused |
+| inviteCode | string? | groups only: the current invite link code (22 letters/digits), with a matching `invites/{code}` doc; set, reset or removed by whoever may add members (added 2026-12-14, user-approved) |
 | ownerId | string? | groups only |
 | memberIds | string[] | for `array-contains` queries; max 256 for groups |
 | permissions | map | `send`, `addMembers`, `editInfo`, `manageAdmins` each `all`/`admins` |
@@ -66,6 +67,12 @@ Sorted pair id. `blockedBy: [uid]`.
 | createdAt, createdBy | | |
 
 Index: `memberIds` array-contains + `lastActivityAt` desc.
+
+### `invites/{code}` — group invite links
+`cid`, `createdBy`, `createdAt`. Any signed-in user may `get` one by its code; listing is
+denied. Created and deleted in the same batch as the group's `inviteCode`. A join writes
+`lastMembershipChange` `{action: 'join', uid, by, at, code}` (uid == by == the joiner), the
+member doc (`role: member`, `addedBy` = joiner) and a `join` event line.
 
 ### `conversations/{cid}/members/{uid}`
 `role` (`owner`/`admin`/`member`), `joinedAt`, `unreadCount` (function-maintained),

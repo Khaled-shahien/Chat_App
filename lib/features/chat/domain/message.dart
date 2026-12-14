@@ -49,6 +49,7 @@ class SystemEvent {
     final whom = target == me ? 'you' : (targetName ?? 'someone');
     return switch (action) {
       'add' => '$who added $whom',
+      'join' => '$who joined via invite link',
       'remove' when target == actor => '$who left',
       'remove' => '$who removed $whom',
       'promote' => '$who made $whom an admin',

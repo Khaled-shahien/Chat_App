@@ -12,6 +12,7 @@ import {
   stalePhotoPaths,
 } from './media_policy.ts';
 import { buildContent, isMuted } from './notify_policy.ts';
+import { previewFor, validInviteCode } from './invite_policy.ts';
 
 test('size limits per content type', () => {
   assert.equal(sizeLimitFor('image/jpeg'), 15 * 1024 * 1024);
@@ -122,4 +123,21 @@ test('profile photos: owner from path, viewers', () => {
     ['profiles/u1/a.jpg'],
   );
   assert.deepEqual(stalePhotoPaths('profiles/u1', undefined, recent, now), []);
+});
+
+test('invite preview: only for the group\'s current code', () => {
+  const code = 'Abcdefghij0123456789xy';
+  assert.ok(validInviteCode(code));
+  assert.ok(!validInviteCode('short'));
+  assert.ok(!validInviteCode('Abcdefghij0123456789x/'));
+  assert.ok(!validInviteCode(42));
+  const conv = { type: 'group', name: 'Trip', memberIds: ['a', 'b'], inviteCode: code, photoPath: 'g1/photo/p.jpg' };
+  assert.deepEqual(previewFor(code, { cid: 'g1' }, conv, 'c'), {
+    conversationId: 'g1', name: 'Trip', memberCount: 2, photoPath: 'g1/photo/p.jpg', member: false,
+  });
+  assert.equal(previewFor(code, { cid: 'g1' }, conv, 'a')?.member, true);
+  assert.equal(previewFor(code, { cid: 'g1' }, { ...conv, inviteCode: 'Other' }, 'c'), null);
+  assert.equal(previewFor(code, { cid: 'g1' }, { ...conv, inviteCode: undefined }, 'c'), null);
+  assert.equal(previewFor(code, { cid: 'g1' }, { ...conv, type: 'direct' }, 'c'), null);
+  assert.equal(previewFor(code, null, conv, 'c'), null);
 });

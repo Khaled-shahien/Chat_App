@@ -7,6 +7,7 @@ import '../../../core/time_format.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
+import '../../invites/domain/invite.dart';
 import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
@@ -26,6 +27,23 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   bool _showArchived = false;
+
+  /// Asks for an invite link (or code) and opens its join screen.
+  Future<void> _joinWithLink() async {
+    final input = await showDialog<String>(
+      context: context,
+      builder: (_) => const _JoinLinkDialog(),
+    );
+    if (input == null || !mounted) return;
+    final code = InviteLinks.parse(input);
+    if (code == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('That is not an invite link.')),
+      );
+      return;
+    }
+    context.push('/join/$code');
+  }
 
   Future<void> _signOut() async {
     await ref.read(pushServiceProvider).unregister();
@@ -56,6 +74,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
               'privacy' => context.push('/privacy'),
               'starred' => context.push('/starred'),
               'profile' => context.push('/profile'),
+              'join' => _joinWithLink(),
               _ => null,
             },
             itemBuilder: (_) => [
@@ -66,6 +85,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                 value: 'starred',
                 child: Text('Starred messages'),
               ),
+              const PopupMenuItem(value: 'join', child: Text('Join with link')),
               const PopupMenuItem(value: 'privacy', child: Text('Privacy')),
               const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
             ],
@@ -336,4 +356,41 @@ class _Message extends StatelessWidget {
       ),
     );
   }
+}
+
+class _JoinLinkDialog extends StatefulWidget {
+  const _JoinLinkDialog();
+
+  @override
+  State<_JoinLinkDialog> createState() => _JoinLinkDialogState();
+}
+
+class _JoinLinkDialogState extends State<_JoinLinkDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Join with link'),
+    content: TextField(
+      key: const Key('joinLinkField'),
+      controller: _controller,
+      autofocus: true,
+      decoration: const InputDecoration(hintText: 'Paste the invite link'),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      TextButton(
+        key: const Key('joinLinkOpen'),
+        onPressed: () => Navigator.pop(context, _controller.text),
+        child: const Text('Open'),
+      ),
+    ],
+  );
 }

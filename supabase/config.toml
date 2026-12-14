@@ -7,3 +7,7 @@ verify_jwt = false
 
 [functions.notify]
 verify_jwt = false
+
+[functions.invite-preview]
+# Callers authenticate with a Firebase ID token, verified inside the function.
+verify_jwt = false

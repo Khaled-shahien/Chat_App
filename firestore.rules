@@ -22,6 +22,7 @@ service cloud.firestore {
     function memberPath(cid, userId) {
       return /databases/$(database)/documents/conversations/$(cid)/members/$(userId);
     }
+    function invitePath(code) { return /databases/$(database)/documents/invites/$(code); }
     function msgPath(cid, mid) {
       return /databases/$(database)/documents/conversations/$(cid)/messages/$(mid);
     }
@@ -120,6 +121,25 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == uid();
     }
 
+    // ---------- group invite links ----------
+    // `invites/{code}`: a random code that lets any signed-in user who knows it join one group.
+    // Read by code only (no listing). Created and deleted in the same batch as the group's
+    // `inviteCode` changes (inviteChange checks who may do that).
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.matches('^[A-Za-z0-9]{22}$')
+        && data().keys().hasOnly(['cid', 'createdBy', 'createdAt'])
+        && data().createdBy == uid()
+        && data().createdAt == request.time
+        && isMember(data().cid)
+        && convAfter(data().cid).data.get('inviteCode', '') == code;
+      allow update: if false;
+      allow delete: if isMember(resource.data.cid)
+        && convAfter(resource.data.cid).data.get('inviteCode', '') != code;
+    }
+
     // ---------- blocks ----------
     match /blocks/{blockId} {
       allow read: if signedIn() && resource.data.blocker == uid();
@@ -185,8 +205,38 @@ service cloud.firestore {
       allow update: if isMember(cid) && (
         summaryUpdate() || summaryDeleted() || summaryEdited() || groupInfoUpdate() || permissionsUpdate()
         || pinsUpdate()
-        || memberAdd() || memberRemove() || ownershipTransfer()
+        || memberAdd() || memberRemove() || ownershipTransfer() || inviteChange()
       );
+      // Joining through an invite link: the only change a non-member can make.
+      allow update: if signedIn() && !isMember(cid) && memberJoin();
+
+      // Create, reset or turn off the invite link: whoever may add members. The old code's
+      // invite doc goes in the same batch; a new one must point at this group.
+      function inviteChange() {
+        let before = resource.data.get('inviteCode', null);
+        let after = data().get('inviteCode', null);
+        return resource.data.type == 'group'
+          && onlyChanges(['inviteCode'])
+          && groupAllows(cid, 'addMembers')
+          && (before == null || !existsAfter(invitePath(before)))
+          && (after == null || (after is string && getAfter(invitePath(after)).data.cid == cid));
+      }
+
+      // I add myself with the group's current invite code, as a plain member.
+      function memberJoin() {
+        let c = data().lastMembershipChange;
+        return resource.data.type == 'group'
+          && onlyChanges(['memberIds', 'lastMembershipChange'])
+          && c.keys().hasOnly(['action', 'uid', 'by', 'at', 'code'])
+          && c.action == 'join' && c.uid == uid() && c.by == uid() && c.at == request.time
+          && c.code is string
+          && resource.data.get('inviteCode', '') == c.code
+          && get(invitePath(c.code)).data.cid == cid
+          && !(uid() in resource.data.memberIds)
+          && data().memberIds == resource.data.memberIds.concat([uid()])
+          && data().memberIds.size() <= 256
+          && getAfter(memberPath(cid, uid())).data.role == 'member';
+      }
       allow delete: if false;
 
       // Sender refreshes the list preview in the same batch as the new message.
@@ -413,6 +463,12 @@ service cloud.firestore {
               && change.get('by', '') == uid()
               && change.get('at', null) == request.time)
             ||
+            (e.action == 'join'
+              && e.keys().hasOnly(['action'])
+              && change.get('action', '') == 'join'
+              && change.get('uid', '') == uid()
+              && change.get('at', null) == request.time)
+            ||
             (e.action in ['promote', 'demote']
               && e.keys().hasOnly(['action', 'target'])
               && get(memberPath(cid, e.target)).data.role
@@ -448,6 +504,11 @@ service cloud.firestore {
         allow read: if isMember(cid);
 
         allow create: if isMember(cid) && systemEvent();
+        // The "joined via invite link" line, written by the new member in the join batch.
+        allow create: if signedIn() && !isMember(cid)
+          && uid() in convAfter(cid).data.memberIds
+          && data().get('event', {}).get('action', '') == 'join'
+          && systemEvent();
 
         allow create: if isMember(cid)
           && data().senderId == uid()

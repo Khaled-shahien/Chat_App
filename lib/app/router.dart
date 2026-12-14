@@ -12,6 +12,8 @@ import '../features/conversations/presentation/new_chat_screen.dart';
 import '../features/groups/presentation/add_members_screen.dart';
 import '../features/groups/presentation/create_group_screen.dart';
 import '../features/groups/presentation/group_info_screen.dart';
+import '../features/invites/presentation/invite_link_screen.dart';
+import '../features/invites/presentation/join_group_screen.dart';
 import '../features/presence/presentation/privacy_screen.dart';
 import '../features/profile/domain/profile.dart';
 import '../features/profile/presentation/profile_providers.dart';
@@ -37,6 +39,7 @@ String? decideRedirect({
   required bool profileLoading,
   required bool hasProfile,
   required String location,
+  String? pending,
 }) {
   if (authLoading) return location == Routes.splash ? null : Routes.splash;
   if (!signedIn) return location == Routes.signIn ? null : Routes.signIn;
@@ -45,7 +48,8 @@ String? decideRedirect({
     return location == Routes.setupProfile ? null : Routes.setupProfile;
   }
   const entry = {Routes.splash, Routes.signIn, Routes.setupProfile};
-  return entry.contains(location) ? Routes.conversations : null;
+  // A link opened before the app was ready (an invite) goes on once it is.
+  return entry.contains(location) ? (pending ?? Routes.conversations) : null;
 }
 
 /// Maps provider state to [decideRedirect].
@@ -53,13 +57,31 @@ String? redirectFor({
   required AsyncValue<AuthUser?> auth,
   required AsyncValue<Profile?> profile,
   required String location,
+  String? pending,
 }) => decideRedirect(
   authLoading: auth.isLoading,
   signedIn: auth.value != null,
   profileLoading: profile.isLoading && !profile.hasValue,
   hasProfile: profile.value != null,
   location: location,
+  pending: pending,
 );
+
+/// Holds an invite link opened while signed out or still starting, and hands it on once
+/// [decide] would leave an entry screen.
+class PendingLink {
+  String? _pending;
+
+  String? redirect(String location, String? Function(String? pending) decide) {
+    final target = decide(_pending);
+    if (location.startsWith('/join/')) {
+      _pending = target == null ? null : location;
+    } else if (target != null && target == _pending) {
+      _pending = null;
+    }
+    return target;
+  }
+}
 
 /// Bridges Riverpod auth/profile state into go_router refreshes without rebuilding it.
 class _RouterRefresh extends ChangeNotifier {
@@ -73,16 +95,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     ..listen(myProfileProvider, (_, _) => refresh.ping())
     ..onDispose(refresh.dispose);
 
+  final pending = PendingLink();
   final router = GoRouter(
     initialLocation: Routes.splash,
     refreshListenable: refresh,
-    redirect: (context, state) {
-      return redirectFor(
+    redirect: (context, state) => pending.redirect(
+      state.matchedLocation,
+      (held) => redirectFor(
         auth: ref.read(authStateProvider),
         profile: ref.read(myProfileProvider),
         location: state.matchedLocation,
-      );
-    },
+        pending: held,
+      ),
+    ),
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const _Splash()),
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
@@ -103,6 +128,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/starred', builder: (_, _) => const StarredScreen()),
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(
+        path: '/join/:code',
+        builder: (_, state) => JoinGroupScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(
         path: '/privacy/blocked',
         builder: (_, _) => const BlockedUsersScreen(),
       ),
@@ -117,6 +146,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'info',
             builder: (_, state) =>
                 GroupInfoScreen(conversationId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'invite',
+            builder: (_, state) =>
+                InviteLinkScreen(conversationId: state.pathParameters['id']!),
           ),
           GoRoute(
             path: 'add-members',

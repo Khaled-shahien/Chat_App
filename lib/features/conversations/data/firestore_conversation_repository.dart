@@ -29,6 +29,7 @@ class FirestoreConversationRepository implements ConversationRepository {
       permissions: GroupPermissions.fromMap(data['permissions'] as Map<String, dynamic>?),
       photoUrl: data['photoUrl'] as String?,
       photoPath: data['photoPath'] as String?,
+      inviteCode: data['inviteCode'] as String?,
       ownerId: data['ownerId'] as String?,
       lastActivityAt: _time(data['lastActivityAt']),
       pinnedMessageIds: [
@@ -275,6 +276,41 @@ class FirestoreConversationRepository implements ConversationRepository {
     if (previousName != null && previousName != name.trim()) {
       _eventLine(batch, ref, me, {'action': 'rename', 'name': name.trim()});
     }
+    return _guard(batch.commit);
+  }
+
+  @override
+  Future<void> setInviteCode(String conversationId,
+      {required String me, String? code, String? previous}) {
+    final ref = _conv(conversationId);
+    final batch = _db.batch();
+    if (previous != null) batch.delete(_db.doc('invites/$previous'));
+    if (code != null) {
+      batch.set(_db.doc('invites/$code'), {
+        'cid': conversationId,
+        'createdBy': me,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    batch.update(ref, {'inviteCode': code ?? FieldValue.delete()});
+    return _guard(batch.commit);
+  }
+
+  @override
+  Future<void> joinWithInvite(String conversationId, {required String me, required String code}) {
+    final ref = _conv(conversationId);
+    final batch = _db.batch()
+      ..update(ref, {
+        'memberIds': FieldValue.arrayUnion([me]),
+        'lastMembershipChange': {..._change('join', me, me), 'code': code},
+      })
+      ..set(ref.collection('members').doc(me), {
+        'uid': me,
+        'role': 'member',
+        'joinedAt': FieldValue.serverTimestamp(),
+        'addedBy': me,
+      });
+    _eventLine(batch, ref, me, {'action': 'join'});
     return _guard(batch.commit);
   }
 

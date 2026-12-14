@@ -23,6 +23,9 @@
 //   (<cid> may be latest-group or latest-direct)
 //   node bots.e2e.mjs profile-photo <i> <file.jpg|-> -> bot i sets (or with "-" removes) its profile photo
 //   node bots.e2e.mjs photo-of <i> <uid> -> media-url's answer when bot i asks for uid's profile photo
+//   node bots.e2e.mjs invite <i> <on|off> -> bot i makes (or resets) / turns off its latest group's link
+//   node bots.e2e.mjs invite-preview <i> <code> -> what invite-preview answers bot i
+//   node bots.e2e.mjs join <i> <code> -> bot i joins the code's group (writes allowed only by the rules)
 //   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
 import {
   get as dbGet, getDatabase, goOffline, ref as dbRef, remove as dbRemove, serverTimestamp as dbNow, set as dbSet,
@@ -554,6 +557,57 @@ if (cmd === 'create') {
     const r = await callFn(user, 'media-url', { action: 'download', path });
     const fetched = r.status === 200 ? (await fetch(r.body.url)).status : null;
     console.log(JSON.stringify({ photoPath: path, status: r.status, error: r.body.error, fetched }));
+  });
+} else if (cmd === 'invite') {
+  const [i, mode] = args;
+  await asBot(i, async (user, db) => {
+    const cid = await resolveTarget(db, user.uid, 'latest-group');
+    const previous = (await getDoc(doc(db, 'conversations', cid))).data()?.inviteCode ?? null;
+    const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const code = mode === 'off' ? null : [...randomBytes(22)].map((b) => abc[b % 62]).join('');
+    const b = writeBatch(db);
+    if (previous) b.delete(doc(db, 'invites', previous));
+    if (code) b.set(doc(db, 'invites', code), { cid, createdBy: user.uid, createdAt: serverTimestamp() });
+    b.update(doc(db, 'conversations', cid), { inviteCode: code ?? deleteField() });
+    await b.commit();
+    console.log(JSON.stringify({ cid, code, previous }));
+  });
+} else if (cmd === 'invite-preview') {
+  const [i, code] = args;
+  await asBot(i, async (user) => {
+    const r = await callFn(user, 'invite-preview', { code });
+    console.log(JSON.stringify({ status: r.status, body: r.body }));
+  });
+} else if (cmd === 'join') {
+  const [i, code] = args;
+  await asBot(i, async (user, db) => {
+    let cid;
+    try {
+      cid = (await getDoc(doc(db, 'invites', code))).data()?.cid;
+    } catch (e) {
+      return console.log('invite read refused:', e.code);
+    }
+    if (!cid) return console.log('no such invite');
+    const r = await callFn(user, 'invite-preview', { code });
+    // A non-member cannot read the group; the join batch appends via arrayUnion like the app.
+    const { arrayUnion } = await import('firebase/firestore');
+    const b = writeBatch(db);
+    b.update(doc(db, 'conversations', cid), {
+      memberIds: arrayUnion(user.uid),
+      lastMembershipChange: { action: 'join', uid: user.uid, by: user.uid, at: serverTimestamp(), code },
+    });
+    b.set(doc(db, `conversations/${cid}/members/${user.uid}`), {
+      uid: user.uid, role: 'member', joinedAt: serverTimestamp(), addedBy: user.uid,
+    });
+    b.set(doc(collection(db, `conversations/${cid}/messages`)), {
+      senderId: user.uid, type: 'system', event: { action: 'join' }, createdAt: serverTimestamp(),
+    });
+    try {
+      await b.commit();
+      console.log('joined', cid, 'preview', r.status);
+    } catch (e) {
+      console.log('join rejected:', e.code, 'preview', r.status);
+    }
   });
 } else if (cmd === 'cleanup') {
   if (!existsSync(FILE)) process.exit(0);

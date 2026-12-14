@@ -150,6 +150,16 @@ class _GroupInfoBody extends ConsumerWidget {
               title: const Text('Add members'),
               onTap: () => context.push('/conversation/${c.id}/add-members'),
             ),
+          if (GroupPolicy.canAddMembers(perms, myRole))
+            ListTile(
+              key: const Key('inviteLinkTile'),
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primary,
+                child: Icon(Icons.link, color: theme.colorScheme.onPrimary),
+              ),
+              title: const Text('Invite via link'),
+              onTap: () => context.push('/conversation/${c.id}/invite'),
+            ),
           for (final m in sorted)
             _MemberTile(conversation: c, member: m, me: me, myRole: myRole),
           if (GroupPolicy.canEditPermissions(myRole)) ...[

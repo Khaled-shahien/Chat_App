@@ -394,6 +394,99 @@ describe('group event lines', () => {
   });
 });
 
+describe('group invite links', () => {
+  const CODE = 'Abcdefghij0123456789xy';
+  const CODE2 = 'Zbcdefghij0123456789xy';
+  const setLink = (f, by, code, old) => {
+    const b = writeBatch(f);
+    if (old) b.delete(doc(f, 'invites', old));
+    if (code) b.set(doc(f, 'invites', code), { cid: GID, createdBy: by, createdAt: serverTimestamp() });
+    b.update(doc(f, 'conversations', GID), { inviteCode: code ?? deleteField() });
+    return b.commit();
+  };
+  const joinBatch = (f, who, code, { line = true, members = [ALICE, BOB, CAROL], role = 'member' } = {}) => {
+    const b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), {
+      memberIds: [...members, who],
+      lastMembershipChange: { action: 'join', uid: who, by: who, at: serverTimestamp(), code },
+    });
+    b.set(doc(f, `conversations/${GID}/members/${who}`), {
+      uid: who, role, joinedAt: serverTimestamp(), addedBy: who,
+    });
+    if (line) {
+      b.set(doc(f, `conversations/${GID}/messages/j${who}`), {
+        senderId: who, type: 'system', event: { action: 'join' }, createdAt: serverTimestamp(),
+      });
+    }
+    return b;
+  };
+  beforeEach(() => seedGroup());
+
+  it('whoever may add members creates, resets and turns off the link', async () => {
+    // BOB is a plain member and only admins may add members.
+    await assertFails(setLink(db(BOB), BOB, CODE));
+    await assertSucceeds(setLink(db(CAROL), CAROL, CODE));
+    // A reset must remove the old invite in the same batch.
+    await assertFails(setLink(db(CAROL), CAROL, CODE2));
+    await assertSucceeds(setLink(db(CAROL), CAROL, CODE2, CODE));
+    // An invite pointing at another group, or a short code.
+    const f = db(ALICE);
+    let b = writeBatch(f);
+    b.delete(doc(f, 'invites', CODE2));
+    b.set(doc(f, 'invites', CODE), { cid: 'other', createdBy: ALICE, createdAt: serverTimestamp() });
+    b.update(doc(f, 'conversations', GID), { inviteCode: CODE });
+    await assertFails(b.commit());
+    await assertFails(setLink(f, ALICE, 'short', CODE2));
+    await assertSucceeds(setLink(f, ALICE, null, CODE2));
+    // With 'all may add members', a plain member may make one.
+    await seedGroup({ addMembers: 'all' });
+    await assertSucceeds(setLink(db(BOB), BOB, CODE));
+  });
+
+  it('invites are read by code only', async () => {
+    await setLink(db(ALICE), ALICE, CODE);
+    await assertSucceeds(getDoc(doc(db(EVE), 'invites', CODE)));
+    await assertFails(getDocs(collection(db(EVE), 'invites')));
+    await assertFails(getDoc(doc(anon(), 'invites', CODE)));
+    await assertFails(deleteDoc(doc(db(EVE), 'invites', CODE)));
+  });
+
+  it('anyone with the current code joins as a plain member, with a line', async () => {
+    await setLink(db(ALICE), ALICE, CODE);
+    await assertFails(joinBatch(db(EVE), EVE, CODE2).commit());
+    await assertFails(joinBatch(db(EVE), EVE, CODE, { role: 'admin' }).commit());
+    await assertFails(joinBatch(db(EVE), EVE, CODE, { members: [ALICE, BOB] }).commit());
+    await assertSucceeds(joinBatch(db(EVE), EVE, CODE).commit());
+    await assertSucceeds(getDoc(doc(db(EVE), 'conversations', GID)));
+    // A member cannot "join" again.
+    await assertFails(joinBatch(db(EVE), EVE, CODE, { members: [ALICE, BOB, CAROL, EVE] }).commit());
+  });
+
+  it('a reset or turned-off link no longer works; joining someone else fails', async () => {
+    await setLink(db(ALICE), ALICE, CODE);
+    await setLink(db(ALICE), ALICE, CODE2, CODE);
+    await assertFails(joinBatch(db(EVE), EVE, CODE).commit());
+    await setLink(db(ALICE), ALICE, null, CODE2);
+    await assertFails(joinBatch(db(EVE), EVE, CODE2).commit());
+    await setLink(db(ALICE), ALICE, CODE);
+    // EVE adding DAN through the link.
+    const f = db(EVE);
+    const b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), {
+      memberIds: [ALICE, BOB, CAROL, 'dan'],
+      lastMembershipChange: { action: 'join', uid: 'dan', by: EVE, at: serverTimestamp(), code: CODE },
+    });
+    b.set(doc(f, `conversations/${GID}/members/dan`), {
+      uid: 'dan', role: 'member', joinedAt: serverTimestamp(), addedBy: EVE,
+    });
+    await assertFails(b.commit());
+    // A join line without joining.
+    await assertFails(setDoc(doc(db(EVE), `conversations/${GID}/messages/x`), {
+      senderId: EVE, type: 'system', event: { action: 'join' }, createdAt: serverTimestamp(),
+    }));
+  });
+});
+
 describe('starred messages', () => {
   const star = (who, owner, cid, mid, extra = {}) => setDoc(doc(db(who), `users/${owner}/starred/${cid}_${mid}`), {
     conversationId: cid, messageId: mid, starredAt: serverTimestamp(), ...extra,

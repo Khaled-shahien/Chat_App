@@ -17,6 +17,9 @@ _Living document. Zero-cost stack (ADR-001). Steps the owner must do are marked 
 - [x] Firestore (europe-west1) and Realtime Database (europe-west1) created.
 - [x] Email/password sign-in enabled (`firebase deploy --only auth`).
 - [x] Firestore rules + indexes and RTDB rules deployed.
+- [x] Hosting (`hosting/public`, site `khaledshahien-chat-dev.web.app`): invite-link page
+  `/join/<code>` and `/.well-known/assetlinks.json` for Android App Links (debug key SHA-256
+  only; add the release key before shipping). `firebase deploy --only hosting --project dev`.
 - [ ] Google sign-in (needs OAuth support email + SHA fingerprints).
 - [ ] App Check providers registered (Play Integrity; App Attest needs Apple account).
 
@@ -26,7 +29,9 @@ _Living document. Zero-cost stack (ADR-001). Steps the owner must do are marked 
 - Private bucket `chat-media`; tables `notification_log`, `rate_limits` (RLS on, service role only).
 - Edge Functions deployed: `https://rgsqetlqpqfcnjpjiqzm.supabase.co/functions/v1/media-url` and `/notify`.
   `media-url` actions: `upload`, `download`, `delete` and `forward` (last redeployed 2026-12-14
-  for forwarding; the app's Forward needs this version).
+  for forwarding; the app's Forward needs this version). Later also `group-photo`,
+  `profile-photo` and their cleanups. `invite-preview` (2026-12-14) shows a group to someone
+  holding its current invite code.
 - Secrets: `FIREBASE_SERVICE_ACCOUNT` (Admin SDK key `8b5bc451…`), `FIREBASE_PROJECT_ID`.
   To rotate: create a new key in Google Cloud › IAM › Service accounts, update the secret, then
   delete the old key.
@@ -35,7 +40,7 @@ _Living document. Zero-cost stack (ADR-001). Steps the owner must do are marked 
 Redeploy:
 ```
 $env:SUPABASE_ACCESS_TOKEN = Get-Content "$env:USERPROFILE\.config\chat-dev\supabase_token"
-npx supabase functions deploy media-url notify --remote=rgsqetlqpqfcnjpjiqzm --use-api
+npx supabase functions deploy media-url notify invite-preview --remote=rgsqetlqpqfcnjpjiqzm --use-api
 ```
 
 ## iOS push

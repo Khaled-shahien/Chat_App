@@ -119,6 +119,7 @@ class Conversation {
     this.description,
     this.photoUrl,
     this.photoPath,
+    this.inviteCode,
     this.ownerId,
     this.permissions = const GroupPermissions(),
     this.lastMessage,
@@ -140,6 +141,9 @@ class Conversation {
 
   /// Group photo in private storage (`cid/photo/<uuid>.<ext>`), shown via a signed URL.
   final String? photoPath;
+
+  /// The group's current invite link code; null while there is no link.
+  final String? inviteCode;
   final String? ownerId;
   final LastMessage? lastMessage;
   final DateTime? lastActivityAt;

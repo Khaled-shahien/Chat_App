@@ -74,6 +74,11 @@ final class MediaFailure extends AppFailure {
       });
 }
 
+/// An invite link that is not valid (any more): unknown, reset or turned off.
+final class InviteNotFoundFailure extends AppFailure {
+  const InviteNotFoundFailure() : super('invite-not-found');
+}
+
 final class UnknownFailure extends AppFailure {
   const UnknownFailure(super.message);
 }
@@ -91,6 +96,7 @@ String describeFailure(Object error) => switch (AppFailure.from(error)) {
         'No connection. Check your internet.',
       UsernameTakenFailure() => 'That username is taken.',
       PermissionFailure() => 'You are not allowed to do that.',
+      InviteNotFoundFailure() => 'This invite link is not valid any more.',
       MediaFailure(kind: MediaFailureKind.tooLarge) => 'That file is too large.',
       MediaFailure(kind: MediaFailureKind.unsupportedType) => 'That file type is not supported.',
       MediaFailure(kind: MediaFailureKind.rateLimited) => 'Too many uploads. Wait a minute.',

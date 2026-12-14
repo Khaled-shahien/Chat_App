@@ -35,6 +35,14 @@ abstract interface class ConversationRepository {
   Future<void> setRole(String conversationId,
       {required String me, required String uid, required GroupRole role});
   Future<void> transferOwnership(String conversationId, {required String me, required String to});
+  /// Creates (or with [previous], resets) the group's invite link as [code]; with no [code],
+  /// turns the link off. The old code stops working at once.
+  Future<void> setInviteCode(String conversationId,
+      {required String me, String? code, String? previous});
+
+  /// Joins a group as a plain member with its current invite [code], with a "joined" line.
+  Future<void> joinWithInvite(String conversationId, {required String me, required String code});
+
   /// Sets the group photo to an uploaded [path], or removes it when null.
   Future<void> setGroupPhoto(String conversationId, {required String me, String? path});
 

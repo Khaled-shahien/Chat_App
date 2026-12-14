@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.khaledshahien.chat",
+      "sha256_cert_fingerprints": [
+        "73:A7:43:04:EB:0C:41:D4:BD:AA:3E:7E:DC:F4:4D:16:89:9E:D1:61:9E:43:BB:1C:52:41:D9:B1:E3:8D:23:25"
+      ]
+    }
+  }
+]

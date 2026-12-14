@@ -96,6 +96,33 @@ void main() {
       expect(go(at: '/conversation/d_a_b'), isNull);
     });
 
+    test('an invite link opened before the app is ready opens once it is', () {
+      const link = '/join/Abcdefghij0123456789xy';
+      final hold = PendingLink();
+      var signedIn = false;
+      var loading = true;
+      String? at(String location) => hold.redirect(
+        location,
+        (pending) => decideRedirect(
+          authLoading: loading,
+          signedIn: signedIn,
+          profileLoading: false,
+          hasProfile: true,
+          location: location,
+          pending: pending,
+        ),
+      );
+      expect(at(link), Routes.splash);
+      loading = false;
+      expect(at(Routes.splash), Routes.signIn);
+      expect(at(Routes.signIn), isNull);
+      signedIn = true;
+      expect(at(Routes.signIn), link);
+      expect(at(link), isNull);
+      // Handed on once: a later sign-in lands on the chat list.
+      expect(at(Routes.signIn), Routes.conversations);
+    });
+
     test('loading states wait on the splash', () {
       expect(go(authLoading: true, at: '/conversation/x'), Routes.splash);
       expect(go(profileLoading: true, at: Routes.conversations), Routes.splash);

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Group invite</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid;
+         place-items: center; background: #f3f7f5; color: #17201c; }
+  main { max-width: 22rem; padding: 2rem 1.5rem; text-align: center; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  p { line-height: 1.5; color: #44504a; }
+  a.button { display: inline-block; margin-top: 1rem; padding: .8rem 1.4rem; border-radius: 999px;
+             background: #0f6b52; color: #fff; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>You're invited to a group chat</h1>
+  <p>Open this link on an Android phone with the Chat app installed to see the group and join it.</p>
+  <a class="button" id="open" href="#">Open in the app</a>
+</main>
+<script>
+  // The code stays in this page; nothing is sent anywhere from here.
+  var m = location.pathname.match(/^\/join\/([A-Za-z0-9]{22})\/?$/);
+  var open = document.getElementById('open');
+  if (m) {
+    open.href = 'intent://' + location.host + '/join/' + m[1] +
+      '#Intent;scheme=https;package=com.khaledshahien.chat;end';
+  } else {
+    document.querySelector('p').textContent = 'This invite link is not valid.';
+    open.remove();
+  }
+</script>
+</body>
+</html>
