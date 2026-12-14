@@ -15,7 +15,7 @@ class RecordingRepo implements ConversationRepository {
   @override
   Future<void> updatePermissions(String id, GroupPermissions p) async => calls.add('perms:${p.toMap()}');
   @override
-  Future<void> setRole(String id, {required String uid, required GroupRole role}) async =>
+  Future<void> setRole(String id, {required String me, required String uid, required GroupRole role}) async =>
       calls.add('role:$uid:${role.name}');
   @override
   Future<void> removeMember(String id, {required String me, required String uid}) async =>

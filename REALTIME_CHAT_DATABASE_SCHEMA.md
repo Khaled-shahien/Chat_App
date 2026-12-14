@@ -93,6 +93,7 @@ list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limi
 | deletedForEveryone | bool | text/attachments cleared by function |
 | createdAt | timestamp | server |
 | clientCreatedAt | timestamp | device clock, display hint only |
+| event | map | Group event lines only (`type: system`): `{action, target}` for add / remove / promote / demote / owner, `{action: 'rename', name}`. Written with the change it records; such a line has only `senderId`, `type`, `event`, `createdAt` |
 
 Indexes: `createdAt` desc (single field, automatic).
 

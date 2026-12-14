@@ -174,6 +174,13 @@ void main() {
       expect(find.text('edited · '), findsOneWidget);
     });
 
+    testWidgets('a group event line is centered text', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SystemLine(text: 'Sara added you'))));
+      expect(find.text('Sara added you'), findsOneWidget);
+      final center = tester.getCenter(find.text('Sara added you')).dx;
+      expect(center, closeTo(tester.view.physicalSize.width / tester.view.devicePixelRatio / 2, 1));
+    });
+
     testWidgets('a collapsed message from someone I blocked can be shown', (tester) async {
       var shown = 0;
       await tester.pumpWidget(MaterialApp(home: Scaffold(body: BlockedMessageBubble(onShow: () => shown++))));

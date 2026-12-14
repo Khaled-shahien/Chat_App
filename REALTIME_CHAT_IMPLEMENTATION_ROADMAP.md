@@ -67,6 +67,13 @@ Environment notes:
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
 - [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [x]
   forwarding · [x] pins · [x] starred · [x] search (in a chat)
+- [x] Group system lines: added / removed / left, made or dismissed as admin, ownership handed
+  over, and renamed each write a centered line (`type: system`, `event` map) in the same batch as
+  the change. The rules check every line against the change it came with, so a line cannot be
+  faked; lines cannot be deleted for everyone and do not change the chat list preview.
+  Verified live 2026-12-14.
+- Known gaps (system lines): changes made before this have no lines; description and
+  permission changes write none; group creation has no "created the group" line.
 - [x] Starred messages: long-press › Star / Unstar (my own private list in
   `users/{uid}/starred`, rules tightened 2026-12-14). Starred bubbles show a small star. Chats ›
   ⋮ › Starred messages lists them newest first with sender › chat; each message is read live, so

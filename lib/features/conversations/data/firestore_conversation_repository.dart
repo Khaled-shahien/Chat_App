@@ -195,6 +195,18 @@ class FirestoreConversationRepository implements ConversationRepository {
     return (id: ref.id, failed: failed);
   }
 
+  /// A group event line, written in the same batch as the change it records (the rules check
+  /// they match). It does not touch the list preview.
+  void _eventLine(WriteBatch batch, DocumentReference<Map<String, dynamic>> conv, String me,
+      Map<String, Object> event) {
+    batch.set(conv.collection('messages').doc(), {
+      'senderId': me,
+      'type': 'system',
+      'event': event,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   @override
   Future<void> addMember(String conversationId, {required String me, required String uid}) {
     final ref = _conv(conversationId);
@@ -210,6 +222,7 @@ class FirestoreConversationRepository implements ConversationRepository {
         'joinedAt': FieldValue.serverTimestamp(),
         'addedBy': me,
       });
+    _eventLine(batch, ref, me, {'action': 'add', 'target': uid});
     return _guard(batch.commit);
   }
 
@@ -222,13 +235,18 @@ class FirestoreConversationRepository implements ConversationRepository {
         'lastMembershipChange': _change('remove', uid, me),
       })
       ..delete(ref.collection('members').doc(uid));
+    _eventLine(batch, ref, me, {'action': 'remove', 'target': uid});
     return _guard(batch.commit);
   }
 
   @override
-  Future<void> setRole(String conversationId, {required String uid, required GroupRole role}) {
+  Future<void> setRole(String conversationId,
+      {required String me, required String uid, required GroupRole role}) {
     assert(role == GroupRole.admin || role == GroupRole.member);
-    return _guard(() => _conv(conversationId).collection('members').doc(uid).update({'role': role.name}));
+    final ref = _conv(conversationId);
+    final batch = _db.batch()..update(ref.collection('members').doc(uid), {'role': role.name});
+    _eventLine(batch, ref, me, {'action': role == GroupRole.admin ? 'promote' : 'demote', 'target': uid});
+    return _guard(batch.commit);
   }
 
   @override
@@ -238,16 +256,25 @@ class FirestoreConversationRepository implements ConversationRepository {
       ..update(ref, {'ownerId': to})
       ..update(ref.collection('members').doc(to), {'role': 'owner'})
       ..update(ref.collection('members').doc(me), {'role': 'admin'});
+    _eventLine(batch, ref, me, {'action': 'owner', 'target': to});
     return _guard(batch.commit);
   }
 
   @override
-  Future<void> updateGroupInfo(String conversationId, {required String name, String? description}) {
+  Future<void> updateGroupInfo(String conversationId,
+      {required String me, required String name, String? description, String? previousName}) {
     final desc = description?.trim() ?? '';
-    return _guard(() => _conv(conversationId).update({
-          'name': name.trim(),
-          'description': desc.isEmpty ? FieldValue.delete() : desc,
-        }));
+    final ref = _conv(conversationId);
+    final batch = _db.batch()
+      ..update(ref, {
+        'name': name.trim(),
+        'description': desc.isEmpty ? FieldValue.delete() : desc,
+      });
+    // The rules allow a rename line only when the name really changed.
+    if (previousName != null && previousName != name.trim()) {
+      _eventLine(batch, ref, me, {'action': 'rename', 'name': name.trim()});
+    }
+    return _guard(batch.commit);
   }
 
   @override

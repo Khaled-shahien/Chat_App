@@ -9,6 +9,57 @@ enum MessageType { text, image, voice, file, location, system }
 /// Delivery lifecycle shown on my own messages (REALTIME_CHAT_ARCHITECTURE.md §4).
 enum MessageStatus { sending, sent, read }
 
+/// What a group event line (`type: system`) records. The rules check it against the change it
+/// was written with.
+class SystemEvent {
+  const SystemEvent({required this.action, this.target, this.name});
+
+  /// `add`, `remove`, `promote`, `demote`, `owner` or `rename`.
+  final String action;
+
+  /// The member it is about (not for `rename`).
+  final String? target;
+
+  /// The new group name (`rename` only).
+  final String? name;
+
+  static SystemEvent? fromMap(Object? m) {
+    if (m is! Map || m['action'] is! String) return null;
+    return SystemEvent(
+      action: m['action'] as String,
+      target: m['target'] as String?,
+      name: m['name'] as String?,
+    );
+  }
+
+  Map<String, Object> toMap() => {
+    'action': action,
+    'target': ?target,
+    'name': ?name,
+  };
+
+  /// One line for the chat, with the actor's and target's display names. [me] is my uid.
+  String describe({
+    required String actor,
+    required String actorName,
+    required String me,
+    String? targetName,
+  }) {
+    final who = actor == me ? 'You' : actorName;
+    final whom = target == me ? 'you' : (targetName ?? 'someone');
+    return switch (action) {
+      'add' => '$who added $whom',
+      'remove' when target == actor => '$who left',
+      'remove' => '$who removed $whom',
+      'promote' => '$who made $whom an admin',
+      'demote' => '$who removed $whom as admin',
+      'owner' => '$who made $whom the group owner',
+      'rename' => '$who changed the group name to "${name ?? ''}"',
+      _ => '$who updated the group',
+    };
+  }
+}
+
 class ReplyRef {
   const ReplyRef({
     required this.messageId,
@@ -36,7 +87,11 @@ class Message {
     this.attachments = const [],
     this.location,
     this.reactions = const {},
+    this.event,
   });
+
+  /// Set on group event lines (`type: system`).
+  final SystemEvent? event;
 
   /// One emoji per member who reacted, keyed by uid.
   final Map<String, String> reactions;

@@ -976,7 +976,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   String? senderName;
                   if ((conversation?.isGroup ?? false) &&
                       !mine &&
-                      older?.senderId != m.senderId) {
+                      (older?.senderId != m.senderId ||
+                          older?.type == MessageType.system)) {
                     senderName = ref
                         .watch(profileProvider(m.senderId))
                         .value
@@ -985,6 +986,31 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   final isGroup = conversation?.isGroup ?? false;
                   final blocked =
                       ref.watch(blockedUidsProvider).value ?? const <String>{};
+                  if (m.type == MessageType.system) {
+                    final e = m.event;
+                    String nameOf(String uid) =>
+                        ref.watch(profileProvider(uid)).value?.displayName ??
+                        '…';
+                    return Column(
+                      children: [
+                        if (showDay)
+                          _DayChip(label: daySeparator(m.createdAt!)),
+                        SystemLine(
+                          key: Key('system_${m.id}'),
+                          text:
+                              e?.describe(
+                                actor: m.senderId,
+                                actorName: nameOf(m.senderId),
+                                me: me,
+                                targetName: e.target == null
+                                    ? null
+                                    : nameOf(e.target!),
+                              ) ??
+                              'Group updated',
+                        ),
+                      ],
+                    );
+                  }
                   if (!_revealed.contains(m.id) &&
                       BlockPolicy.hides(
                         isGroup: isGroup,

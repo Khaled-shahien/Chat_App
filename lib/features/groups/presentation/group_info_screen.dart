@@ -300,7 +300,7 @@ class _MemberTile extends ConsumerWidget {
                   title: const Text('Make group admin'),
                   onTap: () {
                     close();
-                    _run(context, () => repo.setRole(cid, uid: member.uid, role: GroupRole.admin));
+                    _run(context, () => repo.setRole(cid, me: me, uid: member.uid, role: GroupRole.admin));
                   },
                 ),
               if (GroupPolicy.canDemote(myRole, target))
@@ -309,7 +309,7 @@ class _MemberTile extends ConsumerWidget {
                   title: const Text('Dismiss as admin'),
                   onTap: () {
                     close();
-                    _run(context, () => repo.setRole(cid, uid: member.uid, role: GroupRole.member));
+                    _run(context, () => repo.setRole(cid, me: me, uid: member.uid, role: GroupRole.member));
                   },
                 ),
               if (GroupPolicy.canTransferTo(myRole, target))
@@ -383,8 +383,10 @@ class _EditInfoDialogState extends ConsumerState<_EditInfoDialog> {
       context,
       () => ref.read(conversationRepositoryProvider).updateGroupInfo(
             widget.conversation.id,
+            me: ref.read(currentUidProvider),
             name: _name.text,
             description: _description.text,
+            previousName: widget.conversation.name,
           ),
     );
     if (!mounted) return;

@@ -307,6 +307,74 @@ describe('reactions', () => {
   });
 });
 
+describe('group event lines', () => {
+  const line = (f, event, id = `s${Math.random().toString(36).slice(2, 10)}`) =>
+    [doc(f, `conversations/${GID}/messages/${id}`), { senderId: null, type: 'system', event, createdAt: serverTimestamp() }];
+  const withLine = (batch, f, by, event) => {
+    const [ref, body] = line(f, event);
+    batch.set(ref, { ...body, senderId: by });
+    return batch;
+  };
+  beforeEach(() => seedGroup());
+
+  it('adding, removing and leaving each carry a matching line', async () => {
+    let f = db(CAROL);
+    await assertSucceeds(withLine(addMemberBatch(f, CAROL, EVE), f, CAROL, { action: 'add', target: EVE }).commit());
+    f = db(CAROL);
+    await assertSucceeds(withLine(removeMemberBatch(f, CAROL, EVE, [ALICE, BOB, CAROL, EVE]), f, CAROL, { action: 'remove', target: EVE }).commit());
+    f = db(BOB);
+    await assertSucceeds(withLine(removeMemberBatch(f, BOB, BOB), f, BOB, { action: 'remove', target: BOB }).commit());
+  });
+
+  it('lines that do not match a change are refused', async () => {
+    const f = db(CAROL);
+    const [ref, body] = line(f, { action: 'add', target: EVE });
+    await assertFails(setDoc(ref, { ...body, senderId: CAROL }));
+    await assertFails(withLine(addMemberBatch(f, CAROL, EVE), f, CAROL, { action: 'add', target: BOB }).commit());
+    await assertFails(withLine(addMemberBatch(f, CAROL, EVE), f, CAROL, { action: 'remove', target: EVE }).commit());
+    await assertFails(withLine(addMemberBatch(f, CAROL, EVE), f, ALICE, { action: 'add', target: EVE }).commit());
+    const b = addMemberBatch(f, CAROL, EVE);
+    const [r2, body2] = line(f, { action: 'add', target: EVE });
+    b.set(r2, { ...body2, senderId: CAROL, text: 'Carol is great' });
+    await assertFails(b.commit());
+  });
+
+  it('role, ownership and rename lines follow the real change', async () => {
+    const f = db(ALICE);
+    let b = writeBatch(f);
+    b.update(doc(f, `conversations/${GID}/members/${BOB}`), { role: 'admin' });
+    await assertSucceeds(withLine(b, f, ALICE, { action: 'promote', target: BOB }).commit());
+    b = writeBatch(f);
+    b.update(doc(f, `conversations/${GID}/members/${BOB}`), { role: 'member' });
+    await assertSucceeds(withLine(b, f, ALICE, { action: 'demote', target: BOB }).commit());
+    await assertFails(withLine(writeBatch(f), f, ALICE, { action: 'promote', target: BOB }).commit());
+
+    b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), { name: 'Crew' });
+    await assertSucceeds(withLine(b, f, ALICE, { action: 'rename', name: 'Crew' }).commit());
+    b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), { name: 'Crew', description: 'x' });
+    await assertFails(withLine(b, f, ALICE, { action: 'rename', name: 'Crew' }).commit());
+
+    b = writeBatch(f);
+    b.update(doc(f, 'conversations', GID), { ownerId: CAROL });
+    b.update(doc(f, `conversations/${GID}/members/${CAROL}`), { role: 'owner' });
+    b.update(doc(f, `conversations/${GID}/members/${ALICE}`), { role: 'admin' });
+    await assertSucceeds(withLine(b, f, ALICE, { action: 'owner', target: CAROL }).commit());
+  });
+
+  it('no lines in direct chats; lines cannot be deleted for everyone', async () => {
+    await seedDirectChat();
+    await assertFails(setDoc(doc(db(ALICE), `conversations/${CID}/messages/x1`), {
+      senderId: ALICE, type: 'system', event: { action: 'rename', name: 'x' }, createdAt: serverTimestamp(),
+    }));
+    await seed((f) => setDoc(doc(f, `conversations/${GID}/messages/sys`), {
+      senderId: ALICE, type: 'system', event: { action: 'rename', name: 'Team' }, createdAt: Timestamp.now(),
+    }));
+    await assertFails(updateDoc(doc(db(ALICE), `conversations/${GID}/messages/sys`), { deletedForEveryone: true }));
+  });
+});
+
 describe('starred messages', () => {
   const star = (who, owner, cid, mid, extra = {}) => setDoc(doc(db(who), `users/${owner}/starred/${cid}_${mid}`), {
     conversationId: cid, messageId: mid, starredAt: serverTimestamp(), ...extra,

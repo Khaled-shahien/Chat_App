@@ -31,9 +31,13 @@ abstract interface class ConversationRepository {
 
   /// Removes [uid]; pass `uid == me` to leave.
   Future<void> removeMember(String conversationId, {required String me, required String uid});
-  Future<void> setRole(String conversationId, {required String uid, required GroupRole role});
+  /// Each change below also writes a group event line ("Sara made Omar an admin").
+  Future<void> setRole(String conversationId,
+      {required String me, required String uid, required GroupRole role});
   Future<void> transferOwnership(String conversationId, {required String me, required String to});
-  Future<void> updateGroupInfo(String conversationId, {required String name, String? description});
+  /// Pass [previousName] to record a rename line when the name changed.
+  Future<void> updateGroupInfo(String conversationId,
+      {required String me, required String name, String? description, String? previousName});
   Future<void> updatePermissions(String conversationId, GroupPermissions permissions);
 
   Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes);

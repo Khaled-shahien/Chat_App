@@ -27,6 +27,7 @@ class FirestoreMessageRepository implements MessageRepository {
           if (a is Map<String, dynamic>) Attachment.fromMap(a),
       ],
       location: SharedLocation.fromMap(data['location']),
+      event: SystemEvent.fromMap(data['event']),
       reactions: {
         for (final e in (data['reactions'] as Map? ?? const {}).entries)
           if (e.key is String && e.value is String)

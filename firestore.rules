@@ -382,8 +382,53 @@ service cloud.firestore {
           || (d.searchTokens is list && d.searchTokens.size() <= 200);
       }
 
+      // A group event line ("Sara added Omar"), written by the actor in the same batch as the
+      // change it describes; each kind is checked against that change, so none can be faked.
+      function systemEvent() {
+        let e = data().event;
+        let before = conv(cid).data;
+        let after = convAfter(cid).data;
+        let change = after.get('lastMembershipChange', {});
+        return before.type == 'group'
+          && data().keys().hasOnly(['senderId', 'type', 'event', 'createdAt'])
+          && data().type == 'system'
+          && data().senderId == uid()
+          && data().createdAt == request.time
+          && e is map
+          && e.action is string
+          && (
+            (e.action in ['add', 'remove']
+              && e.keys().hasOnly(['action', 'target'])
+              && change.get('action', '') == e.action
+              && change.get('uid', '') == e.target
+              && change.get('by', '') == uid()
+              && change.get('at', null) == request.time)
+            ||
+            (e.action in ['promote', 'demote']
+              && e.keys().hasOnly(['action', 'target'])
+              && get(memberPath(cid, e.target)).data.role
+                   == (e.action == 'promote' ? 'member' : 'admin')
+              && getAfter(memberPath(cid, e.target)).data.role
+                   == (e.action == 'promote' ? 'admin' : 'member'))
+            ||
+            (e.action == 'owner'
+              && e.keys().hasOnly(['action', 'target'])
+              && before.ownerId == uid()
+              && after.ownerId == e.target
+              && e.target != uid())
+            ||
+            (e.action == 'rename'
+              && e.keys().hasOnly(['action', 'name'])
+              && e.name is string
+              && after.name == e.name
+              && before.name != e.name)
+          );
+      }
+
       match /messages/{messageId} {
         allow read: if isMember(cid);
+
+        allow create: if isMember(cid) && systemEvent();
 
         allow create: if isMember(cid)
           && data().senderId == uid()
@@ -419,6 +464,7 @@ service cloud.firestore {
             ||
             (onlyChanges(['deletedForEveryone', 'text', 'attachments', 'location', 'mentions',
                           'searchTokens'])
+              && resource.data.type != 'system'
               && data().deletedForEveryone == true
               && !('text' in data()) && !('attachments' in data()) && !('searchTokens' in data())
               && !('location' in data()) && !('mentions' in data())

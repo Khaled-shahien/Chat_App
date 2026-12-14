@@ -13,6 +13,8 @@
 //   node bots.e2e.mjs react <i> <cid> <emoji|-> -> bot i reacts to the newest message
 //   node bots.e2e.mjs last <i> <cid> -> list preview and newest message as bot i sees them
 //   node bots.e2e.mjs pin <i> <cid> <text> -> bot i pins the newest message with that text (prints pins)
+//   node bots.e2e.mjs group <i> <name> <uid...> -> bot i creates a group and adds each uid, with event lines
+//   node bots.e2e.mjs group-event <i> <promote|demote|rename|leave> [uid|name] -> on bot i's latest group
 //   node bots.e2e.mjs forward-files <i> <fromCid> <fromMid> <toCid> -> media-url's answer to copying files
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
@@ -382,6 +384,58 @@ if (cmd === 'create') {
       await updateDoc(doc(db, 'conversations', target), { pinnedMessageIds: after });
       console.log(JSON.stringify({ pinned: text, before: before.length, after: after.length }));
     } catch (e) { console.log(JSON.stringify({ refused: e.code, pins: before.length })); }
+  });
+} else if (cmd === 'group') {
+  const [i, name, ...uids] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const gid = `g_${randomBytes(10).toString('hex')}`;
+    const conv = doc(db, 'conversations', gid);
+    let b = writeBatch(db);
+    b.set(conv, {
+      type: 'group', name, ownerId: user.uid, memberIds: [user.uid], createdBy: user.uid,
+      permissions: { send: 'all', addMembers: 'admins', editInfo: 'admins' },
+      createdAt: serverTimestamp(), lastActivityAt: serverTimestamp(), typingKey: randomBytes(16).toString('hex'),
+    });
+    b.set(doc(db, `conversations/${gid}/members/${user.uid}`), { uid: user.uid, role: 'owner', joinedAt: serverTimestamp(), addedBy: user.uid });
+    await b.commit();
+    const { arrayUnion } = await import('firebase/firestore');
+    for (const uid of uids) {
+      b = writeBatch(db);
+      b.update(conv, { memberIds: arrayUnion(uid), lastMembershipChange: { action: 'add', uid, by: user.uid, at: serverTimestamp() } });
+      b.set(doc(db, `conversations/${gid}/members/${uid}`), { uid, role: 'member', joinedAt: serverTimestamp(), addedBy: user.uid });
+      b.set(doc(collection(db, `conversations/${gid}/messages`)), { senderId: user.uid, type: 'system', event: { action: 'add', target: uid }, createdAt: serverTimestamp() });
+      await b.commit();
+    }
+    console.log(JSON.stringify({ group: gid, added: uids.length }));
+  });
+} else if (cmd === 'group-event') {
+  const [i, action, arg] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const gid = await resolveTarget(db, user.uid, 'latest-group');
+    const conv = doc(db, 'conversations', gid);
+    const line = (event) => [doc(collection(db, `conversations/${gid}/messages`)),
+      { senderId: user.uid, type: 'system', event, createdAt: serverTimestamp() }];
+    const b = writeBatch(db);
+    if (action === 'promote' || action === 'demote') {
+      b.update(doc(db, `conversations/${gid}/members/${arg}`), { role: action === 'promote' ? 'admin' : 'member' });
+      b.set(...line({ action, target: arg }));
+    } else if (action === 'rename') {
+      b.update(conv, { name: arg });
+      b.set(...line({ action, name: arg }));
+    } else if (action === 'leave') {
+      const { arrayRemove } = await import('firebase/firestore');
+      b.update(conv, { memberIds: arrayRemove(user.uid), lastMembershipChange: { action: 'remove', uid: user.uid, by: user.uid, at: serverTimestamp() } });
+      b.delete(doc(db, `conversations/${gid}/members/${user.uid}`));
+      b.set(...line({ action: 'remove', target: user.uid }));
+    } else if (action === 'fake') {
+      b.set(...line({ action: 'add', target: arg }));
+    }
+    try { await b.commit(); console.log(JSON.stringify({ ok: action })); }
+    catch (e) { console.log(JSON.stringify({ refused: action, code: e.code })); }
   });
 } else if (cmd === 'forward-files') {
   // forward-files <i> <fromCid> <fromMid> <toCid> -> what media-url answers when bot i asks to copy
