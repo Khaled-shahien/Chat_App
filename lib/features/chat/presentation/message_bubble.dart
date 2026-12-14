@@ -19,7 +19,11 @@ class MessageBubble extends StatelessWidget {
     this.senderName,
     this.onImageTap,
     this.replyPlaceholder,
+    this.starred = false,
   });
+
+  /// I starred this message (only I see the star).
+  final bool starred;
 
   final VoidCallback? onImageTap;
 
@@ -150,6 +154,16 @@ class MessageBubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (starred && !deleted) ...[
+                      Icon(
+                        Icons.star,
+                        key: const Key('starredIcon'),
+                        size: 14,
+                        color: fg.withValues(alpha: 0.6),
+                        semanticLabel: 'Starred',
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     if (message.editedAt != null && !deleted)
                       Text(
                         'edited · ',

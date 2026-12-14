@@ -69,8 +69,17 @@ service cloud.firestore {
           && data().updatedAt == request.time;
       }
 
+      // Messages I starred, private to me. One doc per message, id `{cid}_{mid}`; only for chats
+      // I am in. Nothing to update: star again means a new doc after unstarring.
       match /starred/{id} {
-        allow read, write: if isSelf(userId);
+        allow read, delete: if isSelf(userId);
+        allow create: if isSelf(userId)
+          && data().keys().hasOnly(['conversationId', 'messageId', 'starredAt'])
+          && data().conversationId is string
+          && data().messageId is string
+          && id == data().conversationId + '_' + data().messageId
+          && data().starredAt == request.time
+          && isMember(data().conversationId);
       }
 
       match /hiddenMessages/{id} {

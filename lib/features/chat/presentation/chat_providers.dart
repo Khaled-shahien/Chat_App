@@ -11,11 +11,13 @@ import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../media/presentation/media_providers.dart';
 import '../data/firestore_message_repository.dart';
+import '../data/firestore_star_repository.dart';
 import '../data/notify_client.dart';
 import '../domain/forwarding.dart';
 import '../domain/message.dart';
 import '../domain/reactions.dart';
 import '../domain/search.dart';
+import '../domain/starred.dart';
 import '../domain/message_repository.dart';
 
 final messageRepositoryProvider = Provider<MessageRepository>(
@@ -121,8 +123,26 @@ class MessageSearch {
 
 final messageSearchProvider = Provider<MessageSearch>(MessageSearch.new);
 
-/// One pinned message, live (null once it no longer exists).
-final pinnedMessageProvider = StreamProvider.autoDispose
+final starRepositoryProvider = Provider<StarRepository>(
+  (ref) => FirestoreStarRepository(ref.watch(firestoreProvider)),
+);
+
+/// Messages I starred, newest first.
+final myStarsProvider = StreamProvider.autoDispose<List<StarredRef>>(
+  (ref) =>
+      ref.watch(starRepositoryProvider).watchAll(ref.watch(currentUidProvider)),
+);
+
+/// Ids of the messages I starred in one chat, for the star in their bubbles.
+final starredInProvider = StreamProvider.autoDispose
+    .family<Set<String>, String>(
+      (ref, conversationId) => ref
+          .watch(starRepositoryProvider)
+          .watchIn(ref.watch(currentUidProvider), conversationId),
+    );
+
+/// One message, live (null once it no longer exists): pins and starred messages.
+final messageProvider = StreamProvider.autoDispose
     .family<Message?, ({String conversationId, String messageId})>(
       (ref, key) => ref
           .watch(messageRepositoryProvider)
@@ -261,6 +281,26 @@ class ChatSender {
       );
     }
     return failed;
+  }
+
+  /// Stars or unstars a message for me. Shown at once and synced when online; [onRejected]
+  /// runs if the server refuses (for example I was removed from the chat).
+  void setStarred(
+    String conversationId,
+    String messageId, {
+    required bool starred,
+    void Function()? onRejected,
+  }) {
+    final repo = _ref.read(starRepositoryProvider);
+    final me = _ref.read(currentUidProvider);
+    unawaited(
+      (starred
+              ? repo.star(me, conversationId, messageId)
+              : repo.unstar(me, conversationId, messageId))
+          .catchError((Object e) {
+            if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+          }),
+    );
   }
 
   /// Pins [messageId] first in [current] (the oldest pin drops off when full), or unpins it.

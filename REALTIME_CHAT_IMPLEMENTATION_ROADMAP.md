@@ -66,7 +66,14 @@ Environment notes:
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
 - [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [x]
-  forwarding · [x] pins · [ ] starred · [x] search (in a chat)
+  forwarding · [x] pins · [x] starred · [x] search (in a chat)
+- [x] Starred messages: long-press › Star / Unstar (my own private list in
+  `users/{uid}/starred`, rules tightened 2026-12-14). Starred bubbles show a small star. Chats ›
+  ⋮ › Starred messages lists them newest first with sender › chat; each message is read live, so
+  deleted or no-longer-readable ones say "no longer available". Tapping opens the chat at the
+  message (`/conversation/:id?focus=`); the star button unstars. Verified live 2026-12-14.
+- Known gaps (starred): the list reads each message one by one (up to 200); stars survive
+  leaving a chat (shown as unavailable until unstarred).
 - [x] Search in a chat: search icon in the chat's app bar. Each message carries `searchTokens`
   (schema change + composite index, user-approved 2026-12-14): words and word beginnings,
   lowercased, Arabic marks removed and letter variants folded. Firestore is asked for the

@@ -15,6 +15,7 @@ import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/forwarding.dart';
 import '../domain/reactions.dart';
+import '../domain/starred.dart';
 import '../domain/message.dart';
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/image_picking.dart';
@@ -34,9 +35,16 @@ import 'pin_banner.dart';
 import 'message_search_screen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.conversationId});
+  const ChatScreen({
+    super.key,
+    required this.conversationId,
+    this.focusMessageId,
+  });
 
   final String conversationId;
+
+  /// Scrolled to once the messages load (opened from Starred messages).
+  final String? focusMessageId;
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -63,6 +71,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   /// Briefly tinted after jumping to it.
   String? _highlighted;
+
+  /// The jump to [ChatScreen.focusMessageId] has been started.
+  bool _focused = false;
 
   /// The voice recorder bar is showing in place of the composer.
   bool _recording = false;
@@ -479,6 +490,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final notifier = ref.read(
       chatMessagesProvider(widget.conversationId).notifier,
     );
+    // Opened with a target: the list may not be laid out yet.
+    for (var wait = 0; wait < 30 && mounted && !_scroll.hasClients; wait++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
     if (_scroll.hasClients) _scroll.jumpTo(0);
     for (var step = 0; step < 60 && mounted; step++) {
       await WidgetsBinding.instance.endOfFrame;
@@ -560,6 +575,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     Message m, {
     required bool canReact,
     List<String>? pins,
+    bool? starred,
   }) {
     // Nothing applies to a deleted message (no reply, copy, delete or report).
     if (m.deletedForEveryone) return;
@@ -618,6 +634,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 onTap: () {
                   Navigator.pop(sheet);
                   _forward(m);
+                },
+              ),
+            if (starred != null && StarPolicy.canStar(m))
+              ListTile(
+                key: Key(starred ? 'unstarMessage' : 'starMessage'),
+                leading: Icon(starred ? Icons.star_outline : Icons.star),
+                title: Text(starred ? 'Unstar' : 'Star'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  final messenger = ScaffoldMessenger.of(context);
+                  ref
+                      .read(chatSenderProvider)
+                      .setStarred(
+                        widget.conversationId,
+                        m.id,
+                        starred: !starred,
+                        onRejected: () => messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('Could not change the star.'),
+                          ),
+                        ),
+                      );
                 },
               ),
             if (pins != null &&
@@ -740,12 +778,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         conversation != null &&
         PinPolicy.canPin(conversation, myRole: myRole, iBlocked: iBlocked);
     final blockedNow = ref.watch(blockedUidsProvider).value ?? const <String>{};
+    final starredIds =
+        ref.watch(starredInProvider(widget.conversationId)).value ??
+        const <String>{};
     // Pins that still exist and are not deleted, newest first.
     final pinned = <Message>[
       for (final id in conversation?.pinnedMessageIds ?? const <String>[])
         ?ref
             .watch(
-              pinnedMessageProvider((
+              messageProvider((
                 conversationId: widget.conversationId,
                 messageId: id,
               )),
@@ -778,6 +819,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     } else {
       final presence = ref.watch(presenceProvider(otherId!)).value;
       subtitle = presence == null ? null : presenceLabel(presence);
+    }
+
+    if (!_focused &&
+        widget.focusMessageId != null &&
+        messages is AsyncData<List<Message>>) {
+      _focused = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _jumpTo(widget.focusMessageId!),
+      );
     }
 
     ref.listen(chatMessagesProvider(widget.conversationId), (_, next) {
@@ -971,6 +1021,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           m,
                           canReact: canSend,
                           pins: canPin ? conversation.pinnedMessageIds : null,
+                          starred: removed ? null : starredIds.contains(m.id),
                         ),
                         child: MessageBubble(
                           message: m,
@@ -978,6 +1029,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           status: mine ? m.statusFor(othersRead) : null,
                           senderName: senderName,
                           onImageTap: () => _openImage(m),
+                          starred: starredIds.contains(m.id),
                           replyPlaceholder: reply == null
                               ? null
                               : value.any(

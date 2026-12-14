@@ -307,6 +307,29 @@ describe('reactions', () => {
   });
 });
 
+describe('starred messages', () => {
+  const star = (who, owner, cid, mid, extra = {}) => setDoc(doc(db(who), `users/${owner}/starred/${cid}_${mid}`), {
+    conversationId: cid, messageId: mid, starredAt: serverTimestamp(), ...extra,
+  });
+  beforeEach(seedDirectChat);
+
+  it('I star and unstar messages of my chats, privately', async () => {
+    await assertSucceeds(star(ALICE, ALICE, CID, 'm1'));
+    await assertSucceeds(getDocs(query(collection(db(ALICE), `users/${ALICE}/starred`), where('conversationId', '==', CID))));
+    await assertFails(getDoc(doc(db(BOB), `users/${ALICE}/starred/${CID}_m1`)));
+    await assertFails(updateDoc(doc(db(ALICE), `users/${ALICE}/starred/${CID}_m1`), { messageId: 'm2' }));
+    await assertSucceeds(deleteDoc(doc(db(ALICE), `users/${ALICE}/starred/${CID}_m1`)));
+  });
+
+  it('refuses other users, chats I am not in, mismatched ids, client times and extra fields', async () => {
+    await assertFails(star(BOB, ALICE, CID, 'm1'));
+    await assertFails(star(EVE, EVE, CID, 'm1'));
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}/starred/x_m1`), { conversationId: CID, messageId: 'm1', starredAt: serverTimestamp() }));
+    await assertFails(star(ALICE, ALICE, CID, 'm1', { starredAt: Timestamp.now() }));
+    await assertFails(star(ALICE, ALICE, CID, 'm1', { preview: 'copied text' }));
+  });
+});
+
 describe('search tokens', () => {
   const at = (who, id) => doc(db(who), `conversations/${CID}/messages/${id}`);
   beforeEach(seedDirectChat);

@@ -6,6 +6,7 @@ import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/chat/presentation/chat_screen.dart';
+import '../features/chat/presentation/starred_screen.dart';
 import '../features/conversations/presentation/conversations_screen.dart';
 import '../features/conversations/presentation/new_chat_screen.dart';
 import '../features/groups/presentation/add_members_screen.dart';
@@ -98,14 +99,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const CreateGroupScreen(),
       ),
       GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
+      GoRoute(path: '/starred', builder: (_, _) => const StarredScreen()),
       GoRoute(
         path: '/privacy/blocked',
         builder: (_, _) => const BlockedUsersScreen(),
       ),
       GoRoute(
         path: '/conversation/:id',
-        builder: (_, state) =>
-            ChatScreen(conversationId: state.pathParameters['id']!),
+        builder: (_, state) => ChatScreen(
+          conversationId: state.pathParameters['id']!,
+          focusMessageId: state.uri.queryParameters['focus'],
+        ),
         routes: [
           GoRoute(
             path: 'info',

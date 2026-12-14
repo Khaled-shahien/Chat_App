@@ -101,8 +101,13 @@ Superseded 2026-12-14 by the `reactions` map on the message: the subcollection n
 listener per message and a Cloud Function for counts, which the free plan does not have. Its
 rules stay until removed in a cleanup.
 
-### `conversations/{cid}/pins/{mid}` — `pinnedBy`, `pinnedAt`.
-### `users/{uid}/starred/{cid_mid}` — `conversationId`, `messageId`, `starredAt`.
+### ~~`conversations/{cid}/pins/{mid}`~~ (not used)
+Superseded 2026-12-14 by `pinnedMessageIds` on the conversation.
+
+### `users/{uid}/starred/{cid_mid}` — `conversationId`, `messageId`, `starredAt`
+Private to the user. Created only for a chat they are in, with the doc id equal to
+`{conversationId}_{messageId}` and `starredAt` = server time; no other fields, no updates;
+deleted to unstar. The message is read live from its chat (no copied text).
 
 ### `reports/{reportId}` — create-only for reporter, readable by nobody client-side
 `reporterId`, `targetUid`, `conversationId?`, `messageId?`, `reason`, `note?`, `createdAt`,

@@ -53,11 +53,16 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
             onSelected: (v) => switch (v) {
               'signOut' => _signOut(),
               'privacy' => context.push('/privacy'),
+              'starred' => context.push('/starred'),
               _ => null,
             },
             itemBuilder: (_) => [
               if (me != null)
                 PopupMenuItem(enabled: false, child: Text('@${me.username}')),
+              const PopupMenuItem(
+                value: 'starred',
+                child: Text('Starred messages'),
+              ),
               const PopupMenuItem(value: 'privacy', child: Text('Privacy')),
               const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
             ],
