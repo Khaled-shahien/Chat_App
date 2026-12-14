@@ -114,6 +114,19 @@ abstract final class MessagePolicy {
       m.type != MessageType.system &&
       (m.createdAt == null || now.difference(m.createdAt!) < deleteWindow);
 
+  /// One line describing [m], for quotes and the chat list preview.
+  static String summary(Message m) => preview(switch (m.type) {
+    MessageType.image => MediaPolicy.previewFor(m.text),
+    MessageType.location => LocationPolicy.preview,
+    MessageType.file => MediaPolicy.documentPreview(
+      m.attachments.firstOrNull?.name,
+    ),
+    MessageType.voice => MediaPolicy.voicePreview(
+      m.attachments.firstOrNull?.durationMs,
+    ),
+    _ => m.text ?? '',
+  });
+
   static String preview(String text) {
     final oneLine = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return oneLine.length <= previewLength

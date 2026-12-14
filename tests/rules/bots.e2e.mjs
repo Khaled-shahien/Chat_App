@@ -12,6 +12,7 @@
 //   node bots.e2e.mjs media <i> <download|delete> <path> -> media-url's answer for one file
 //   node bots.e2e.mjs react <i> <cid> <emoji|-> -> bot i reacts to the newest message
 //   node bots.e2e.mjs last <i> <cid> -> list preview and newest message as bot i sees them
+//   node bots.e2e.mjs forward-files <i> <fromCid> <fromMid> <toCid> -> media-url's answer to copying files
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
 //   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
@@ -349,7 +350,22 @@ if (cmd === 'create') {
     const c = (await getDoc(doc(db, 'conversations', target))).data();
     const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(1));
     const m = (await getDocs(q)).docs[0]?.data();
-    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, text: m.text ?? null, reactions: m.reactions ?? {}, edited: !!m.editedAt, deleted: m.deletedForEveryone ?? false, keys: Object.keys(m).sort().join(',') } }));
+    console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, text: m.text ?? null, reactions: m.reactions ?? {}, edited: !!m.editedAt, deleted: m.deletedForEveryone ?? false, forwarded: m.forwarded ?? false, paths: (m.attachments ?? []).map((a) => a.storagePath), keys: Object.keys(m).sort().join(',') } }));
+  });
+} else if (cmd === 'forward-files') {
+  // forward-files <i> <fromCid> <fromMid> <toCid> -> what media-url answers when bot i asks to copy
+  const [i, fromCid, fromMid, toCid] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const from = await resolveTarget(db, user.uid, fromCid).catch(() => fromCid);
+    const to = await resolveTarget(db, user.uid, toCid).catch(() => toCid);
+    const r = await callFn(user, 'media-url', {
+      action: 'forward',
+      from: { conversationId: from, messageId: fromMid },
+      to: { conversationId: to, messageId: randomBytes(16).toString('hex') },
+    });
+    console.log(JSON.stringify({ status: r.status, body: r.body }));
   });
 } else if (cmd === 'online') {
   const [i, seconds] = args;

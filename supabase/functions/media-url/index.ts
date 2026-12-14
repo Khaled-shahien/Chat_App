@@ -7,6 +7,9 @@
 //     -> { "url", "expiresIn" }      (410 once the message was deleted for everyone)
 //   { "action": "delete", "path" }
 //     -> { "deleted": true }         (sender only, after the message was deleted for everyone)
+//   { "action": "forward", "from": { conversationId, messageId }, "to": { conversationId, messageId } }
+//     -> { "paths": [...] }          (copies of the message's files for a forwarded message, in order;
+//                                     the caller must be a member of both chats)
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import {
   getDoc,
@@ -16,7 +19,7 @@ import {
   requireMembership,
   verifyFirebaseIdToken,
 } from '../_shared/firebase.ts';
-import { sanitizeFileName, sizeLimitFor } from '../_shared/media_policy.ts';
+import { forwardPaths, sanitizeFileName, sizeLimitFor } from '../_shared/media_policy.ts';
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
@@ -81,6 +84,42 @@ Deno.serve(handle(async (req) => {
       .createSignedUrl(path, DOWNLOAD_TTL_SECONDS);
     if (error || !data) throw new HttpError(404, 'not found');
     return json(200, { url: data.signedUrl, expiresIn: DOWNLOAD_TTL_SECONDS });
+  }
+
+  if (body.action === 'forward') {
+    const from = body.from as Record<string, unknown> | undefined;
+    const to = body.to as Record<string, unknown> | undefined;
+    const src = {
+      conversationId: String(from?.conversationId ?? ''),
+      messageId: String(from?.messageId ?? ''),
+    };
+    const dest = {
+      conversationId: String(to?.conversationId ?? ''),
+      messageId: String(to?.messageId ?? ''),
+    };
+    const idPattern = /^[A-Za-z0-9_-]{8,64}$/;
+    if (!idPattern.test(src.messageId) || !idPattern.test(dest.messageId)) {
+      throw new HttpError(400, 'bad message id');
+    }
+    await requireMembership(src.conversationId, uid);
+    await requireMembership(dest.conversationId, uid);
+    const message = await getDoc(`conversations/${src.conversationId}/messages/${src.messageId}`);
+    if (!message) throw new HttpError(404, 'not found');
+    if (message.deletedForEveryone === true) throw new HttpError(410, 'deleted');
+    const pairs = forwardPaths(message.attachments, src, dest);
+    if (!pairs) throw new HttpError(400, 'nothing to forward');
+
+    const copied: string[] = [];
+    for (const [fromPath, toPath] of pairs) {
+      const { error } = await supabase.storage.from(BUCKET).copy(fromPath, toPath);
+      if (error) {
+        // Leave nothing half-copied behind.
+        if (copied.length) await supabase.storage.from(BUCKET).remove(copied);
+        throw new HttpError(502, 'storage copy failed');
+      }
+      copied.push(toPath);
+    }
+    return json(200, { paths: copied });
   }
 
   throw new HttpError(400, 'unknown action');

@@ -65,8 +65,21 @@ Environment notes:
   (send / add members / edit info), ownership transfer, leave. Rule-validated client batches
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
-- [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [ ]
-  forwarding · pins · starred · search
+- [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [x]
+  forwarding · [ ] pins · starred · search
+- [x] Forwarding: long-press › Forward on any message that is not deleted or a system line
+  (messages with files only once they reached the server). A sheet lists the chats I can post
+  in (no direct chat with someone I blocked, group send permission respected) and takes up to 5.
+  Each chat gets a new message with `forwarded: true` (rule-checked) and the same type, text,
+  files or location; no reply quote or mentions are copied. Files are copied inside Supabase by
+  the new `media-url` `forward` action (user-approved 2026-12-14), which checks I am in both
+  chats, that the source message is not deleted and that each file sits under that message's
+  own folder; so the copy keeps working if the original is deleted. Bubbles show "Forwarded".
+  Verified live 2026-12-14.
+- Known gaps (forwarding): no "forwarded many times" marker or original sender; if the message
+  write is refused after the files were copied (for example the other person blocked me), the
+  copies stay in storage unused; text forwards say "Forwarded" before the server answers and
+  then report a refusal.
 - [x] Edit: long-press › Edit on my own text message within 15 minutes (only once it reached
   the server). The composer switches to edit mode (banner with the original, Cancel, a check
   button, no attach). One batch writes the text and `editedAt` (server time) and, when it was the

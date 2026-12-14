@@ -84,7 +84,7 @@ list is a single query per user: `orderBy(pinned desc, lastActivityAt desc).limi
 | attachments | list<map>? | `storagePath`, `mime`, `size`, `width?`, `height?`, `durationMs?`, `waveform?` (≤64 ints), `thumbPath?`, `name?` |
 | location | map? | `lat`, `lng`, optional `accuracy` (m); present exactly when `type == 'location'` |
 | replyTo | map? | `messageId`, `senderId`, `preview`, `type` (snapshot, survives deletion) |
-| forwarded | bool | |
+| forwarded | bool? | Only `true` is accepted; set on copies made by Forward (files copied by `media-url` into this chat's own folder) |
 | mentions | string[]? | uids |
 | reactions | map<string,string>? | `{uid: emoji}`, one per member; each member may set or remove only their own key (≤16 UTF-16 units), not on deleted messages, and only if they may post (blocks, group send permission) |
 | editedAt | timestamp? | |

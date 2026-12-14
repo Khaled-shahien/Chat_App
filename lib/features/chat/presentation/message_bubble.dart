@@ -92,6 +92,31 @@ class MessageBubble extends StatelessWidget {
                     color: scheme.primary,
                   ),
                 ),
+              if (message.forwarded && !deleted)
+                Padding(
+                  key: const Key('forwardedLabel'),
+                  padding: image == null
+                      ? const EdgeInsets.only(bottom: 2)
+                      : const EdgeInsets.fromLTRB(6, 2, 6, 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.shortcut,
+                        size: 14,
+                        color: fg.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Forwarded',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: fg.withValues(alpha: 0.6),
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (message.replyTo != null)
                 _ReplyPreview(
                   reply: message.replyTo!,

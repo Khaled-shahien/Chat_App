@@ -1,7 +1,7 @@
 // Run: node --test --experimental-strip-types supabase/functions/_shared/policy.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeFileName, sizeLimitFor } from './media_policy.ts';
+import { forwardPaths, sanitizeFileName, sizeLimitFor } from './media_policy.ts';
 import { buildContent, isMuted } from './notify_policy.ts';
 
 test('size limits per content type', () => {
@@ -34,4 +34,21 @@ test('mute windows', () => {
   assert.equal(isMuted({ mutedUntil: '2026-12-14T00:00:00Z' }, now), true);
   assert.equal(isMuted({ mutedUntil: '2026-12-13T11:00:00Z' }, now), false);
   assert.equal(isMuted(null, now), false);
+});
+
+test('forwarded files must belong to the source message', () => {
+  const from = { conversationId: 'c1', messageId: 'm1' };
+  const to = { conversationId: 'c2', messageId: 'm2' };
+  assert.deepEqual(
+    forwardPaths([{ storagePath: 'c1/m1/a.jpg' }, { storagePath: 'c1/m1/b.jpg' }], from, to),
+    [['c1/m1/a.jpg', 'c2/m2/a.jpg'], ['c1/m1/b.jpg', 'c2/m2/b.jpg']],
+  );
+  // Another chat's file, another message's file, nesting, traversal, nothing to copy.
+  assert.equal(forwardPaths([{ storagePath: 'c9/m1/a.jpg' }], from, to), null);
+  assert.equal(forwardPaths([{ storagePath: 'c1/m7/a.jpg' }], from, to), null);
+  assert.equal(forwardPaths([{ storagePath: 'c1/m1/x/a.jpg' }], from, to), null);
+  assert.equal(forwardPaths([{ storagePath: 'c1/m1/..' }], from, to), null);
+  assert.equal(forwardPaths([{ storagePath: 'c1/m1/' }], from, to), null);
+  assert.equal(forwardPaths([], from, to), null);
+  assert.equal(forwardPaths(undefined, from, to), null);
 });

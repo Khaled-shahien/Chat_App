@@ -88,6 +88,10 @@ class FakeMedia implements MediaRepository {
   @override
   Future<void> delete(String storagePath) async => deleted.add(storagePath);
 
+  @override
+  Future<List<String>> forwardFiles({required String fromConversationId, required String fromMessageId, required String toConversationId, required String toMessageId}) =>
+      throw UnimplementedError();
+
   final deleted = <String>[];
 
   @override

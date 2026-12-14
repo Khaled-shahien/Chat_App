@@ -13,12 +13,14 @@ import '../../notifications/presentation/push_providers.dart';
 import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../domain/forwarding.dart';
 import '../domain/reactions.dart';
 import '../domain/message.dart';
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/image_picking.dart';
 import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
+import 'forward_sheet.dart';
 import 'message_bubble.dart';
 import 'reaction_widgets.dart';
 import 'outgoing_uploads.dart';
@@ -411,6 +413,42 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         );
   }
 
+  Future<void> _forward(Message m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final targets = await pickForwardTargets(context);
+    if (targets == null || targets.isEmpty || !mounted) return;
+    if (m.attachments.isNotEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('Forwarding…')));
+    }
+    final failed = await ref
+        .read(chatSenderProvider)
+        .forward(
+          widget.conversationId,
+          m,
+          targets,
+          onRejected: () => messenger.showSnackBar(
+            const SnackBar(
+              content: Text('A forwarded message could not be delivered.'),
+            ),
+          ),
+        );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            failed == 0
+                ? (targets.length == 1
+                      ? 'Forwarded'
+                      : 'Forwarded to ${targets.length} chats')
+                : failed == targets.length
+                ? 'Could not forward. Check your connection and try again.'
+                : 'Could not forward to $failed of ${targets.length} chats.',
+          ),
+        ),
+      );
+  }
+
   void _showReactors(Message m, List<ReactionGroup> groups, bool canReact) {
     final me = ref.read(currentUidProvider);
     final mineEmoji = m.reactions[me];
@@ -460,17 +498,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   () => _replyTo = ReplyRef(
                     messageId: m.id,
                     senderId: m.senderId,
-                    preview: MessagePolicy.preview(switch (m.type) {
-                      MessageType.image => MediaPolicy.previewFor(m.text),
-                      MessageType.location => LocationPolicy.preview,
-                      MessageType.file => MediaPolicy.documentPreview(
-                        m.attachments.firstOrNull?.name,
-                      ),
-                      MessageType.voice => MediaPolicy.voicePreview(
-                        m.attachments.firstOrNull?.durationMs,
-                      ),
-                      _ => m.text ?? '',
-                    }),
+                    preview: MessagePolicy.summary(m),
                   ),
                 );
               },
@@ -482,6 +510,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 onTap: () {
                   Navigator.pop(sheet);
                   Clipboard.setData(ClipboardData(text: m.text!));
+                },
+              ),
+            if (ForwardPolicy.canForward(m))
+              ListTile(
+                key: const Key('forwardMessage'),
+                leading: const Icon(Icons.shortcut),
+                title: const Text('Forward'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _forward(m);
                 },
               ),
             if (MessagePolicy.canEdit(

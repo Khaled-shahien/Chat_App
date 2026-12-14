@@ -112,6 +112,24 @@ class SupabaseMediaRepository implements MediaRepository {
   }
 
   @override
+  Future<List<String>> forwardFiles({
+    required String fromConversationId,
+    required String fromMessageId,
+    required String toConversationId,
+    required String toMessageId,
+  }) async {
+    final r = await _call({
+      'action': 'forward',
+      'from': {
+        'conversationId': fromConversationId,
+        'messageId': fromMessageId,
+      },
+      'to': {'conversationId': toConversationId, 'messageId': toMessageId},
+    });
+    return [for (final p in r['paths'] as List) p as String];
+  }
+
+  @override
   Future<void> delete(String storagePath) =>
       _call({'action': 'delete', 'path': storagePath});
 }

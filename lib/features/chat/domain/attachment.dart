@@ -34,6 +34,18 @@ class Attachment {
     return (w / h).clamp(0.5, 2.0);
   }
 
+  /// The same file metadata stored at another path (a forwarded copy).
+  Attachment withPath(String path) => Attachment(
+    storagePath: path,
+    mime: mime,
+    size: size,
+    width: width,
+    height: height,
+    name: name,
+    durationMs: durationMs,
+    waveform: waveform,
+  );
+
   factory Attachment.fromMap(Map<String, dynamic> m) => Attachment(
     storagePath: m['storagePath'] as String? ?? '',
     mime: m['mime'] as String? ?? 'application/octet-stream',
@@ -138,11 +150,9 @@ abstract final class MediaPolicy {
   static const _documentTypes = {
     'pdf': 'application/pdf',
     'doc': 'application/msword',
-    'docx':
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'pptx':
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     'zip': 'application/zip',
     'txt': 'text/plain',
   };
@@ -159,7 +169,9 @@ abstract final class MediaPolicy {
 
   /// Display name: one line, trimmed, shortened in the middle so the extension stays.
   static String documentName(String fileName) {
-    final one = fileName.replaceAll(RegExp(r'[\u0000-\u001f\u007f]+'), ' ').trim();
+    final one = fileName
+        .replaceAll(RegExp(r'[\u0000-\u001f\u007f]+'), ' ')
+        .trim();
     if (one.length <= maxDocumentNameLength) return one.isEmpty ? 'file' : one;
     const keep = maxDocumentNameLength - 1;
     final dot = one.lastIndexOf('.');

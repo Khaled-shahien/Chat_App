@@ -45,6 +45,16 @@ abstract interface class MessageRepository {
     ReplyRef? replyTo,
   });
 
+  /// Writes a copy of [source] as a new forwarded message (same type, text, location), with
+  /// [attachments] already copied into this chat. Same batch as [sendText].
+  Future<void> forward({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Message source,
+    required List<Attachment> attachments,
+  });
+
   /// Sets my reaction on a message to [emoji], or removes it when null. Only `reactions.{uid}`
   /// changes, which is all the rules allow a non-sender to touch.
   Future<void> setReaction({

@@ -360,6 +360,7 @@ service cloud.firestore {
           && (!('attachments' in data())
               || (data().attachments is list && data().attachments.size() <= 10))
           && (!('mentions' in data()) || (data().mentions is list && data().mentions.size() <= 50))
+          && (!('forwarded' in data()) || data().forwarded == true)
           && (data().type == 'location') == ('location' in data())
           && (!('location' in data()) || validLocation(data().location))
           && canPost(cid);

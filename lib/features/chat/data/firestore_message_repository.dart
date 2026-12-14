@@ -151,6 +151,28 @@ class FirestoreMessageRepository implements MessageRepository {
   );
 
   @override
+  Future<void> forward({
+    required String conversationId,
+    required String senderId,
+    required String messageId,
+    required Message source,
+    required List<Attachment> attachments,
+  }) => _send(
+    conversationId: conversationId,
+    senderId: senderId,
+    messageId: messageId,
+    type: source.type.name,
+    fields: {
+      'forwarded': true,
+      'text': ?source.text,
+      if (attachments.isNotEmpty)
+        'attachments': [for (final a in attachments) a.toMap()],
+      if (source.location != null) 'location': source.location!.toMap(),
+    },
+    preview: MessagePolicy.summary(source),
+  );
+
+  @override
   Future<void> setReaction({
     required String conversationId,
     required String messageId,

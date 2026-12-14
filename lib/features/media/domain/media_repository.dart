@@ -34,6 +34,15 @@ abstract interface class MediaRepository {
 
   Future<SignedUrl> downloadUrl(String storagePath);
 
+  /// Copies the files of message [fromMessageId] into chat [toConversationId] for the forwarded
+  /// message [toMessageId]; returns the new paths in the message's order. I must be in both.
+  Future<List<String>> forwardFiles({
+    required String fromConversationId,
+    required String fromMessageId,
+    required String toConversationId,
+    required String toMessageId,
+  });
+
   /// Removes the stored file of a message I deleted for everyone (the server checks both).
   Future<void> delete(String storagePath);
 }

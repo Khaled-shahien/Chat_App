@@ -10,6 +10,7 @@ import '../../conversations/presentation/conversation_providers.dart';
 import '../../media/presentation/media_providers.dart';
 import '../data/firestore_message_repository.dart';
 import '../data/notify_client.dart';
+import '../domain/forwarding.dart';
 import '../domain/message.dart';
 import '../domain/reactions.dart';
 import '../domain/message_repository.dart';
@@ -125,6 +126,67 @@ class ChatSender {
           }),
     );
     return true;
+  }
+
+  /// Forwards [source] from [fromConversationId] to up to [ForwardPolicy.maxTargets] chats.
+  /// Files are copied into each chat by the server first (that part needs a connection); the
+  /// message itself is then written like [sendText], shown at once and synced when online.
+  /// Returns how many chats it could not be sent to right away; [onRejected] runs for each
+  /// chat whose server refuses the write later (for example a block).
+  Future<int> forward(
+    String fromConversationId,
+    Message source,
+    List<String> conversationIds, {
+    void Function()? onRejected,
+  }) async {
+    final targets = conversationIds.take(ForwardPolicy.maxTargets).toList();
+    if (!ForwardPolicy.canForward(source)) return targets.length;
+    final me = _ref.read(currentUidProvider);
+    final notify = _ref.read(notifyClientProvider);
+    final messages = _ref.read(messageRepositoryProvider);
+    var failed = 0;
+    for (final cid in targets) {
+      final id = _ref.read(idGeneratorProvider)();
+      var attachments = const <Attachment>[];
+      if (source.attachments.isNotEmpty) {
+        try {
+          final paths = await _ref
+              .read(mediaRepositoryProvider)
+              .forwardFiles(
+                fromConversationId: fromConversationId,
+                fromMessageId: source.id,
+                toConversationId: cid,
+                toMessageId: id,
+              );
+          if (paths.length != source.attachments.length) {
+            throw StateError('paths');
+          }
+          attachments = [
+            for (var i = 0; i < paths.length; i++)
+              source.attachments[i].withPath(paths[i]),
+          ];
+        } catch (_) {
+          failed++;
+          continue;
+        }
+      }
+      unawaited(
+        messages
+            .forward(
+              conversationId: cid,
+              senderId: me,
+              messageId: id,
+              source: source,
+              attachments: attachments,
+            )
+            .then((_) => notify.notify(conversationId: cid, messageId: id))
+            .catchError((Object e) {
+              if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+              return false;
+            }),
+      );
+    }
+    return failed;
   }
 
   /// Toggles my reaction: tapping the emoji I already chose removes it, any other replaces it.

@@ -69,6 +69,17 @@ class FakeMessages implements MessageRepository {
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) =>
       throw UnimplementedError();
 
+  final forwards = <({String cid, String id, Message source, List<String> paths})>[];
+
+  /// Chats whose server refuses the forwarded message.
+  final refusing = <String>{};
+
+  @override
+  Future<void> forward({required String conversationId, required String senderId, required String messageId, required Message source, required List<Attachment> attachments}) async {
+    if (refusing.contains(conversationId)) throw const PermissionFailure('permission-denied');
+    forwards.add((cid: conversationId, id: messageId, source: source, paths: [for (final a in attachments) a.storagePath]));
+  }
+
   @override
   Stream<List<Message>> watchLatest(String conversationId, {required int limit}) => const Stream.empty();
 }
@@ -95,6 +106,15 @@ class FakeMedia implements MediaRepository {
 
   @override
   Future<SignedUrl> downloadUrl(String storagePath) => throw UnimplementedError();
+
+  final copies = <String>[];
+
+  @override
+  Future<List<String>> forwardFiles({required String fromConversationId, required String fromMessageId, required String toConversationId, required String toMessageId}) async {
+    if (toConversationId.startsWith('offline')) throw const NetworkFailure('down');
+    copies.add('$fromConversationId/$fromMessageId -> $toConversationId/$toMessageId');
+    return ['$toConversationId/$toMessageId/a.jpg', '$toConversationId/$toMessageId/b.jpg'];
+  }
 
   @override
   Future<UploadTicket> requestUpload({required String conversationId, required String messageId, required String fileName, required String contentType, required int size}) =>
@@ -280,5 +300,74 @@ void main() {
     messages.commit.completeError(const NetworkFailure('unavailable'));
     await Future<void>.delayed(Duration.zero);
     expect(rejected, 0);
+  });
+
+  group('forward', () {
+    late ProviderContainer c;
+    setUp(() {
+      var n = 0;
+      c = ProviderContainer(overrides: [
+        messageRepositoryProvider.overrideWithValue(messages),
+        notifyClientProvider.overrideWithValue(notify),
+        currentUidProvider.overrideWithValue('me'),
+        idGeneratorProvider.overrideWithValue(() => 'fwd${++n}xxxxx'),
+        mediaRepositoryProvider.overrideWithValue(media),
+      ]);
+    });
+    tearDown(() => c.dispose());
+
+    const text = Message(id: 'm1', senderId: 'u2', type: MessageType.text, text: 'hi', createdAt: null);
+    final photo = Message(
+      id: 'm2',
+      senderId: 'u2',
+      type: MessageType.image,
+      text: 'look',
+      createdAt: DateTime(2026),
+      attachments: const [
+        Attachment(storagePath: 'c1/m2/a.jpg', mime: 'image/jpeg', size: 10),
+        Attachment(storagePath: 'c1/m2/b.jpg', mime: 'image/jpeg', size: 20),
+      ],
+    );
+
+    test('writes one copy per chat, with a new id, and notifies each', () async {
+      final failed = await c.read(chatSenderProvider).forward('c1', text, ['c2', 'g3']);
+      await Future<void>.delayed(Duration.zero);
+      expect(failed, 0);
+      expect(messages.forwards.map((f) => (f.cid, f.id)), [('c2', 'fwd1xxxxx'), ('g3', 'fwd2xxxxx')]);
+      expect(media.copies, isEmpty);
+      expect(notify.calls, ['c2/fwd1xxxxx', 'g3/fwd2xxxxx']);
+    });
+
+    test('copies files into each chat first and points the copy at them', () async {
+      final failed = await c.read(chatSenderProvider).forward('c1', photo, ['c2']);
+      await Future<void>.delayed(Duration.zero);
+      expect(failed, 0);
+      expect(media.copies, ['c1/m2 -> c2/fwd1xxxxx']);
+      expect(messages.forwards.single.paths, ['c2/fwd1xxxxx/a.jpg', 'c2/fwd1xxxxx/b.jpg']);
+    });
+
+    test('a chat whose files could not be copied is skipped and counted', () async {
+      final failed = await c.read(chatSenderProvider).forward('c1', photo, ['offline1', 'c2']);
+      expect(failed, 1);
+      expect(messages.forwards.map((f) => f.cid), ['c2']);
+    });
+
+    test('at most five chats; nothing for messages that cannot be forwarded', () async {
+      await c.read(chatSenderProvider).forward('c1', text, ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+      expect(messages.forwards.length, 5);
+      messages.forwards.clear();
+      const gone = Message(id: 'm3', senderId: 'u2', type: MessageType.text, deletedForEveryone: true);
+      expect(await c.read(chatSenderProvider).forward('c1', gone, ['c2']), 1);
+      expect(messages.forwards, isEmpty);
+    });
+
+    test('a refused write is reported', () async {
+      messages.refusing.add('blocked');
+      var rejected = 0;
+      await c.read(chatSenderProvider).forward('c1', text, ['blocked', 'c2'], onRejected: () => rejected++);
+      await Future<void>.delayed(Duration.zero);
+      expect(rejected, 1);
+      expect(messages.forwards.map((f) => f.cid), ['c2']);
+    });
   });
 }

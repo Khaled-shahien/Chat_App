@@ -224,6 +224,14 @@ describe('conversation and message access', () => {
     await seed((f) => setDoc(doc(f, 'blocks', `${BOB}_${ALICE}`), { blocker: BOB, blocked: ALICE }));
     await assertFails(setDoc(doc(db(ALICE), `conversations/${CID}/messages/m1`), textMessage(ALICE)));
   });
+
+  it('a forwarded message carries forwarded: true and nothing else in that field', async () => {
+    const at = (id) => doc(db(ALICE), `conversations/${CID}/messages/${id}`);
+    await assertSucceeds(setDoc(at('f1'), { ...textMessage(ALICE), forwarded: true }));
+    await assertFails(setDoc(at('f2'), { ...textMessage(ALICE), forwarded: false }));
+    await assertFails(setDoc(at('f3'), { ...textMessage(ALICE), forwarded: 'yes' }));
+    await assertFails(setDoc(at('f4'), { ...textMessage(ALICE), forwarded: { from: BOB } }));
+  });
 });
 
 describe('conversation summary (last message preview)', () => {

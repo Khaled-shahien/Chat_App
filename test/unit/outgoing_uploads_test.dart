@@ -38,6 +38,10 @@ class FakeMedia implements MediaRepository {
   @override
   Future<void> delete(String storagePath) async => deleted.add(storagePath);
 
+  @override
+  Future<List<String>> forwardFiles({required String fromConversationId, required String fromMessageId, required String toConversationId, required String toMessageId}) =>
+      throw UnimplementedError();
+
   final deleted = <String>[];
 
   @override
@@ -83,6 +87,10 @@ class FakeMessages implements MessageRepository {
   @override
   Future<void> deleteForEveryone({required String conversationId, required String messageId, required bool wasLast}) async =>
       deletes.add((cid: conversationId, id: messageId, wasLast: wasLast));
+
+  @override
+  Future<void> forward({required String conversationId, required String senderId, required String messageId, required Message source, required List<Attachment> attachments}) =>
+      throw UnimplementedError();
 
   @override
   Future<void> sendVoice({required String conversationId, required String senderId, required String messageId, required Attachment attachment, ReplyRef? replyTo}) async =>
