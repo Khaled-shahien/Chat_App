@@ -12,6 +12,7 @@
 //   node bots.e2e.mjs media <i> <download|delete> <path> -> media-url's answer for one file
 //   node bots.e2e.mjs react <i> <cid> <emoji|-> -> bot i reacts to the newest message
 //   node bots.e2e.mjs last <i> <cid> -> list preview and newest message as bot i sees them
+//   node bots.e2e.mjs pin <i> <cid> <text> -> bot i pins the newest message with that text (prints pins)
 //   node bots.e2e.mjs forward-files <i> <fromCid> <fromMid> <toCid> -> media-url's answer to copying files
 //   node bots.e2e.mjs online <i> <seconds>  -> bot i is online for a while, then stamps last seen
 //   node bots.e2e.mjs type <i> <cid> <seconds> -> bot i shows as typing (refreshing every 3 s)
@@ -351,6 +352,24 @@ if (cmd === 'create') {
     const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(1));
     const m = (await getDocs(q)).docs[0]?.data();
     console.log(JSON.stringify({ preview: c.lastMessage?.preview, newest: m && { type: m.type, text: m.text ?? null, reactions: m.reactions ?? {}, edited: !!m.editedAt, deleted: m.deletedForEveryone ?? false, forwarded: m.forwarded ?? false, paths: (m.attachments ?? []).map((a) => a.storagePath), keys: Object.keys(m).sort().join(',') } }));
+  });
+} else if (cmd === 'pin') {
+  // pin <i> <cid> <text> -> bot i pins the newest message with this text, as the app would
+  const [i, cid, text] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const { getDoc, updateDoc } = await import('firebase/firestore');
+    const before = (await getDoc(doc(db, 'conversations', target))).data().pinnedMessageIds ?? [];
+    const q = query(collection(db, `conversations/${target}/messages`), orderBy('createdAt', 'desc'), limit(50));
+    const m = (await getDocs(q)).docs.find((d) => d.data().text === text);
+    if (!m) throw new Error('no such message');
+    const after = [m.id, ...before.filter((x) => x !== m.id)].slice(0, 3);
+    try {
+      await updateDoc(doc(db, 'conversations', target), { pinnedMessageIds: after });
+      console.log(JSON.stringify({ pinned: text, before: before.length, after: after.length }));
+    } catch (e) { console.log(JSON.stringify({ refused: e.code, pins: before.length })); }
   });
 } else if (cmd === 'forward-files') {
   // forward-files <i> <fromCid> <fromMid> <toCid> -> what media-url answers when bot i asks to copy

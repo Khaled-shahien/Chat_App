@@ -122,10 +122,14 @@ class Conversation {
     this.permissions = const GroupPermissions(),
     this.lastMessage,
     this.lastActivityAt,
+    this.pinnedMessageIds = const [],
   });
 
   final String id;
   final ConversationType type;
+
+  /// Pinned message ids, newest first (at most [PinPolicy.maxPins]).
+  final List<String> pinnedMessageIds;
   final List<String> memberIds;
   final String typingKey;
   final String? name;
@@ -146,6 +150,23 @@ class Conversation {
     final pair = [a, b]..sort();
     return 'd_${pair[0]}_${pair[1]}';
   }
+}
+
+/// Who may pin messages and how the pinned list changes. Mirrors `pinsUpdate` in the rules.
+abstract final class PinPolicy {
+  static const maxPins = 3;
+
+  /// Groups: whoever may edit the group info. Direct chats: either member, unless I blocked the
+  /// other person (a block the other way is not visible to me; the rules refuse it).
+  static bool canPin(Conversation c, {required GroupRole myRole, required bool iBlocked}) =>
+      c.isGroup ? GroupPolicy.canEditInfo(c.permissions, myRole) : !iBlocked;
+
+  /// [id] goes first; when the list is full the oldest pin drops off.
+  static List<String> pin(List<String> current, String id) =>
+      [id, ...current.where((x) => x != id)].take(maxPins).toList();
+
+  static List<String> unpin(List<String> current, String id) =>
+      current.where((x) => x != id).toList();
 }
 
 /// The signed-in user's personal state in one conversation (`members/{uid}`).

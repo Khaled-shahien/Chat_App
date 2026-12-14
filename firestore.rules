@@ -170,6 +170,7 @@ service cloud.firestore {
 
       allow update: if isMember(cid) && (
         summaryUpdate() || summaryDeleted() || summaryEdited() || groupInfoUpdate() || permissionsUpdate()
+        || pinsUpdate()
         || memberAdd() || memberRemove() || ownershipTransfer()
       );
       allow delete: if false;
@@ -219,6 +220,26 @@ service cloud.firestore {
           && groupAllows(cid, 'editInfo')
           && data().name is string && data().name.size() > 0 && data().name.size() <= 80
           && (!('description' in data()) || data().description.size() <= 500);
+      }
+
+      // Pinned messages: up to 3 ids, newest first, no duplicates. Anyone who may edit group info
+      // in a group; either member of a direct chat unless one blocked the other. A newly pinned id
+      // goes first and must be a message of this chat that is not deleted for everyone.
+      function pinsUpdate() {
+        let before = resource.data.get('pinnedMessageIds', []);
+        let after = data().get('pinnedMessageIds', []);
+        let added = after.toSet().difference(before.toSet());
+        return onlyChanges(['pinnedMessageIds'])
+          && after is list
+          && after.size() <= 3
+          && after.toSet().size() == after.size()
+          && (resource.data.type == 'group'
+                ? groupAllows(cid, 'editInfo')
+                : !blockedBetween(resource.data.memberIds[0], resource.data.memberIds[1]))
+          && (added.size() == 0
+              || (added.size() == 1 && added.hasOnly([after[0]])
+                  && exists(msgPath(cid, after[0]))
+                  && !get(msgPath(cid, after[0])).data.get('deletedForEveryone', false)));
       }
 
       function permissionsUpdate() {

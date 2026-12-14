@@ -7,6 +7,9 @@ abstract interface class MessageRepository {
     required int limit,
   });
 
+  /// One message, live; null when it does not exist.
+  Stream<Message?> watchMessage(String conversationId, String messageId);
+
   /// Writes the message, the conversation preview and my read watermark in one batch.
   /// Completes when the server acknowledges it; the UI does not wait for that.
   Future<void> sendText({

@@ -66,7 +66,15 @@ Environment notes:
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
 - [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [x]
-  forwarding · [ ] pins · starred · search
+  forwarding · [x] pins · [ ] starred · search
+- [x] Pinned messages: long-press › Pin / Unpin. Up to 3 per chat in `pinnedMessageIds` on the
+  conversation (schema change, user-approved 2026-12-14); pinning a 4th drops the oldest (with a
+  notice). Groups follow the edit-info permission (admins by default); direct chats allow either
+  member unless blocked. A bar under the app bar shows one pin at a time ("Pinned message 2 of 3"),
+  loaded live so edits show and deleted ones disappear; tapping it scrolls to the message (loading
+  older pages if needed), tints it, and moves on to the next pin; × unpins. Verified live 2026-12-14.
+- Known gaps (pins): no system line saying who pinned; no push; across a block neither side can
+  unpin either; a pin of a message from someone I blocked shows only the hidden-message text.
 - [x] Forwarding: long-press › Forward on any message that is not deleted or a system line
   (messages with files only once they reached the server). A sheet lists the chats I can post
   in (no direct chat with someone I blocked, group send permission respected) and takes up to 5.

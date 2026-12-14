@@ -8,6 +8,8 @@ import 'package:chat/features/chat/data/notify_client.dart';
 import 'package:chat/features/chat/domain/message.dart';
 import 'package:chat/features/chat/domain/message_repository.dart';
 import 'package:chat/features/chat/presentation/chat_providers.dart';
+import 'package:chat/features/conversations/domain/conversation_repository.dart';
+import 'package:chat/features/conversations/presentation/conversation_providers.dart';
 import 'package:chat/features/media/domain/media_repository.dart';
 import 'package:chat/features/media/presentation/media_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +84,9 @@ class FakeMessages implements MessageRepository {
 
   @override
   Stream<List<Message>> watchLatest(String conversationId, {required int limit}) => const Stream.empty();
+
+  @override
+  Stream<Message?> watchMessage(String conversationId, String messageId) => const Stream.empty();
 }
 
 class FakeNotify extends NotifyClient {
@@ -123,6 +128,20 @@ class FakeMedia implements MediaRepository {
   @override
   Future<void> upload(UploadTicket ticket, Uint8List bytes, {required String contentType, void Function(double progress)? onProgress}) =>
       throw UnimplementedError();
+}
+
+class FakeConversations implements ConversationRepository {
+  final pins = <({String cid, List<String> ids})>[];
+  Object? pinError;
+
+  @override
+  Future<void> setPinned(String conversationId, List<String> messageIds) async {
+    if (pinError != null) throw pinError!;
+    pins.add((cid: conversationId, ids: messageIds));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 void main() {
@@ -368,6 +387,39 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(rejected, 1);
       expect(messages.forwards.map((f) => f.cid), ['c2']);
+    });
+  });
+
+  group('pins', () {
+    late FakeConversations convs;
+    late ProviderContainer c;
+    setUp(() {
+      convs = FakeConversations();
+      c = ProviderContainer(overrides: [conversationRepositoryProvider.overrideWithValue(convs)]);
+    });
+    tearDown(() => c.dispose());
+
+    test('pins newest first, drops the oldest when full, and unpins', () async {
+      final sender = c.read(chatSenderProvider);
+      sender.setPinned('c1', const [], 'a', pinned: true);
+      sender.setPinned('c1', const ['c', 'b', 'a'], 'd', pinned: true);
+      sender.setPinned('c1', const ['b', 'a'], 'a', pinned: true);
+      sender.setPinned('c1', const ['b', 'a'], 'b', pinned: false);
+      await Future<void>.delayed(Duration.zero);
+      expect(convs.pins.map((p) => p.ids), [
+        ['a'],
+        ['d', 'c', 'b'],
+        ['a', 'b'],
+        ['a'],
+      ]);
+    });
+
+    test('a refused change is reported', () async {
+      convs.pinError = const PermissionFailure('permission-denied');
+      var rejected = 0;
+      c.read(chatSenderProvider).setPinned('c1', const [], 'a', pinned: true, onRejected: () => rejected++);
+      await Future<void>.delayed(Duration.zero);
+      expect(rejected, 1);
     });
   });
 }

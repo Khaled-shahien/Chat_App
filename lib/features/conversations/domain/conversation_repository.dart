@@ -37,5 +37,7 @@ abstract interface class ConversationRepository {
   Future<void> updatePermissions(String conversationId, GroupPermissions permissions);
 
   Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes);
+  /// Replaces the chat's pinned message ids (newest first).
+  Future<void> setPinned(String conversationId, List<String> messageIds);
   Future<void> markRead(String conversationId, String uid, {String? lastMessageId});
 }

@@ -307,6 +307,61 @@ describe('reactions', () => {
   });
 });
 
+describe('pinned messages', () => {
+  const msgs = async (cid, ids, extra = {}) => seed(async (f) => {
+    for (const id of ids) {
+      await setDoc(doc(f, `conversations/${cid}/messages/${id}`), {
+        senderId: ALICE, type: 'text', text: id, createdAt: Timestamp.now(), ...extra,
+      });
+    }
+  });
+  const pins = (who, cid, ids) => updateDoc(doc(db(who), 'conversations', cid), { pinnedMessageIds: ids });
+
+  it('either member of a direct chat pins up to 3, newest first, and unpins', async () => {
+    await seedDirectChat();
+    await msgs(CID, ['m1', 'm2', 'm3', 'm4']);
+    await assertSucceeds(pins(ALICE, CID, ['m1']));
+    await assertSucceeds(pins(BOB, CID, ['m2', 'm1']));
+    await assertSucceeds(pins(ALICE, CID, ['m3', 'm2', 'm1']));
+    await assertFails(pins(ALICE, CID, ['m4', 'm3', 'm2', 'm1']));
+    // Full: the newest replaces the oldest in one write.
+    await assertSucceeds(pins(ALICE, CID, ['m4', 'm3', 'm2']));
+    await assertSucceeds(pins(BOB, CID, ['m4', 'm2']));
+    await assertSucceeds(pins(BOB, CID, []));
+  });
+
+  it('refuses unknown, deleted, duplicate, misplaced pins, outsiders and other fields', async () => {
+    await seedDirectChat();
+    await msgs(CID, ['m1', 'm2']);
+    await msgs(CID, ['gone'], { deletedForEveryone: true });
+    await assertFails(pins(ALICE, CID, ['nope']));
+    await assertFails(pins(ALICE, CID, ['gone']));
+    await assertFails(pins(ALICE, CID, ['m1', 'm1']));
+    await assertSucceeds(pins(ALICE, CID, ['m1']));
+    await assertFails(pins(ALICE, CID, ['m1', 'm2']));
+    await assertFails(pins(ALICE, CID, 'm2'));
+    await assertFails(pins(EVE, CID, ['m2', 'm1']));
+    await assertFails(updateDoc(doc(db(ALICE), 'conversations', CID), { pinnedMessageIds: ['m2', 'm1'], name: 'x' }));
+  });
+
+  it('a block stops pinning in a direct chat', async () => {
+    await seedDirectChat();
+    await msgs(CID, ['m1']);
+    await seed((f) => setDoc(doc(f, 'blocks', `${BOB}_${ALICE}`), { blocker: BOB, blocked: ALICE }));
+    await assertFails(pins(ALICE, CID, ['m1']));
+  });
+
+  it('in groups, pinning follows the edit-info permission', async () => {
+    await seedGroup();
+    await msgs(GID, ['g1', 'g2']);
+    await assertFails(pins(BOB, GID, ['g1']));
+    await assertSucceeds(pins(CAROL, GID, ['g1']));
+    await assertFails(pins(BOB, GID, []));
+    await seed((f) => updateDoc(doc(f, 'conversations', GID), { 'permissions.editInfo': 'all' }));
+    await assertSucceeds(pins(BOB, GID, ['g2', 'g1']));
+  });
+});
+
 describe('editing and deleting messages', () => {
   beforeEach(async () => {
     await seedDirectChat();

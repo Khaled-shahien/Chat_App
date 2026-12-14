@@ -30,6 +30,7 @@ import 'voice_record_bar.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../safety/domain/safety.dart';
+import 'pin_banner.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -52,6 +53,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   /// Group messages from blocked people that I chose to show on this visit.
   final _revealed = <String>{};
+
+  /// Which pin the banner shows; it moves on to the next one after each jump.
+  int _pinIndex = 0;
+
+  /// Keys of the message rows built so far, to scroll a pinned message into view.
+  final _rowKeys = <String, GlobalKey>{};
+
+  /// Briefly tinted after jumping to it.
+  String? _highlighted;
 
   /// The voice recorder bar is showing in place of the composer.
   bool _recording = false;
@@ -462,7 +472,81 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
-  void _onMessageLongPress(Message m, {required bool canReact}) {
+  /// Scrolls until [messageId]'s row is built, loading older pages when needed, then brings it
+  /// into view and tints it for a moment. The list is reversed, so older means a larger offset.
+  Future<void> _jumpTo(String messageId) async {
+    final notifier = ref.read(
+      chatMessagesProvider(widget.conversationId).notifier,
+    );
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    for (var step = 0; step < 60 && mounted; step++) {
+      await WidgetsBinding.instance.endOfFrame;
+      final row = _rowKeys[messageId]?.currentContext;
+      if (row != null && row.mounted) {
+        await Scrollable.ensureVisible(
+          row,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 250),
+        );
+        if (!mounted) return;
+        setState(() => _highlighted = messageId);
+        Future<void>.delayed(const Duration(milliseconds: 1500), () {
+          if (mounted && _highlighted == messageId) {
+            setState(() => _highlighted = null);
+          }
+        });
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final pos = _scroll.position;
+      if (pos.pixels >= pos.maxScrollExtent - 1) {
+        // At the oldest loaded message: load another page, or give up.
+        if (!notifier.hasMore) break;
+        notifier.loadOlder();
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      } else {
+        _scroll.jumpTo(
+          (pos.pixels + pos.viewportDimension * 0.8).clamp(
+            0,
+            pos.maxScrollExtent,
+          ),
+        );
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not find that message.')),
+      );
+    }
+  }
+
+  void _setPinned(List<String> current, String messageId, bool pinned) {
+    final messenger = ScaffoldMessenger.of(context);
+    final full = pinned && current.length >= PinPolicy.maxPins;
+    setState(() => _pinIndex = 0);
+    ref
+        .read(chatSenderProvider)
+        .setPinned(
+          widget.conversationId,
+          current,
+          messageId,
+          pinned: pinned,
+          onRejected: () => messenger.showSnackBar(
+            const SnackBar(content: Text('Pins could not be changed.')),
+          ),
+        );
+    if (full) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Pinned. The oldest pin was removed.')),
+      );
+    }
+  }
+
+  void _onMessageLongPress(
+    Message m, {
+    required bool canReact,
+    List<String>? pins,
+  }) {
     // Nothing applies to a deleted message (no reply, copy, delete or report).
     if (m.deletedForEveryone) return;
     final current = m.reactions[ref.read(currentUidProvider)];
@@ -520,6 +604,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 onTap: () {
                   Navigator.pop(sheet);
                   _forward(m);
+                },
+              ),
+            if (pins != null &&
+                m.type != MessageType.system &&
+                m.createdAt != null)
+              ListTile(
+                key: Key(pins.contains(m.id) ? 'unpinMessage' : 'pinMessage'),
+                leading: Icon(
+                  pins.contains(m.id)
+                      ? Icons.push_pin_outlined
+                      : Icons.push_pin,
+                ),
+                title: Text(pins.contains(m.id) ? 'Unpin' : 'Pin'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _setPinned(pins, m.id, !pins.contains(m.id));
                 },
               ),
             if (MessagePolicy.canEdit(
@@ -621,6 +721,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         !removed &&
         !iBlocked &&
         (!isGroup || GroupPolicy.canSend(conversation!.permissions, myRole));
+    final canPin =
+        !removed &&
+        conversation != null &&
+        PinPolicy.canPin(conversation, myRole: myRole, iBlocked: iBlocked);
+    final blockedNow = ref.watch(blockedUidsProvider).value ?? const <String>{};
+    // Pins that still exist and are not deleted, newest first.
+    final pinned = <Message>[
+      for (final id in conversation?.pinnedMessageIds ?? const <String>[])
+        ?ref
+            .watch(
+              pinnedMessageProvider((
+                conversationId: widget.conversationId,
+                messageId: id,
+              )),
+            )
+            .value,
+    ].where((m) => !m.deletedForEveryone).toList();
     final typingSender = canSend && conversation != null
         ? _typingFor(conversation.typingKey)
         : null;
@@ -722,6 +839,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       ),
       body: Column(
         children: [
+          if (pinned.isNotEmpty && !removed)
+            PinnedBanner(
+              previews: [
+                for (final p in pinned)
+                  BlockPolicy.hides(
+                        isGroup: isGroup,
+                        senderId: p.senderId,
+                        me: me,
+                        blocked: blockedNow,
+                      )
+                      ? BlockPolicy.hiddenMessage
+                      : MessagePolicy.summary(p),
+              ],
+              index: _pinIndex,
+              onTap: () {
+                final target = pinned[_pinIndex % pinned.length].id;
+                setState(() => _pinIndex = (_pinIndex + 1) % pinned.length);
+                _jumpTo(target);
+              },
+              onUnpin: canPin
+                  ? () => _setPinned(
+                      conversation.pinnedMessageIds,
+                      pinned[_pinIndex % pinned.length].id,
+                      false,
+                    )
+                  : null,
+            ),
           Expanded(
             child: switch (messages) {
               AsyncData(:final value) when value.isEmpty && uploads.isEmpty =>
@@ -798,12 +942,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           me: me,
                           hidden: blocked,
                         );
-                  return Column(
+                  final row = Column(
                     children: [
                       if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
                       GestureDetector(
-                        onLongPress: () =>
-                            _onMessageLongPress(m, canReact: canSend),
+                        onLongPress: () => _onMessageLongPress(
+                          m,
+                          canReact: canSend,
+                          pins: canPin ? conversation.pinnedMessageIds : null,
+                        ),
                         child: MessageBubble(
                           message: m,
                           mine: mine,
@@ -837,6 +984,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                               _showReactors(m, reactionGroups, canSend),
                         ),
                     ],
+                  );
+                  return AnimatedContainer(
+                    key: _rowKeys.putIfAbsent(m.id, GlobalKey.new),
+                    duration: const Duration(milliseconds: 300),
+                    color: _highlighted == m.id
+                        ? Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.15)
+                        : Colors.transparent,
+                    child: row,
                   );
                 },
               ),

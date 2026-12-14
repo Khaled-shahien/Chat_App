@@ -30,6 +30,10 @@ class FirestoreConversationRepository implements ConversationRepository {
       photoUrl: data['photoUrl'] as String?,
       ownerId: data['ownerId'] as String?,
       lastActivityAt: _time(data['lastActivityAt']),
+      pinnedMessageIds: [
+        for (final id in data['pinnedMessageIds'] as List? ?? const [])
+          if (id is String) id,
+      ],
       lastMessage: last == null
           ? null
           : LastMessage(
@@ -253,6 +257,10 @@ class FirestoreConversationRepository implements ConversationRepository {
   @override
   Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes) =>
       _db.doc('conversations/$conversationId/members/$uid').update(changes);
+
+  @override
+  Future<void> setPinned(String conversationId, List<String> messageIds) =>
+      _db.doc('conversations/$conversationId').update({'pinnedMessageIds': messageIds});
 
   @override
   Future<void> markRead(String conversationId, String uid, {String? lastMessageId}) =>

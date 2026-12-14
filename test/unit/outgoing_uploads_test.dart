@@ -106,6 +106,9 @@ class FakeMessages implements MessageRepository {
 
   @override
   Stream<List<Message>> watchLatest(String conversationId, {required int limit}) => const Stream.empty();
+
+  @override
+  Stream<Message?> watchMessage(String conversationId, String messageId) => const Stream.empty();
 }
 
 class FakeNotify extends NotifyClient {

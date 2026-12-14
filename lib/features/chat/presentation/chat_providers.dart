@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../media/presentation/media_providers.dart';
 import '../data/firestore_message_repository.dart';
@@ -54,6 +55,14 @@ class ChatMessages extends StreamNotifier<List<Message>> {
 
 final chatMessagesProvider = StreamNotifierProvider.autoDispose
     .family<ChatMessages, List<Message>, String>(ChatMessages.new);
+
+/// One pinned message, live (null once it no longer exists).
+final pinnedMessageProvider = StreamProvider.autoDispose
+    .family<Message?, ({String conversationId, String messageId})>(
+      (ref, key) => ref
+          .watch(messageRepositoryProvider)
+          .watchMessage(key.conversationId, key.messageId),
+    );
 
 /// Sends messages: optimistic local write, then a best-effort push via `notify`.
 class ChatSender {
@@ -187,6 +196,28 @@ class ChatSender {
       );
     }
     return failed;
+  }
+
+  /// Pins [messageId] first in [current] (the oldest pin drops off when full), or unpins it.
+  /// Shown at once and synced when online; [onRejected] runs if the server refuses.
+  void setPinned(
+    String conversationId,
+    List<String> current,
+    String messageId, {
+    required bool pinned,
+    void Function()? onRejected,
+  }) {
+    final next = pinned
+        ? PinPolicy.pin(current, messageId)
+        : PinPolicy.unpin(current, messageId);
+    unawaited(
+      _ref
+          .read(conversationRepositoryProvider)
+          .setPinned(conversationId, next)
+          .catchError((Object e) {
+            if (AppFailure.from(e) is PermissionFailure) onRejected?.call();
+          }),
+    );
   }
 
   /// Toggles my reaction: tapping the emoji I already chose removes it, any other replaces it.

@@ -53,6 +53,12 @@ class FirestoreMessageRepository implements MessageRepository {
       .map((s) => s.docs.map(fromDoc).toList());
 
   @override
+  Stream<Message?> watchMessage(String conversationId, String messageId) => _db
+      .doc('conversations/$conversationId/messages/$messageId')
+      .snapshots()
+      .map((d) => d.exists ? fromDoc(d) : null);
+
+  @override
   Future<void> sendText({
     required String conversationId,
     required String senderId,

@@ -61,6 +61,7 @@ Sorted pair id. `blockedBy: [uid]`.
 | permissions | map | `send`, `addMembers`, `editInfo`, `manageAdmins` each `all`/`admins` |
 | lastMessage | map | `id`, `senderId`, `type`, `preview` (≤120 chars), `createdAt` |
 | lastActivityAt | timestamp | sort key |
+| pinnedMessageIds | string[]? | Pinned messages, newest first, ≤3, no duplicates (added 2026-12-14, user-approved). Groups: whoever may edit info; direct chats: either member unless blocked. A new id goes first and must be a message of this chat that is not deleted |
 | createdAt, createdBy | | |
 
 Index: `memberIds` array-contains + `lastActivityAt` desc.
