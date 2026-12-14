@@ -294,6 +294,12 @@ class StatusIcon extends StatelessWidget {
       color: color,
       semanticLabel: 'Sent',
     ),
+    MessageStatus.delivered => Icon(
+      Icons.done_all,
+      size: 14,
+      color: color,
+      semanticLabel: 'Delivered',
+    ),
     MessageStatus.read => Icon(
       Icons.done_all,
       size: 14,

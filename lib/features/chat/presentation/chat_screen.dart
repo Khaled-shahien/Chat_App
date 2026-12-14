@@ -17,12 +17,14 @@ import '../../profile/presentation/profile_providers.dart';
 import '../domain/forwarding.dart';
 import '../domain/reactions.dart';
 import '../domain/starred.dart';
+import '../domain/message_info.dart';
 import '../domain/message.dart';
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/image_picking.dart';
 import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
 import 'forward_sheet.dart';
+import 'message_info_sheet.dart';
 import 'message_bubble.dart';
 import 'reaction_widgets.dart';
 import 'outgoing_uploads.dart';
@@ -704,6 +706,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   _confirmDelete(m);
                 },
               ),
+            if (MessageInfo.canShow(m, me: ref.read(currentUidProvider)))
+              ListTile(
+                key: const Key('messageInfo'),
+                leading: const Icon(Icons.info_outline),
+                title: const Text('Info'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  showMessageInfo(
+                    context,
+                    message: m,
+                    conversationId: widget.conversationId,
+                  );
+                },
+              ),
             if (m.senderId != ref.read(currentUidProvider) &&
                 !m.deletedForEveryone)
               ListTile(
@@ -753,9 +769,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         : conversation.isGroup
         ? (conversation.name ?? 'Group')
         : ref.watch(displayNameProvider(otherId!));
-    final othersRead = members
-        .where((m) => m.uid != me)
-        .map((m) => m.lastReadAt);
+    final others = members.where((m) => m.uid != me).toList();
     final isGroup = conversation?.isGroup ?? false;
     final myRole =
         members.where((m) => m.uid == me).firstOrNull?.groupRole ??
@@ -1058,7 +1072,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         child: MessageBubble(
                           message: m,
                           mine: mine,
-                          status: mine ? m.statusFor(othersRead) : null,
+                          status: mine
+                              ? m.statusFor(
+                                  MessageInfo.audience(m, others).map(
+                                    (o) => o.receipts,
+                                  ),
+                                )
+                              : null,
                           senderName: senderName,
                           onImageTap: () => _openImage(m),
                           starred: starredIds.contains(m.id),

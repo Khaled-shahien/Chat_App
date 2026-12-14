@@ -55,4 +55,7 @@ abstract interface class ConversationRepository {
   /// Replaces the chat's pinned message ids (newest first).
   Future<void> setPinned(String conversationId, List<String> messageIds);
   Future<void> markRead(String conversationId, String uid, {String? lastMessageId});
+
+  /// Records that the conversation's newest message reached my device.
+  Future<void> markDelivered(String conversationId, String uid);
 }

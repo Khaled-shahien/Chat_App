@@ -55,6 +55,8 @@ class FirestoreConversationRepository implements ConversationRepository {
       uid: data['uid'] as String? ?? d.id,
       role: data['role'] as String? ?? 'member',
       lastReadAt: _time(data['lastReadAt']),
+      lastDeliveredAt: _time(data['lastDeliveredAt']),
+      joinedAt: _time(data['joinedAt']),
       pinned: data['pinned'] as bool? ?? false,
       archived: data['archived'] as bool? ?? false,
       markedUnread: data['markedUnread'] as bool? ?? false,
@@ -333,6 +335,11 @@ class FirestoreConversationRepository implements ConversationRepository {
   @override
   Future<void> setPinned(String conversationId, List<String> messageIds) =>
       _db.doc('conversations/$conversationId').update({'pinnedMessageIds': messageIds});
+
+  @override
+  Future<void> markDelivered(String conversationId, String uid) => _db
+      .doc('conversations/$conversationId/members/$uid')
+      .update({'lastDeliveredAt': FieldValue.serverTimestamp()});
 
   @override
   Future<void> markRead(String conversationId, String uid, {String? lastMessageId}) =>

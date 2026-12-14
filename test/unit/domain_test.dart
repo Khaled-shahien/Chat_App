@@ -5,8 +5,13 @@ import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:chat/features/profile/domain/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Conversation conv(String id, {DateTime? at}) =>
-    Conversation(id: id, type: ConversationType.direct, memberIds: const ['a', 'b'], typingKey: 'k', lastActivityAt: at);
+Conversation conv(String id, {DateTime? at}) => Conversation(
+  id: id,
+  type: ConversationType.direct,
+  memberIds: const ['a', 'b'],
+  typingKey: 'k',
+  lastActivityAt: at,
+);
 
 void main() {
   group('Conversation.directId', () {
@@ -20,32 +25,83 @@ void main() {
     test('pinned first, then newest; pending timestamps on top', () {
       final now = DateTime.utc(2026, 12, 13, 12);
       final items = [
-        ConversationListItem(conversation: conv('old', at: now.subtract(const Duration(days: 2)))),
+        ConversationListItem(
+          conversation: conv('old', at: now.subtract(const Duration(days: 2))),
+        ),
         ConversationListItem(conversation: conv('new', at: now)),
         ConversationListItem(
-          conversation: conv('pinned', at: now.subtract(const Duration(days: 9))),
-          state: const MemberState(conversationId: 'pinned', uid: 'a', role: 'member', pinned: true),
+          conversation: conv(
+            'pinned',
+            at: now.subtract(const Duration(days: 9)),
+          ),
+          state: const MemberState(
+            conversationId: 'pinned',
+            uid: 'a',
+            role: 'member',
+            pinned: true,
+          ),
         ),
         ConversationListItem(conversation: conv('pending')),
       ];
-      expect(sortConversationList(items).map((i) => i.conversation.id), ['pinned', 'pending', 'new', 'old']);
+      expect(sortConversationList(items).map((i) => i.conversation.id), [
+        'pinned',
+        'pending',
+        'new',
+        'old',
+      ]);
     });
   });
 
   group('Message.statusFor', () {
     final created = DateTime.utc(2026, 12, 13, 10);
-    final msg = Message(id: 'm', senderId: 'me', type: MessageType.text, createdAt: created);
+    final msg = Message(
+      id: 'm',
+      senderId: 'me',
+      type: MessageType.text,
+      createdAt: created,
+    );
+
+    ({DateTime? deliveredAt, DateTime? readAt}) w({DateTime? d, DateTime? r}) =>
+        (deliveredAt: d, readAt: r);
+    final before = created.subtract(const Duration(seconds: 1));
+    final after = created.add(const Duration(minutes: 1));
 
     test('pending writes are sending', () {
-      final pending = Message(id: 'm', senderId: 'me', type: MessageType.text, pending: true);
-      expect(pending.statusFor([created]), MessageStatus.sending);
+      final pending = Message(
+        id: 'm',
+        senderId: 'me',
+        type: MessageType.text,
+        pending: true,
+      );
+      expect(pending.statusFor([w(r: created)]), MessageStatus.sending);
     });
 
-    test('sent until every other member has read past it', () {
-      expect(msg.statusFor([null]), MessageStatus.sent);
-      expect(msg.statusFor([created.subtract(const Duration(seconds: 1))]), MessageStatus.sent);
-      expect(msg.statusFor([created, null]), MessageStatus.sent);
-      expect(msg.statusFor([created, created.add(const Duration(minutes: 1))]), MessageStatus.read);
+    test(
+      'sent until it reached everyone, delivered until everyone read it',
+      () {
+        expect(msg.statusFor([w()]), MessageStatus.sent);
+        expect(msg.statusFor([]), MessageStatus.sent);
+        expect(msg.statusFor([w(d: before, r: before)]), MessageStatus.sent);
+        expect(msg.statusFor([w(d: after), w()]), MessageStatus.sent);
+        expect(
+          msg.statusFor([w(d: after), w(d: created)]),
+          MessageStatus.delivered,
+        );
+        expect(
+          msg.statusFor([w(r: created), w(d: after)]),
+          MessageStatus.delivered,
+        );
+        expect(msg.statusFor([w(r: created), w(r: after)]), MessageStatus.read);
+      },
+    );
+
+    test('reading implies delivery', () {
+      expect(msg.receiptFor(readAt: after), Receipt.read);
+      expect(
+        msg.receiptFor(deliveredAt: after, readAt: before),
+        Receipt.delivered,
+      );
+      expect(msg.receiptFor(deliveredAt: before), Receipt.waiting);
     });
   });
 
@@ -68,7 +124,10 @@ void main() {
   group('UsernamePolicy', () {
     test('mirrors the rules pattern', () {
       expect(UsernamePolicy.validate('ab'), isNotNull);
-      expect(UsernamePolicy.validate('Khaled_1'), isNull); // normalized to lowercase
+      expect(
+        UsernamePolicy.validate('Khaled_1'),
+        isNull,
+      ); // normalized to lowercase
       expect(UsernamePolicy.validate('has space'), isNotNull);
       expect(UsernamePolicy.validate('خالد'), isNotNull);
       expect(UsernamePolicy.validate('a' * 21), isNotNull);
@@ -77,8 +136,19 @@ void main() {
   });
 
   group('decideRedirect', () {
-    String? go({bool authLoading = false, bool signedIn = true, bool profileLoading = false, bool hasProfile = true, required String at}) =>
-        decideRedirect(authLoading: authLoading, signedIn: signedIn, profileLoading: profileLoading, hasProfile: hasProfile, location: at);
+    String? go({
+      bool authLoading = false,
+      bool signedIn = true,
+      bool profileLoading = false,
+      bool hasProfile = true,
+      required String at,
+    }) => decideRedirect(
+      authLoading: authLoading,
+      signedIn: signedIn,
+      profileLoading: profileLoading,
+      hasProfile: hasProfile,
+      location: at,
+    );
 
     test('signed out users always land on sign-in', () {
       expect(go(signedIn: false, at: '/conversations'), Routes.signIn);
@@ -86,7 +156,10 @@ void main() {
     });
 
     test('signed in without profile goes to setup', () {
-      expect(go(hasProfile: false, at: Routes.conversations), Routes.setupProfile);
+      expect(
+        go(hasProfile: false, at: Routes.conversations),
+        Routes.setupProfile,
+      );
       expect(go(hasProfile: false, at: Routes.setupProfile), isNull);
     });
 

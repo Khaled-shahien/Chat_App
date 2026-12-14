@@ -241,7 +241,14 @@ Environment notes:
   doc, refreshed every 3 s, stopped after 4 s idle / on send / on leaving, removed on disconnect,
   ignored by readers after 6 s (server-time offset). Shown in the chat header and the chat list
   ("X is typing…", "X and Y are typing…", "N people are typing…" in groups).
-- [ ] Delivered/read watermarks UI polish · message info view · "my contacts" privacy option
+- [x] Delivered receipts and message info: the app stamps `lastDeliveredAt` when the chat list
+  sees a newer message from someone else (one write per new message); ticks go sent → delivered
+  (grey double) → read (coloured) once every member who was in the chat at the time got there.
+  Long-press › Info on my own message lists Read by / Delivered to / Not delivered yet, live.
+  Verified live 2026-12-14 in a 3-person group.
+- Known gaps (receipts): delivery is recorded only while the app is open (not from a background
+  push); the `readReceipts` setting is stored but not yet honoured; no per-person read times.
+- [ ] "my contacts" privacy option
 
 ## Phase 8 — Push
 - [x] Token registry (`users/{uid}/devices/{deviceId}`, refresh, removal on sign-out)

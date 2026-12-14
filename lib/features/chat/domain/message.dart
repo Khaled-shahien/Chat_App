@@ -7,7 +7,10 @@ export 'shared_location.dart';
 enum MessageType { text, image, voice, file, location, system }
 
 /// Delivery lifecycle shown on my own messages (REALTIME_CHAT_ARCHITECTURE.md §4).
-enum MessageStatus { sending, sent, read }
+enum MessageStatus { sending, sent, delivered, read }
+
+/// How far one other member got with one of my messages.
+enum Receipt { waiting, delivered, read }
 
 /// What a group event line (`type: system`) records. The rules check it against the change it
 /// was written with.
@@ -118,14 +121,31 @@ class Message {
   /// True while the write has not been acknowledged by the server.
   final bool pending;
 
-  /// Status for my own message given the other members' read watermarks.
-  MessageStatus statusFor(Iterable<DateTime?> othersLastReadAt) {
+  /// One member's receipt for this message from their watermarks (reading implies delivery).
+  Receipt receiptFor({DateTime? deliveredAt, DateTime? readAt}) {
+    final at = createdAt;
+    if (at == null) return Receipt.waiting;
+    if (readAt != null && !readAt.isBefore(at)) return Receipt.read;
+    if (deliveredAt != null && !deliveredAt.isBefore(at)) {
+      return Receipt.delivered;
+    }
+    return Receipt.waiting;
+  }
+
+  /// Status for my own message given the other members' watermarks: read once everyone read
+  /// it, delivered once it reached everyone, otherwise sent.
+  MessageStatus statusFor(
+    Iterable<({DateTime? deliveredAt, DateTime? readAt})> others,
+  ) {
     if (pending || createdAt == null) return MessageStatus.sending;
-    // A member who never opened the chat (null watermark) has not read it.
-    final watermarks = othersLastReadAt.toList();
-    if (watermarks.isNotEmpty &&
-        watermarks.every((t) => t != null && !t.isBefore(createdAt!))) {
-      return MessageStatus.read;
+    final receipts = [
+      for (final o in others)
+        receiptFor(deliveredAt: o.deliveredAt, readAt: o.readAt),
+    ];
+    if (receipts.isEmpty) return MessageStatus.sent;
+    if (receipts.every((r) => r == Receipt.read)) return MessageStatus.read;
+    if (receipts.every((r) => r != Receipt.waiting)) {
+      return MessageStatus.delivered;
     }
     return MessageStatus.sent;
   }

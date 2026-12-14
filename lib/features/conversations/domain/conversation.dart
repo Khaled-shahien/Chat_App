@@ -184,6 +184,8 @@ class MemberState {
     required this.uid,
     required this.role,
     this.lastReadAt,
+    this.lastDeliveredAt,
+    this.joinedAt,
     this.pinned = false,
     this.archived = false,
     this.markedUnread = false,
@@ -194,6 +196,14 @@ class MemberState {
   final String uid;
   final String role;
   final DateTime? lastReadAt;
+
+  /// When this member's app last saw the newest message (it reached their device).
+  final DateTime? lastDeliveredAt;
+  final DateTime? joinedAt;
+
+  /// Watermarks for receipts on [message]-style checks.
+  ({DateTime? deliveredAt, DateTime? readAt}) get receipts =>
+      (deliveredAt: lastDeliveredAt, readAt: lastReadAt);
 
   GroupRole get groupRole => GroupRole.parse(role);
   final bool pinned;
@@ -225,4 +235,15 @@ List<ConversationListItem> sortConversationList(List<ConversationListItem> items
       final bt = b.conversation.lastActivityAt ?? far;
       return bt.compareTo(at);
     });
+}
+
+/// When my app should record that the newest message reached me (`lastDeliveredAt`).
+abstract final class DeliveryPolicy {
+  static bool needsDelivered(Conversation c, MemberState? s, String me) {
+    final last = c.lastMessage;
+    final at = last?.createdAt;
+    if (s == null || last == null || at == null || last.senderId == me) return false;
+    bool before(DateTime? t) => t == null || t.isBefore(at);
+    return before(s.lastDeliveredAt) && before(s.lastReadAt);
+  }
 }

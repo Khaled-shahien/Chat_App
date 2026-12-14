@@ -28,6 +28,8 @@
 //   node bots.e2e.mjs join <i> <code> -> bot i joins the code's group (writes allowed only by the rules)
 //   node bots.e2e.mjs bio <i> <text|-> -> bot i sets (or with "-" removes) its bio
 //   node bots.e2e.mjs profile-of <i> <uid> -> the public profile fields bot i can read for uid
+//   node bots.e2e.mjs receipt <i> <cid> <delivered|read> -> bot i stamps its watermark as the app would
+//   node bots.e2e.mjs receipts <i> <cid> -> every member's delivered/read stamps as bot i sees them
 //   node bots.e2e.mjs cleanup           -> deletes the bots' profiles, usernames and accounts
 import {
   get as dbGet, getDatabase, goOffline, ref as dbRef, remove as dbRemove, serverTimestamp as dbNow, set as dbSet,
@@ -624,6 +626,26 @@ if (cmd === 'create') {
   await asBot(i, async (user, db) => {
     const p = (await getDoc(doc(db, 'profiles', uid))).data();
     console.log(JSON.stringify({ displayName: p?.displayName, searchName: p?.searchName, bio: p?.bio ?? null }));
+  });
+} else if (cmd === 'receipt') {
+  const [i, cid, kind] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    await updateDoc(doc(db, `conversations/${target}/members/${user.uid}`),
+      kind === 'read' ? { lastReadAt: serverTimestamp(), markedUnread: false } : { lastDeliveredAt: serverTimestamp() });
+    console.log(kind, 'stamped in', target);
+  });
+} else if (cmd === 'receipts') {
+  const [i, cid] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const ms = await getDocs(collection(db, `conversations/${target}/members`));
+    const iso = (t) => t?.toDate().toISOString() ?? null;
+    console.log(JSON.stringify(ms.docs.map((d) => ({ uid: d.id, delivered: iso(d.data().lastDeliveredAt), read: iso(d.data().lastReadAt) }))));
   });
 } else if (cmd === 'cleanup') {
   if (!existsSync(FILE)) process.exit(0);

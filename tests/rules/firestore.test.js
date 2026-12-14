@@ -731,6 +731,12 @@ describe('personal member state', () => {
     await assertFails(updateDoc(doc(db(ALICE), `conversations/${CID}/members/${ALICE}`), { role: 'owner' }));
     await assertFails(updateDoc(doc(db(ALICE), `conversations/${CID}/members/${BOB}`), { archived: true }));
   });
+  it('delivery stamps: own, server time only', async () => {
+    const mine = doc(db(ALICE), `conversations/${CID}/members/${ALICE}`);
+    await assertSucceeds(updateDoc(mine, { lastDeliveredAt: serverTimestamp() }));
+    await assertFails(updateDoc(mine, { lastDeliveredAt: Timestamp.fromDate(new Date('2030-01-01')) }));
+    await assertFails(updateDoc(doc(db(ALICE), `conversations/${CID}/members/${BOB}`), { lastDeliveredAt: serverTimestamp() }));
+  });
 });
 
 // ---------- groups ----------

@@ -28,6 +28,29 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   bool _showArchived = false;
 
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(conversationListProvider, (_, next) {
+      if (next case AsyncData(:final value)) _reportDelivered(value);
+    }, fireImmediately: true);
+  }
+
+  /// Newest message ids already reported as delivered (one write per new message).
+  final _delivered = <String>{};
+
+  /// Tells senders that their newest message reached this device (`lastDeliveredAt`).
+  void _reportDelivered(List<ConversationListItem> items) {
+    final me = ref.read(currentUidProvider);
+    final repo = ref.read(conversationRepositoryProvider);
+    for (final item in items) {
+      final c = item.conversation;
+      if (!DeliveryPolicy.needsDelivered(c, item.state, me)) continue;
+      if (!_delivered.add('${c.id}/${c.lastMessage!.id}')) continue;
+      repo.markDelivered(c.id, me).catchError((Object _) {});
+    }
+  }
+
   /// Asks for an invite link (or code) and opens its join screen.
   Future<void> _joinWithLink() async {
     final input = await showDialog<String>(
