@@ -10,12 +10,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../firebase_options_dev.dart';
 import '../core/retry_policy.dart';
+import '../features/notifications/data/background_delivery.dart';
 import 'chat_app.dart';
 
-/// Background pushes carry a `notification` block, which the OS displays itself;
-/// nothing to do here beyond being registered.
+/// Background pushes carry a `notification` block, which the OS displays itself; here we only
+/// record delivery.
 @pragma('vm:entry-point')
-Future<void> _onBackgroundMessage(RemoteMessage message) async {}
+Future<void> _onBackgroundMessage(RemoteMessage message) =>
+    recordBackgroundDelivery(message);
 
 /// Cold-start sequence: error sinks first, then Firebase, then the widget tree.
 Future<void> bootstrap() async {

@@ -262,8 +262,12 @@ Environment notes:
   sees "Delivered", and in return I don't see their reads; unread counts use the later of both
   times. Group chats always share reads. Verified live 2026-12-14 (bot saw no read time while off;
   my tick showed Delivered, then Read once turned back on).
-- Known gaps (receipts): delivery is recorded only while the app is open (not from a background
-  push); no per-person read times.
+- [x] Delivered from a background push: the background message handler stamps `lastDeliveredAt`
+  when a message push arrives while the app is closed or in the background (signed-in user,
+  server time; best effort). Verified live 2026-12-14 with the app process killed: delivered
+  moved 10 s after the bot's message, read unchanged.
+- Known gaps (receipts): muted chats get no push, so their delivery is recorded only when the app
+  opens; no per-person read times.
 - [ ] "my contacts" privacy option
 
 ## Phase 8 — Push

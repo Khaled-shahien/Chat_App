@@ -60,6 +60,8 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-14 | Edit message | Live: long-press › Edit loads the text into the composer with a banner; "Meet at 5pm" → "Meet at 6pm" › check; bubble shows "edited"; bot sees new text, `editedAt` and preview "Meet at 6pm". Not checked live: Edit hidden on someone else's message (unit test only) | Pass |
 | 2026-12-14 | Reactions | Rules emulator: set/change (incl. ZWJ family)/remove own; others' key, extra fields, empty, >16, non-string, non-member, deleted message, across a block all fail | 68/68 pass |
 | 2026-12-14 | Reactions | `flutter test`: toggle, grouping/order/mine/hidden, emoji normalizing (flags, ZWJ, text refused), sender set/replace/remove, refusal reported, quick bar, chips, any-emoji dialog | 116/116 pass |
+| 2026-12-14 | Background delivery | `flutter test`: only message pushes with a chat id record delivery | 228/228 pass |
+| 2026-12-14 | Background delivery | Live: app process killed, bot sent; my `lastDeliveredAt` went 16:22:01 → 16:26:50 (message 16:26:40), `lastReadAt` unchanged | pass |
 | 2026-12-14 | Upload retry | Deno: overwrite allowed only before the message exists | 9/9 pass |
 | 2026-12-14 | Upload retry | Live, before the fix: same message id, second upload URL → 409 (reproduced). After-fix run pending deploy | reproduced |
 | 2026-12-14 | Read receipts setting | Rules emulator: own private read times only, server time, member of the chat; others cannot read them | 95/95 pass |
