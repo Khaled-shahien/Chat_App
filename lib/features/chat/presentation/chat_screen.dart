@@ -31,6 +31,7 @@ import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../safety/domain/safety.dart';
 import 'pin_banner.dart';
+import 'message_search_screen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.conversationId});
@@ -520,6 +521,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
+  Future<void> _openSearch(bool isGroup) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final id = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => MessageSearchScreen(
+          conversationId: widget.conversationId,
+          isGroup: isGroup,
+        ),
+      ),
+    );
+    if (id != null && mounted) await _jumpTo(id);
+  }
+
   void _setPinned(List<String> current, String messageId, bool pinned) {
     final messenger = ScaffoldMessenger.of(context);
     final full = pinned && current.length >= PinPolicy.maxPins;
@@ -774,6 +788,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       appBar: AppBar(
         titleSpacing: 0,
         actions: [
+          if (!removed && conversation != null)
+            IconButton(
+              key: const Key('searchMessages'),
+              tooltip: 'Search messages',
+              icon: const Icon(Icons.search),
+              onPressed: () => _openSearch(conversation.isGroup),
+            ),
           if (otherId != null)
             PopupMenuButton<String>(
               key: const Key('chatMenu'),

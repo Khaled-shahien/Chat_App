@@ -66,7 +66,17 @@ Environment notes:
   (ADR-001), no callables. Verified live on the emulator 2026-12-13.
 - [ ] Group system lines (who added/removed whom) from `lastMembershipChange`; group photos (Phase 6)
 - [/] Replies (compose and render done) · [x] delete for everyone · [x] edit · [x] reactions · [x]
-  forwarding · [x] pins · [ ] starred · search
+  forwarding · [x] pins · [ ] starred · [x] search (in a chat)
+- [x] Search in a chat: search icon in the chat's app bar. Each message carries `searchTokens`
+  (schema change + composite index, user-approved 2026-12-14): words and word beginnings,
+  lowercased, Arabic marks removed and letter variants folded. Firestore is asked for the
+  longest query word; the app keeps messages holding every word. 50 newest results; tapping one
+  jumps to it (same jump as pins). People I blocked are left out in groups. The first search in
+  a chat on a device indexes my own messages among the 500 newest that predate search.
+  Verified live 2026-12-14.
+- Known gaps (search): no search across all chats; no matching inside words ("eting"); others'
+  messages sent before search exist only once their own app indexes them; only the newest 500
+  of my old messages are indexed; the word index is readable by chat members just like the text.
 - [x] Pinned messages: long-press › Pin / Unpin. Up to 3 per chat in `pinnedMessageIds` on the
   conversation (schema change, user-approved 2026-12-14); pinning a 4th drops the oldest (with a
   notice). Groups follow the edit-info permission (admins by default); direct chats allow either

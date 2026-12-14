@@ -109,6 +109,12 @@ class FakeMessages implements MessageRepository {
 
   @override
   Stream<Message?> watchMessage(String conversationId, String messageId) => const Stream.empty();
+
+  @override
+  Future<List<Message>> search(String conversationId, String token) => throw UnimplementedError();
+
+  @override
+  Future<int> indexMine(String conversationId, String uid, {int scanLimit = 500}) => throw UnimplementedError();
 }
 
 class FakeNotify extends NotifyClient {

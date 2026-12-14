@@ -3,6 +3,7 @@ import '../../../core/failure.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/firebase_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -14,6 +15,7 @@ import '../data/notify_client.dart';
 import '../domain/forwarding.dart';
 import '../domain/message.dart';
 import '../domain/reactions.dart';
+import '../domain/search.dart';
 import '../domain/message_repository.dart';
 
 final messageRepositoryProvider = Provider<MessageRepository>(
@@ -55,6 +57,69 @@ class ChatMessages extends StreamNotifier<List<Message>> {
 
 final chatMessagesProvider = StreamNotifierProvider.autoDispose
     .family<ChatMessages, List<Message>, String>(ChatMessages.new);
+
+/// Remembers on this device which chats already had my older messages indexed for search.
+class SearchIndexMarks {
+  Future<bool> isDone(String key) async =>
+      (await SharedPreferences.getInstance()).getBool('searchIndexed:$key') ??
+      false;
+
+  Future<void> markDone(String key) async =>
+      (await SharedPreferences.getInstance()).setBool(
+        'searchIndexed:$key',
+        true,
+      );
+}
+
+final searchIndexMarksProvider = Provider<SearchIndexMarks>(
+  (ref) => SearchIndexMarks(),
+);
+
+/// Searches one chat: indexes my own older messages once per device (best effort), then asks
+/// Firestore for the longest query word and keeps the messages that hold every word.
+class MessageSearch {
+  MessageSearch(this._ref);
+
+  final Ref _ref;
+  final _indexing = <String, Future<void>>{};
+
+  Future<void> _ensureIndexed(String conversationId) {
+    final me = _ref.read(currentUidProvider);
+    final key = '$me:$conversationId';
+    return _indexing[key] ??= () async {
+      final marks = _ref.read(searchIndexMarksProvider);
+      try {
+        if (await marks.isDone(key)) return;
+        await _ref
+            .read(messageRepositoryProvider)
+            .indexMine(conversationId, me);
+        await marks.markDone(key);
+      } catch (_) {
+        // Offline or refused: search still works for indexed messages; retry next time.
+        _indexing.remove(key);
+      }
+    }();
+  }
+
+  /// Starts indexing early (when the search screen opens) so the first query finds more.
+  void prepare(String conversationId) =>
+      unawaited(_ensureIndexed(conversationId));
+
+  Future<List<Message>> search(String conversationId, String query) async {
+    final token = SearchPolicy.queryToken(query);
+    if (token == null) return const [];
+    await _ensureIndexed(conversationId);
+    final hits = await _ref
+        .read(messageRepositoryProvider)
+        .search(conversationId, token);
+    return [
+      for (final m in hits)
+        if (SearchPolicy.matches(m, query)) m,
+    ];
+  }
+}
+
+final messageSearchProvider = Provider<MessageSearch>(MessageSearch.new);
 
 /// One pinned message, live (null once it no longer exists).
 final pinnedMessageProvider = StreamProvider.autoDispose

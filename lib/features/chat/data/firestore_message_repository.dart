@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/message.dart';
 import '../domain/message_repository.dart';
+import '../domain/search.dart';
 
 class FirestoreMessageRepository implements MessageRepository {
   FirestoreMessageRepository(this._db);
@@ -51,6 +52,58 @@ class FirestoreMessageRepository implements MessageRepository {
       .limit(limit)
       .snapshots(includeMetadataChanges: true)
       .map((s) => s.docs.map(fromDoc).toList());
+
+  @override
+  Future<List<Message>> search(String conversationId, String token) async {
+    final snap = await _db
+        .collection('conversations/$conversationId/messages')
+        .where('searchTokens', arrayContains: token)
+        .orderBy('createdAt', descending: true)
+        .limit(SearchPolicy.resultLimit)
+        .get();
+    return snap.docs.map(fromDoc).toList();
+  }
+
+  @override
+  Future<int> indexMine(
+    String conversationId,
+    String uid, {
+    int scanLimit = 500,
+  }) async {
+    final snap = await _db
+        .collection('conversations/$conversationId/messages')
+        .orderBy('createdAt', descending: true)
+        .limit(scanLimit)
+        .get();
+    var batch = _db.batch();
+    var pending = 0, total = 0;
+    for (final d in snap.docs) {
+      final data = d.data();
+      if (data['senderId'] != uid ||
+          data.containsKey('searchTokens') ||
+          data['deletedForEveryone'] == true) {
+        continue;
+      }
+      final m = fromDoc(d);
+      final tokens = SearchPolicy.tokensFor(
+        SearchPolicy.indexedText(
+          type: m.type,
+          text: m.text,
+          fileName: m.attachments.firstOrNull?.name,
+        ),
+      );
+      if (tokens.isEmpty) continue;
+      batch.update(d.reference, {'searchTokens': tokens});
+      total++;
+      if (++pending == 400) {
+        await batch.commit();
+        batch = _db.batch();
+        pending = 0;
+      }
+    }
+    if (pending > 0) await batch.commit();
+    return total;
+  }
 
   @override
   Stream<Message?> watchMessage(String conversationId, String messageId) => _db
@@ -200,6 +253,7 @@ class FirestoreMessageRepository implements MessageRepository {
       ..update(conv.collection('messages').doc(messageId), {
         'text': text,
         'editedAt': FieldValue.serverTimestamp(),
+        'searchTokens': SearchPolicy.tokensFor(text),
       });
     if (wasLast) {
       batch.update(conv, {'lastMessage.preview': MessagePolicy.preview(text)});
@@ -221,6 +275,7 @@ class FirestoreMessageRepository implements MessageRepository {
         'attachments': FieldValue.delete(),
         'location': FieldValue.delete(),
         'mentions': FieldValue.delete(),
+        'searchTokens': FieldValue.delete(),
       });
     // Only the preview changes; the rules check the rest of the summary is untouched.
     if (wasLast) {
@@ -240,11 +295,20 @@ class FirestoreMessageRepository implements MessageRepository {
     ReplyRef? replyTo,
   }) {
     final conv = _db.doc('conversations/$conversationId');
+    final attachments = fields['attachments'] as List<Object?>?;
+    final tokens = SearchPolicy.tokensFor(
+      SearchPolicy.indexedText(
+        type: MessageType.values.asNameMap()[type] ?? MessageType.text,
+        text: fields['text'] as String?,
+        fileName: (attachments?.firstOrNull as Map?)?['name'] as String?,
+      ),
+    );
     final batch = _db.batch()
       ..set(conv.collection('messages').doc(messageId), {
         'senderId': senderId,
         'type': type,
         ...fields,
+        if (tokens.isNotEmpty) 'searchTokens': tokens,
         'createdAt': FieldValue.serverTimestamp(),
         'clientCreatedAt': Timestamp.now(),
         if (replyTo != null)

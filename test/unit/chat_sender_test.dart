@@ -7,6 +7,7 @@ import 'package:chat/features/auth/presentation/auth_providers.dart';
 import 'package:chat/features/chat/data/notify_client.dart';
 import 'package:chat/features/chat/domain/message.dart';
 import 'package:chat/features/chat/domain/message_repository.dart';
+import 'package:chat/features/chat/domain/search.dart';
 import 'package:chat/features/chat/presentation/chat_providers.dart';
 import 'package:chat/features/conversations/domain/conversation_repository.dart';
 import 'package:chat/features/conversations/presentation/conversation_providers.dart';
@@ -87,6 +88,25 @@ class FakeMessages implements MessageRepository {
 
   @override
   Stream<Message?> watchMessage(String conversationId, String messageId) => const Stream.empty();
+
+  /// Messages the fake "server" holds for search, and which tokens they carry.
+  final searchable = <Message>[];
+  final searchedTokens = <String>[];
+  final indexed = <String>[];
+  Object? indexError;
+
+  @override
+  Future<List<Message>> search(String conversationId, String token) async {
+    searchedTokens.add(token);
+    return [for (final m in searchable) if (SearchPolicy.tokensFor(m.text).contains(token)) m];
+  }
+
+  @override
+  Future<int> indexMine(String conversationId, String uid, {int scanLimit = 500}) async {
+    if (indexError != null) throw indexError!;
+    indexed.add('$uid:$conversationId');
+    return 1;
+  }
 }
 
 class FakeNotify extends NotifyClient {
@@ -128,6 +148,14 @@ class FakeMedia implements MediaRepository {
   @override
   Future<void> upload(UploadTicket ticket, Uint8List bytes, {required String contentType, void Function(double progress)? onProgress}) =>
       throw UnimplementedError();
+}
+
+class MemoryMarks extends SearchIndexMarks {
+  final done = <String>{};
+  @override
+  Future<bool> isDone(String key) async => done.contains(key);
+  @override
+  Future<void> markDone(String key) async => done.add(key);
 }
 
 class FakeConversations implements ConversationRepository {
@@ -420,6 +448,54 @@ void main() {
       c.read(chatSenderProvider).setPinned('c1', const [], 'a', pinned: true, onRejected: () => rejected++);
       await Future<void>.delayed(Duration.zero);
       expect(rejected, 1);
+    });
+  });
+
+  group('message search', () {
+    late MemoryMarks marks;
+    late ProviderContainer c;
+    setUp(() {
+      marks = MemoryMarks();
+      c = ProviderContainer(overrides: [
+        messageRepositoryProvider.overrideWithValue(messages),
+        currentUidProvider.overrideWithValue('me'),
+        searchIndexMarksProvider.overrideWithValue(marks),
+      ]);
+      messages.searchable.addAll(const [
+        Message(id: 'a', senderId: 'u', type: MessageType.text, text: 'Meeting at six tomorrow'),
+        Message(id: 'b', senderId: 'u', type: MessageType.text, text: 'Meet me at the station'),
+        Message(id: 'c', senderId: 'u', type: MessageType.text, text: 'see you'),
+      ]);
+    });
+    tearDown(() => c.dispose());
+
+    test('asks for the longest word and keeps messages holding every word', () async {
+      final r = await c.read(messageSearchProvider).search('c1', 'meet STAT');
+      expect(messages.searchedTokens, ['meet']);
+      expect(r.map((m) => m.id), ['b']);
+      expect((await c.read(messageSearchProvider).search('c1', 'mee')).map((m) => m.id), ['a', 'b']);
+    });
+
+    test('indexes my older messages once per chat, then remembers it', () async {
+      final s = c.read(messageSearchProvider);
+      await s.search('c1', 'meet');
+      await s.search('c1', 'see');
+      expect(messages.indexed, ['me:c1']);
+      expect(marks.done, {'me:c1'});
+    });
+
+    test('a failed index does not block search and is retried', () async {
+      messages.indexError = const NetworkFailure('offline');
+      final s = c.read(messageSearchProvider);
+      expect((await s.search('c1', 'see')).map((m) => m.id), ['c']);
+      messages.indexError = null;
+      await s.search('c1', 'see');
+      expect(messages.indexed, ['me:c1']);
+    });
+
+    test('nothing is asked for a query without a searchable word', () async {
+      expect(await c.read(messageSearchProvider).search('c1', ' a ! '), isEmpty);
+      expect(messages.searchedTokens, isEmpty);
     });
   });
 }

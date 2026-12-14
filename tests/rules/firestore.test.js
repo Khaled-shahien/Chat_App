@@ -307,6 +307,39 @@ describe('reactions', () => {
   });
 });
 
+describe('search tokens', () => {
+  const at = (who, id) => doc(db(who), `conversations/${CID}/messages/${id}`);
+  beforeEach(seedDirectChat);
+
+  it('the sender stores tokens with a message and refreshes them on edit', async () => {
+    await assertSucceeds(setDoc(at(ALICE, 's1'), { ...textMessage(ALICE, 'meet'), searchTokens: ['meet', 'me', 'mee'] }));
+    await assertFails(setDoc(at(ALICE, 's2'), { ...textMessage(ALICE), searchTokens: 'hello' }));
+    await assertFails(setDoc(at(ALICE, 's3'), { ...textMessage(ALICE), searchTokens: Array.from({ length: 201 }, (_, i) => `t${i}`) }));
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/e1`), {
+      senderId: ALICE, type: 'text', text: 'old', searchTokens: ['old', 'ol'], createdAt: Timestamp.now(),
+    }));
+    await assertSucceeds(updateDoc(at(ALICE, 'e1'), { text: 'new', editedAt: serverTimestamp(), searchTokens: ['new', 'ne'] }));
+  });
+
+  it('old messages get tokens once, from their sender only', async () => {
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/b1`), {
+      senderId: ALICE, type: 'text', text: 'hello', createdAt: Timestamp.fromDate(new Date('2025-01-01')),
+    }));
+    await assertFails(updateDoc(at(BOB, 'b1'), { searchTokens: ['hello'] }));
+    await assertFails(updateDoc(at(ALICE, 'b1'), { searchTokens: [] }));
+    await assertSucceeds(updateDoc(at(ALICE, 'b1'), { searchTokens: ['hello', 'he'] }));
+    await assertFails(updateDoc(at(ALICE, 'b1'), { searchTokens: ['spam'] }));
+  });
+
+  it('delete for everyone must clear the tokens', async () => {
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/d1`), {
+      senderId: ALICE, type: 'text', text: 'secret', searchTokens: ['secret'], createdAt: Timestamp.now(),
+    }));
+    await assertFails(updateDoc(at(ALICE, 'd1'), { deletedForEveryone: true, text: deleteField() }));
+    await assertSucceeds(updateDoc(at(ALICE, 'd1'), { deletedForEveryone: true, text: deleteField(), searchTokens: deleteField() }));
+  });
+});
+
 describe('pinned messages', () => {
   const msgs = async (cid, ids, extra = {}) => seed(async (f) => {
     for (const id of ids) {

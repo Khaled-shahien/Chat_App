@@ -7,6 +7,18 @@ abstract interface class MessageRepository {
     required int limit,
   });
 
+  /// Newest messages (at most [SearchPolicy.resultLimit]) whose word index holds [token].
+  Future<List<Message>> search(String conversationId, String token);
+
+  /// Adds the word index to my own messages among the newest [scanLimit] that predate it.
+  /// Only the sender may write it, so each member's app indexes what they sent. Returns how
+  /// many messages it indexed.
+  Future<int> indexMine(
+    String conversationId,
+    String uid, {
+    int scanLimit = 500,
+  });
+
   /// One message, live; null when it does not exist.
   Stream<Message?> watchMessage(String conversationId, String messageId);
 

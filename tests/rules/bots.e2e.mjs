@@ -71,6 +71,17 @@ async function callFn(user, name, body) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
+// Same word index as SearchPolicy.tokensFor in the app (lib/features/chat/domain/search.dart).
+function searchTokens(text) {
+  const norm = text.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+  const words = (norm.match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter((w) => [...w].length >= 2).map((w) => w.slice(0, 20));
+  const out = new Set(words);
+  for (const w of words) for (let n = 2; n < w.length; n++) out.add(w.slice(0, n));
+  return [...out].slice(0, 200);
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function asBot(i, fn) {
@@ -122,6 +133,7 @@ if (cmd === 'create') {
     const b = writeBatch(db);
     b.set(doc(db, `conversations/${target}/messages/${mid}`), {
       senderId: user.uid, type: 'text', text, createdAt: serverTimestamp(),
+      ...(process.env.NO_INDEX ? {} : { searchTokens: searchTokens(text) }),
     });
     b.update(doc(db, 'conversations', target), {
       lastActivityAt: serverTimestamp(),

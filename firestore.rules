@@ -367,6 +367,12 @@ service cloud.firestore {
               || (after[uid()] is string && after[uid()].size() > 0 && after[uid()].size() <= 16));
       }
 
+      // Word index for search: a list of short strings, written by the sender with the text.
+      function validTokens(d) {
+        return !('searchTokens' in d)
+          || (d.searchTokens is list && d.searchTokens.size() <= 200);
+      }
+
       match /messages/{messageId} {
         allow read: if isMember(cid);
 
@@ -376,7 +382,8 @@ service cloud.firestore {
           && data().type in ['text', 'image', 'voice', 'file', 'location']
           && data().keys().hasOnly(
                ['senderId', 'type', 'text', 'attachments', 'location', 'replyTo', 'forwarded',
-                'mentions', 'createdAt', 'clientCreatedAt'])
+                'mentions', 'searchTokens', 'createdAt', 'clientCreatedAt'])
+          && validTokens(data())
           && (!('text' in data()) || (data().text is string && data().text.size() <= 4000))
           && (!('attachments' in data())
               || (data().attachments is list && data().attachments.size() <= 10))
@@ -392,7 +399,8 @@ service cloud.firestore {
           && resource.data.senderId == uid()
           && !resource.data.get('deletedForEveryone', false)
           && (
-            (onlyChanges(['text', 'editedAt'])
+            (onlyChanges(['text', 'editedAt', 'searchTokens'])
+              && validTokens(data())
               && resource.data.type == 'text'
               && data().text is string
               && data().text.size() > 0
@@ -400,11 +408,19 @@ service cloud.firestore {
               && data().editedAt == request.time
               && request.time < resource.data.createdAt + duration.value(15, 'm'))
             ||
-            (onlyChanges(['deletedForEveryone', 'text', 'attachments', 'location', 'mentions'])
+            (onlyChanges(['deletedForEveryone', 'text', 'attachments', 'location', 'mentions',
+                          'searchTokens'])
               && data().deletedForEveryone == true
-              && !('text' in data()) && !('attachments' in data())
+              && !('text' in data()) && !('attachments' in data()) && !('searchTokens' in data())
               && !('location' in data()) && !('mentions' in data())
               && request.time < resource.data.createdAt + duration.value(1, 'h'))
+            ||
+            // One-time index of a message sent before search existed.
+            (onlyChanges(['searchTokens'])
+              && !('searchTokens' in resource.data)
+              && data().searchTokens is list
+              && data().searchTokens.size() > 0
+              && data().searchTokens.size() <= 200)
           );
         // Any member who may post can set, change or remove their own reaction (one emoji
         // under their uid in `reactions`), on any message that is not deleted.
