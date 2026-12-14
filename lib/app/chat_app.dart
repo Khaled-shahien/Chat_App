@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/notifications/presentation/push_providers.dart';
 import '../features/presence/presentation/presence_providers.dart';
+import '../features/profile/presentation/profile_providers.dart';
 import '../features/safety/presentation/safety_providers.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -20,15 +21,29 @@ class ChatApp extends ConsumerStatefulWidget {
 
 class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
   StreamSubscription<String>? _taps;
+  final _pendingTap = PendingChatTap();
+
+  /// Opens a tapped chat once signed in with a profile: the list, with the chat on top, so
+  /// Back returns to the list.
+  void _openPendingTap() {
+    final ready =
+        ref.read(authStateProvider).value != null && ref.read(myProfileProvider).value != null;
+    final id = _pendingTap.take(ready: ready);
+    if (id == null) return;
+    final router = ref.read(routerProvider);
+    router.go(Routes.conversations);
+    router.push(Routes.conversation(id));
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final push = ref.read(pushServiceProvider);
-    _taps = push.conversationTaps.listen(
-      (id) => ref.read(routerProvider).push(Routes.conversation(id)),
-    );
+    _taps = push.conversationTaps.listen((id) {
+      _pendingTap.offer(id);
+      _openPendingTap();
+    });
     unawaited(push.init());
   }
 
@@ -58,6 +73,7 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
         unawaited(ref.read(presenceRepositoryProvider).connect(uid));
       }
     });
+    ref.listen(myProfileProvider, (_, _) => _openPendingTap());
     ref.watch(blockMirrorSyncProvider);
     return MaterialApp.router(
       title: 'Chat',

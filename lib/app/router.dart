@@ -68,6 +68,22 @@ String? redirectFor({
   pending: pending,
 );
 
+/// A chat opened from a notification, held until the app can show it (signed in, profile
+/// loaded); otherwise a cold-start tap is replaced by the start-up redirect.
+class PendingChatTap {
+  String? _id;
+
+  void offer(String conversationId) => _id = conversationId;
+
+  /// The chat to open now, once [ready]; null while waiting or when there is none.
+  String? take({required bool ready}) {
+    if (!ready) return null;
+    final id = _id;
+    _id = null;
+    return id;
+  }
+}
+
 /// Holds an invite link opened while signed out or still starting, and hands it on once
 /// [decide] would leave an entry screen.
 class PendingLink {

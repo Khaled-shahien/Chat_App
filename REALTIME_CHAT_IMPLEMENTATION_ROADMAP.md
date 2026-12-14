@@ -254,7 +254,9 @@ Environment notes:
 - [x] Token registry (`users/{uid}/devices/{deviceId}`, refresh, removal on sign-out)
 - [x] Fan-out with preview privacy (Edge Function `notify`) · Android channels messages/groups/mentions
 - [x] Foreground display (local notification, suppressed for the open chat)
-- [/] Deep links: background tap → chat verified on emulator; cold-start tap not yet verified
+- [x] Deep links: background tap and cold-start tap both open the chat (list underneath, so Back
+  returns to it). The cold-start tap used to land on the chat list because it was pushed before
+  sign-in loaded; taps now wait for a signed-in profile (`PendingChatTap`). Verified live 2026-12-14.
 - [x] Per-chat mute: 8 hours / 1 week / Always from the chat list (long-press), Contact info and
   Group info, with "Muted until 20:30" / "Muted until Mon 21 Dec" / "Muted" labels. "Always" is a
   `mutedUntil` in year 9999, so rules and `notify` need no change; mentions still break through.

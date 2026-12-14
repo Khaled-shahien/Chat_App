@@ -60,6 +60,8 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-14 | Edit message | Live: long-press › Edit loads the text into the composer with a banner; "Meet at 5pm" → "Meet at 6pm" › check; bubble shows "edited"; bot sees new text, `editedAt` and preview "Meet at 6pm". Not checked live: Edit hidden on someone else's message (unit test only) | Pass |
 | 2026-12-14 | Reactions | Rules emulator: set/change (incl. ZWJ family)/remove own; others' key, extra fields, empty, >16, non-string, non-member, deleted message, across a block all fail | 68/68 pass |
 | 2026-12-14 | Reactions | `flutter test`: toggle, grouping/order/mine/hidden, emoji normalizing (flags, ZWJ, text refused), sender set/replace/remove, refusal reported, quick bar, chips, any-emoji dialog | 116/116 pass |
+| 2026-12-14 | Notification cold start | `flutter test`: a tap waits until ready, opens once, latest wins | 205/205 pass |
+| 2026-12-14 | Notification cold start | Live: before the fix a tap with the app killed opened the chat list (bug); after: killed app → tap → the group chat, Back → chat list; background tap still opens the chat | pass |
 | 2026-12-14 | Mute options | `flutter test`: durations, labels (time today / date / "Muted"), tile offers 3 lengths, Always stores year 9999, tap unmutes; `deno test`: notify treats year 9999 as muted | 203/203, 8/8 pass |
 | 2026-12-14 | Mute options | Live: bot message pushed (sent 1); muted Always in Group info → skipped 1; 1 week shows "Muted until Mon 21 Dec" in Group info and the list sheet; unmute from the list → sent 1 | pass |
 | 2026-12-14 | Message info | Rules emulator: own `lastDeliveredAt` with server time only; forged times and other members' stamps refused | 91/91 pass |
