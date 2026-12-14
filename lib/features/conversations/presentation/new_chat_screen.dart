@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../profile/presentation/profile_photo.dart';
 import 'conversation_providers.dart';
 
 /// Finds users by username or display name and opens a direct chat.
@@ -107,7 +107,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                 return ListView.builder(
                   itemCount: people.length,
                   itemBuilder: (_, i) => ListTile(
-                    leading: Avatar(label: people[i].displayName),
+                    leading: UserAvatar.of(people[i]),
                     title: Text(people[i].displayName),
                     subtitle: Text('@${people[i].username}'),
                     onTap: () => _open(people[i]),

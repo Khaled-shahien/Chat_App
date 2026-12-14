@@ -15,6 +15,7 @@ import '../features/groups/presentation/group_info_screen.dart';
 import '../features/presence/presentation/privacy_screen.dart';
 import '../features/profile/domain/profile.dart';
 import '../features/profile/presentation/profile_providers.dart';
+import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
 import '../features/safety/presentation/blocked_users_screen.dart';
 
@@ -100,6 +101,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
       GoRoute(path: '/starred', builder: (_, _) => const StarredScreen()),
+      GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(
         path: '/privacy/blocked',
         builder: (_, _) => const BlockedUsersScreen(),

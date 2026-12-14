@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/widgets/avatar.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../safety/presentation/safety_providers.dart';
+import '../../profile/presentation/profile_photo.dart';
 import '../domain/forwarding.dart';
 
 /// Lets the user pick up to [ForwardPolicy.maxTargets] chats to forward a message to. Returns
@@ -152,7 +152,7 @@ class _TargetTile extends ConsumerWidget {
       onChanged: (_) => onTap(),
       secondary: c.isGroup
           ? GroupPhotoAvatar(label: title, photoPath: c.photoPath)
-          : Avatar(label: title),
+          : UserAvatar(uid: c.otherMember(me), label: title),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: c.isGroup ? const Text('Group') : null,
     );

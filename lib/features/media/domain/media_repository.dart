@@ -59,3 +59,15 @@ abstract interface class GroupPhotoStore {
   /// Deletes the group's photo files other than its current one.
   Future<void> cleanupGroupPhotos(String conversationId);
 }
+
+/// My profile photo in private storage, at `profiles/<my uid>/<uuid>.<ext>`.
+abstract interface class ProfilePhotoStore {
+  /// A one-time upload URL for a new photo of mine.
+  Future<UploadTicket> requestProfilePhotoUpload({
+    required String contentType,
+    required int size,
+  });
+
+  /// Deletes my photo files other than my current one.
+  Future<void> cleanupProfilePhotos();
+}

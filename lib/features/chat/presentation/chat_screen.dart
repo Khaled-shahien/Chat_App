@@ -32,6 +32,7 @@ import 'voice_record_bar.dart';
 import '../../safety/presentation/safety_actions.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../safety/domain/safety.dart';
+import '../../profile/presentation/profile_photo.dart';
 import 'pin_banner.dart';
 import 'message_search_screen.dart';
 
@@ -888,7 +889,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       photoPath: conversation?.photoPath,
                       radius: 18,
                     )
-                  : Avatar(label: title, radius: 18),
+                  : otherId == null
+                  ? Avatar(label: title, radius: 18)
+                  : UserAvatar(uid: otherId, label: title, radius: 18),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

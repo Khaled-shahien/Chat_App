@@ -835,6 +835,27 @@ describe('users, profiles and usernames', () => {
     await assertSucceeds(batch.commit());
     await assertFails(setDoc(doc(db(BOB), 'profiles', BOB), profile('alice_1')));
   });
+
+  it('profile photo: only a file in your own photo folder', async () => {
+    await seed(async (f) => {
+      await setDoc(doc(f, 'usernames', 'alice_1'), { uid: ALICE });
+      await setDoc(doc(f, 'profiles', ALICE), {
+        displayName: 'Alice', username: 'alice_1', usernameLower: 'alice_1', searchName: 'alice',
+      });
+    });
+    const photo = (photoPath) =>
+      updateDoc(doc(db(ALICE), 'profiles', ALICE), { photoPath, updatedAt: serverTimestamp() });
+    await assertSucceeds(photo(`profiles/${ALICE}/0a1b-2c.jpg`));
+    await assertSucceeds(photo(deleteField()));
+    await assertFails(photo(`profiles/${BOB}/0a1b-2c.jpg`));
+    await assertFails(photo(`${GID}/photo/0a1b-2c.jpg`));
+    await assertFails(photo(`profiles/${ALICE}/x/0a1b.jpg`));
+    await assertFails(photo(`profiles/${ALICE}/0a1b.gif`));
+    await assertFails(photo(42));
+    await assertFails(updateDoc(doc(db(BOB), 'profiles', ALICE), {
+      photoPath: `profiles/${ALICE}/0a1b.jpg`, updatedAt: serverTimestamp(),
+    }));
+  });
 });
 
 describe('blocks', () => {

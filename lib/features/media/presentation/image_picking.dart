@@ -34,7 +34,7 @@ class ImagePicking {
     return _read([?file]);
   }
 
-  /// One small photo for a group: up to 640 px, re-encoded on device.
+  /// One small photo for a group or a profile: up to 640 px, re-encoded on device.
   Future<PickedImage?> groupPhoto() async {
     final file = await _picker.pickImage(
       source: ImageSource.gallery,

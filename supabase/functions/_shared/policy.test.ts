@@ -7,6 +7,8 @@ import {
   mayEditGroupInfo,
   sanitizeFileName,
   sizeLimitFor,
+  mayViewProfilePhoto,
+  profilePhotoOwner,
   stalePhotoPaths,
 } from './media_policy.ts';
 import { buildContent, isMuted } from './notify_policy.ts';
@@ -81,12 +83,43 @@ test('group photos: small images, editors only, old files cleaned', () => {
     { name: '../x.jpg', created_at: '2026-12-14T09:00:00Z' },
     { name: '.emptyFolderPlaceholder', created_at: null },
   ];
-  assert.deepEqual(stalePhotoPaths('g1', 'g1/photo/current.jpg', files, now), ['g1/photo/old.jpg']);
-  assert.deepEqual(stalePhotoPaths('g1', undefined, files, now), ['g1/photo/old.jpg', 'g1/photo/current.jpg']);
+  assert.deepEqual(stalePhotoPaths('g1/photo', 'g1/photo/current.jpg', files, now), ['g1/photo/old.jpg']);
+  assert.deepEqual(stalePhotoPaths('g1/photo', undefined, files, now), ['g1/photo/old.jpg', 'g1/photo/current.jpg']);
   // Replaced a moment ago: the previous photo is older than the current one, so it goes now.
   const quick = [
     { name: 'prev.jpg', created_at: '2026-12-14T09:59:00Z' },
     { name: 'now.jpg', created_at: '2026-12-14T09:59:50Z' },
   ];
-  assert.deepEqual(stalePhotoPaths('g1', 'g1/photo/now.jpg', quick, now), ['g1/photo/prev.jpg']);
+  assert.deepEqual(stalePhotoPaths('g1/photo', 'g1/photo/now.jpg', quick, now), ['g1/photo/prev.jpg']);
+});
+
+test('profile photos: owner from path, viewers', () => {
+  assert.equal(profilePhotoOwner('profiles/u1/ab-12.jpg'), 'u1');
+  assert.equal(profilePhotoOwner('profiles/u1/x/ab.jpg'), null);
+  assert.equal(profilePhotoOwner('profiles/../ab.jpg'), null);
+  assert.equal(profilePhotoOwner('profiles/u1/ab.gif'), null);
+  assert.equal(profilePhotoOwner('g1/photo/ab.jpg'), null);
+  const p = 'profiles/u1/ab.jpg';
+  assert.ok(mayViewProfilePhoto('u1', 'u1', p, undefined, false));
+  assert.ok(mayViewProfilePhoto('u2', 'u1', p, p, false));
+  assert.ok(!mayViewProfilePhoto('u2', 'u1', p, p, true));
+  assert.ok(!mayViewProfilePhoto('u2', 'u1', p, 'profiles/u1/new.jpg', false));
+  assert.deepEqual(
+    stalePhotoPaths('profiles/u1', 'profiles/u1/b.jpg', [
+      { name: 'a.jpg', created_at: '2026-12-14T09:00:00Z' },
+      { name: 'b.jpg', created_at: '2026-12-14T09:30:00Z' },
+    ], Date.parse('2026-12-14T10:00:00Z')),
+    ['profiles/u1/a.jpg'],
+  );
+  // Removed a moment after uploading: files older than the removal go; a newer upload stays.
+  const now = Date.parse('2026-12-14T10:00:00Z');
+  const recent = [
+    { name: 'a.jpg', created_at: '2026-12-14T09:59:30Z' },
+    { name: 'b.jpg', created_at: '2026-12-14T09:59:55Z' },
+  ];
+  assert.deepEqual(
+    stalePhotoPaths('profiles/u1', undefined, recent, now, undefined, '2026-12-14T09:59:50Z'),
+    ['profiles/u1/a.jpg'],
+  );
+  assert.deepEqual(stalePhotoPaths('profiles/u1', undefined, recent, now), []);
 });

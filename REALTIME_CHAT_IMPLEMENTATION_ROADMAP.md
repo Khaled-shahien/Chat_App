@@ -79,8 +79,18 @@ Environment notes:
   "changed / removed the group photo" line. Members see it through signed URLs in the chat
   list, chat header, forward sheet and group info. `group-photo-cleanup` deletes replaced files.
   Verified live 2026-12-14.
-- Known gaps (group photos): no cropping (centre-cut to a circle); no camera option; profile
-  photos are still initials.
+- Known gaps (group photos): no cropping (centre-cut to a circle); no camera option.
+- [x] Profile photos: chat-list menu › Profile (name, username, photo) › camera button ›
+  Choose / Remove photo. Same resize as group photos, uploaded through `media-url`
+  (`profile-photo`, path `profiles/<my uid>/<uuid>.<ext>`, chosen by the server), then
+  `profiles/{uid}.photoPath` is set. Shown via signed URLs in the chat list, chat header,
+  forward sheet, new-chat search, member picker and group member list; initials otherwise.
+  Visible to any signed-in user except when either of the two blocked the other (checked by
+  the function). `profile-photo-cleanup` deletes replaced files, and files older than a
+  removal at once. Verified live 2026-12-14.
+- Known gaps (profile photos): no cropping or camera option; name and bio cannot be edited
+  yet; message bubbles in groups show no sender photo; installed with a profile build on the
+  emulator (debug APK did not fit its storage).
 - Known gaps (system lines): changes made before this have no lines; description and
   permission changes write none; group creation has no "created the group" line.
 - [x] Starred messages: long-press › Star / Unstar (my own private list in

@@ -63,23 +63,49 @@ export function mayEditGroupInfo(
 }
 
 /**
- * Photo files of a group that can go: every file under `cid/photo/` except the current one.
- * Files older than the current one were replaced and go at once; newer ones (or any, once there
- * is no photo) are kept for [graceMs], as their photo change may not have landed yet.
+ * Photo files in [folder] (`cid/photo` for a group, `profiles/<uid>` for a user) that can go:
+ * every file except the current one. Files older than the current one were replaced and go at
+ * once; newer ones (or any, once there is no photo) are kept for [graceMs], as their photo
+ * change may not have landed yet. With no current photo, files older than [changedAt] (when the
+ * photo was removed) also go at once.
  */
 export function stalePhotoPaths(
-  conversationId: string,
+  folder: string,
   current: unknown,
   files: Array<{ name: string; created_at?: string | null }>,
   now: number,
   graceMs = 2 * 60 * 1000,
+  changedAt?: unknown,
 ): string[] {
   const photos = files
     .filter((f) => /^[A-Za-z0-9-]+\.(jpg|png|webp)$/.test(f.name))
-    .map((f) => ({ path: `${conversationId}/photo/${f.name}`, at: Date.parse(f.created_at ?? '') }))
+    .map((f) => ({ path: `${folder}/${f.name}`, at: Date.parse(f.created_at ?? '') }))
     .filter((f) => Number.isFinite(f.at));
-  const currentAt = photos.find((f) => f.path === current)?.at ?? -Infinity;
+  const removedAt = current ? NaN : Date.parse(String(changedAt ?? ''));
+  const currentAt = photos.find((f) => f.path === current)?.at ??
+    (Number.isFinite(removedAt) ? removedAt : -Infinity);
   return photos
     .filter((f) => f.path !== current && (f.at < currentAt || now - f.at > graceMs))
     .map((f) => f.path);
+}
+
+/** Profile photos live at `profiles/<uid>/<uuid>.<ext>`; returns the owner's uid, or null. */
+export function profilePhotoOwner(path: string): string | null {
+  const m = /^profiles\/([A-Za-z0-9]{1,128})\/[A-Za-z0-9-]+\.(jpg|png|webp)$/.exec(path);
+  return m ? m[1] : null;
+}
+
+/**
+ * Whether [viewer] may see [owner]'s profile photo at [path]: always their own; anyone else only
+ * the current photo, and not when either of them blocked the other.
+ */
+export function mayViewProfilePhoto(
+  viewer: string,
+  owner: string,
+  path: string,
+  currentPath: unknown,
+  blocked: boolean,
+): boolean {
+  if (viewer === owner) return true;
+  return currentPath === path && !blocked;
 }

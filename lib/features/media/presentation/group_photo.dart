@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,9 +9,8 @@ import '../../conversations/presentation/conversation_providers.dart';
 import 'image_picking.dart';
 import 'media_providers.dart';
 
-/// A group's avatar: its photo (via a signed URL, or the bytes this device just uploaded), or
-/// the group icon while there is none, it loads, or it fails.
-class GroupPhotoAvatar extends ConsumerWidget {
+/// A group's avatar: its photo, or the group icon while there is none, it loads, or it fails.
+class GroupPhotoAvatar extends StatelessWidget {
   const GroupPhotoAvatar({
     super.key,
     required this.label,
@@ -22,14 +23,39 @@ class GroupPhotoAvatar extends ConsumerWidget {
   final double radius;
 
   @override
+  Widget build(BuildContext context) => PhotoAvatar(
+    label: label,
+    photoPath: photoPath,
+    radius: radius,
+    group: true,
+  );
+}
+
+/// A round photo from private storage (via a signed URL, or the bytes this device just
+/// uploaded), or the initials / group avatar while there is none, it loads, or it fails.
+class PhotoAvatar extends ConsumerWidget {
+  const PhotoAvatar({
+    super.key,
+    required this.label,
+    this.photoPath,
+    this.radius = 24,
+    this.group = false,
+  });
+
+  final String label;
+  final String? photoPath;
+  final double radius;
+  final bool group;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fallback = Avatar(label: label, radius: radius, group: true);
+    final fallback = Avatar(label: label, radius: radius, group: group);
     final path = photoPath;
     if (path == null) return fallback;
     final local = ref.watch(localMediaProvider.select((m) => m[path]));
     final ImageProvider? image = local != null
         ? MemoryImage(local)
-        : switch (ref.watch(signedUrlProvider(path))) {
+        : switch (ref.watch(photoUrlProvider(path))) {
             AsyncData(:final value) => NetworkImage(value),
             _ => null,
           };
@@ -52,6 +78,22 @@ class GroupPhotoAvatar extends ConsumerWidget {
     );
   }
 }
+
+/// A signed URL for a photo. Unlike message media, a refusal (say, a user who blocked me) is
+/// remembered for a few minutes, so lists do not ask the server again on every rebuild.
+final photoUrlProvider = FutureProvider.autoDispose.family<String, String>((
+  ref,
+  path,
+) async {
+  try {
+    return await ref.watch(signedUrlProvider(path).future);
+  } catch (_) {
+    final link = ref.keepAlive();
+    final timer = Timer(const Duration(minutes: 3), link.close);
+    ref.onDispose(timer.cancel);
+    rethrow;
+  }
+});
 
 /// Uploads a new group photo and records the change; returns false if I cancelled picking.
 /// Throws the failure if the upload or the change is refused.

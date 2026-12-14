@@ -14,6 +14,12 @@
 //     -> { "path", "uploadUrl", "token" }  (cid/photo/<uuid>.<ext>; caller may edit group info)
 //   { "action": "group-photo-cleanup", "conversationId" }
 //     -> { "removed": n }            (deletes the group's photo files other than the current one)
+//   { "action": "profile-photo", "contentType", "size" }
+//     -> { "path", "uploadUrl", "token" }  (profiles/<caller uid>/<uuid>.<ext>)
+//   { "action": "profile-photo-cleanup" }
+//     -> { "removed": n }            (deletes the caller's photo files other than the current one)
+//   Downloading `profiles/<uid>/<file>`: the owner, or any signed-in user for the current photo
+//   unless either of the two blocked the other.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import {
   getDoc,
@@ -27,6 +33,8 @@ import {
   forwardPaths,
   groupPhotoExtension,
   mayEditGroupInfo,
+  mayViewProfilePhoto,
+  profilePhotoOwner,
   sanitizeFileName,
   sizeLimitFor,
   stalePhotoPaths,
@@ -74,6 +82,24 @@ Deno.serve(handle(async (req) => {
 
   if (body.action === 'download' || body.action === 'delete') {
     const path = String(body.path ?? '');
+    if (path.startsWith('profiles/')) {
+      const owner = profilePhotoOwner(path);
+      if (!owner) throw new HttpError(400, 'bad path');
+      if (body.action === 'delete') throw new HttpError(403, 'not a message file');
+      const [profile, blockA, blockB] = await Promise.all([
+        getDoc(`profiles/${owner}`),
+        owner === uid ? null : getDoc(`blocks/${owner}_${uid}`),
+        owner === uid ? null : getDoc(`blocks/${uid}_${owner}`),
+      ]);
+      if (!mayViewProfilePhoto(uid, owner, path, profile?.photoPath, !!(blockA || blockB))) {
+        throw new HttpError(403, 'not visible');
+      }
+      const { data, error } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrl(path, DOWNLOAD_TTL_SECONDS);
+      if (error || !data) throw new HttpError(404, 'not found');
+      return json(200, { url: data.signedUrl, expiresIn: DOWNLOAD_TTL_SECONDS });
+    }
     const [conversationId = '', messageId = ''] = path.split('/');
     if (path.includes('..') || path.split('/').length !== 3) throw new HttpError(400, 'bad path');
     await requireMembership(conversationId, uid);
@@ -163,7 +189,38 @@ Deno.serve(handle(async (req) => {
       .from(BUCKET)
       .list(`${conversationId}/photo`, { limit: 100 });
     if (error) throw new HttpError(502, 'storage list failed');
-    const stale = stalePhotoPaths(conversationId, conv.photoPath, data ?? [], Date.now());
+    const stale = stalePhotoPaths(`${conversationId}/photo`, conv.photoPath, data ?? [], Date.now());
+    if (stale.length) {
+      const { error: rmError } = await supabase.storage.from(BUCKET).remove(stale);
+      if (rmError) throw new HttpError(502, 'storage delete failed');
+    }
+    return json(200, { removed: stale.length });
+  }
+
+  if (body.action === 'profile-photo') {
+    const ext = groupPhotoExtension(String(body.contentType ?? ''), Number(body.size ?? 0));
+    if (!ext) throw new HttpError(415, 'unsupported photo');
+    const path = `profiles/${uid}/${crypto.randomUUID()}.${ext}`;
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (error || !data) throw new HttpError(409, 'cannot create upload url');
+    return json(200, { path, uploadUrl: data.signedUrl, token: data.token });
+  }
+
+  if (body.action === 'profile-photo-cleanup') {
+    const folder = `profiles/${uid}`;
+    const [profile, listed] = await Promise.all([
+      getDoc(`profiles/${uid}`),
+      supabase.storage.from(BUCKET).list(folder, { limit: 100 }),
+    ]);
+    if (listed.error) throw new HttpError(502, 'storage list failed');
+    const stale = stalePhotoPaths(
+      folder,
+      profile?.photoPath,
+      listed.data ?? [],
+      Date.now(),
+      undefined,
+      profile?.updatedAt,
+    );
     if (stale.length) {
       const { error: rmError } = await supabase.storage.from(BUCKET).remove(stale);
       if (rmError) throw new HttpError(502, 'storage delete failed');

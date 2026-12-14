@@ -92,7 +92,12 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if isSelf(userId)
         && data().keys().hasOnly(
-             ['displayName', 'username', 'usernameLower', 'searchName', 'photoUrl', 'bio', 'updatedAt'])
+             ['displayName', 'username', 'usernameLower', 'searchName', 'photoUrl', 'photoPath', 'bio',
+              'updatedAt'])
+        // A photo uploaded through media-url for this user: `profiles/<uid>/<uuid>.<ext>`.
+        && (!('photoPath' in data())
+            || (data().photoPath is string
+                && data().photoPath.matches('profiles/' + userId + '/[A-Za-z0-9-]+[.](jpg|png|webp)')))
         && data().displayName is string
         && data().displayName.size() > 0
         && data().displayName.size() <= 60

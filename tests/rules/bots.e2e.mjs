@@ -21,6 +21,8 @@
 //   node bots.e2e.mjs privacy <i> <online|lastSeen> <everyone|nobody>
 //   node bots.e2e.mjs block|unblock <i> <cid> -> bot i blocks / unblocks the other member of a direct chat
 //   (<cid> may be latest-group or latest-direct)
+//   node bots.e2e.mjs profile-photo <i> <file.jpg|-> -> bot i sets (or with "-" removes) its profile photo
+//   node bots.e2e.mjs photo-of <i> <uid> -> media-url's answer when bot i asks for uid's profile photo
 //   node bots.e2e.mjs cleanup           -> releases usernames and deletes the bot accounts
 import {
   get as dbGet, getDatabase, goOffline, ref as dbRef, remove as dbRemove, serverTimestamp as dbNow, set as dbSet,
@@ -32,7 +34,8 @@ import {
   createUserWithEmailAndPassword, deleteUser, getAuth, signInWithEmailAndPassword,
 } from 'firebase/auth';
 import {
-  collection, deleteDoc, doc, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, updateDoc,
+  where, writeBatch,
 } from 'firebase/firestore';
 
 const FILE = new URL('./.e2e-bots.json', import.meta.url);
@@ -520,6 +523,37 @@ if (cmd === 'create') {
       otherSessions: await read(`status/${other}/sessions`),
       otherLastSeen: await read(`lastSeen/${other}`),
     }, null, 1));
+  });
+} else if (cmd === 'profile-photo') {
+  const [i, file] = args;
+  await asBot(i, async (user, db) => {
+    let path = null;
+    if (file !== '-') {
+      const bytes = readFileSync(file);
+      const t = await callFn(user, 'media-url', {
+        action: 'profile-photo', contentType: 'image/jpeg', size: bytes.length,
+      });
+      if (t.status !== 200) throw new Error(`upload url ${t.status}`);
+      const up = await fetch(t.body.uploadUrl, {
+        method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: bytes,
+      });
+      if (!up.ok) throw new Error(`upload ${up.status}`);
+      path = t.body.path;
+    }
+    await updateDoc(doc(db, 'profiles', user.uid), {
+      photoPath: path ?? deleteField(), updatedAt: serverTimestamp(),
+    });
+    const c = await callFn(user, 'media-url', { action: 'profile-photo-cleanup' });
+    console.log(JSON.stringify({ photoPath: path, cleanup: c.body }));
+  });
+} else if (cmd === 'photo-of') {
+  const [i, uid] = args;
+  await asBot(i, async (user, db) => {
+    const path = (await getDoc(doc(db, 'profiles', uid))).data()?.photoPath ?? null;
+    if (!path) return console.log(JSON.stringify({ photoPath: null }));
+    const r = await callFn(user, 'media-url', { action: 'download', path });
+    const fetched = r.status === 200 ? (await fetch(r.body.url)).status : null;
+    console.log(JSON.stringify({ photoPath: path, status: r.status, error: r.body.error, fetched }));
   });
 } else if (cmd === 'cleanup') {
   if (!existsSync(FILE)) process.exit(0);

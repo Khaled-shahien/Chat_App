@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../profile/presentation/profile_photo.dart';
 
 /// Group details: info, members and roles, permissions, leave.
 class GroupInfoScreen extends ConsumerWidget {
@@ -257,7 +257,7 @@ class _MemberTile extends ConsumerWidget {
     final isMe = member.uid == me;
     final role = member.groupRole;
     return ListTile(
-      leading: Avatar(label: name),
+      leading: UserAvatar(uid: member.uid, label: name),
       title: Text(isMe ? '$name (You)' : name),
       subtitle: profile == null ? null : Text('@${profile.username}'),
       trailing: role.isAdmin

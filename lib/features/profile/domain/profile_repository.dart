@@ -12,6 +12,9 @@ abstract interface class ProfileRepository {
     required String username,
   });
 
+  /// Sets my profile photo to an uploaded file at [path], or removes it when null.
+  Future<void> setPhoto(String uid, {String? path});
+
   /// Prefix search on username and display name. Excludes [excludeUid].
   Future<List<Profile>> search(String query, {required String excludeUid});
 }

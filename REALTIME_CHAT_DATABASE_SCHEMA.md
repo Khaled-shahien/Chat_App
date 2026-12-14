@@ -40,7 +40,7 @@ _Phase 2 · Firestore unless marked RTDB or Drift._ Timestamps are server timest
 Sorted pair id. `blockedBy: [uid]`.
 
 ### `profiles/{uid}` — public
-`displayName`, `username`, `usernameLower`, `searchName` (lowercased), `photoUrl`, `bio`,
+`displayName`, `username`, `usernameLower`, `searchName` (lowercased), `photoUrl` (unused), `photoPath` (optional: `profiles/{uid}/{uuid}.{jpg,png,webp}` in the private `chat-media` bucket, uploaded via `media-url` `profile-photo`; the rules accept only the owner's own folder), `bio`,
 `updatedAt`. Index: `usernameLower` asc, `searchName` asc.
 
 ### `presence/{uid}` — function-written mirror of RTDB

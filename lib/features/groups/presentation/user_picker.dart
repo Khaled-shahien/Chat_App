@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/failure.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../../profile/presentation/profile_photo.dart';
 
 /// Search-and-select list of people. Selected people show as removable chips on top.
 class UserPicker extends ConsumerStatefulWidget {
@@ -86,7 +86,7 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: InputChip(
-                      avatar: Avatar(label: p.displayName, radius: 12),
+                      avatar: UserAvatar.of(p, radius: 12),
                       label: Text(p.displayName),
                       onDeleted: () => _toggle(p),
                       deleteButtonTooltipMessage: 'Remove ${p.displayName}',
@@ -132,7 +132,7 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                         return CheckboxListTile(
                           value: already || widget.selected.containsKey(p.uid),
                           onChanged: already ? null : (_) => _toggle(p),
-                          secondary: Avatar(label: p.displayName),
+                          secondary: UserAvatar.of(p),
                           title: Text(p.displayName),
                           subtitle: Text(already ? 'Already in the group' : '@${p.username}'),
                         );

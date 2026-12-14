@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
@@ -15,6 +14,7 @@ import '../domain/conversation.dart';
 import 'conversation_providers.dart';
 import '../../safety/domain/safety.dart';
 import '../../safety/presentation/safety_providers.dart';
+import '../../profile/presentation/profile_photo.dart';
 
 class ConversationsScreen extends ConsumerStatefulWidget {
   const ConversationsScreen({super.key});
@@ -55,11 +55,13 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
               'signOut' => _signOut(),
               'privacy' => context.push('/privacy'),
               'starred' => context.push('/starred'),
+              'profile' => context.push('/profile'),
               _ => null,
             },
             itemBuilder: (_) => [
               if (me != null)
                 PopupMenuItem(enabled: false, child: Text('@${me.username}')),
+              const PopupMenuItem(value: 'profile', child: Text('Profile')),
               const PopupMenuItem(
                 value: 'starred',
                 child: Text('Starred messages'),
@@ -184,7 +186,9 @@ class ConversationTile extends ConsumerWidget {
     ], group: c.isGroup);
 
     return ListTile(
-      leading: c.isGroup ? GroupPhotoAvatar(label: title, photoPath: c.photoPath) : Avatar(label: title),
+      leading: c.isGroup
+          ? GroupPhotoAvatar(label: title, photoPath: c.photoPath)
+          : UserAvatar(uid: c.otherMember(me), label: title),
       title: Row(
         children: [
           Expanded(

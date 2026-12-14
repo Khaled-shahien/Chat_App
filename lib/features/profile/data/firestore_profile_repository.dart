@@ -17,6 +17,7 @@ class FirestoreProfileRepository implements ProfileRepository {
       displayName: data['displayName'] as String? ?? '',
       username: data['username'] as String? ?? '',
       photoUrl: data['photoUrl'] as String?,
+      photoPath: data['photoPath'] as String?,
       bio: data['bio'] as String?,
     );
   }
@@ -53,6 +54,18 @@ class FirestoreProfileRepository implements ProfileRepository {
     } on FirebaseException catch (e) {
       // A concurrent claim of the same name surfaces as permission-denied.
       if (e.code == 'permission-denied') throw const UsernameTakenFailure();
+      throw AppFailure.from(e);
+    }
+  }
+
+  @override
+  Future<void> setPhoto(String uid, {String? path}) async {
+    try {
+      await _db.doc('profiles/$uid').update({
+        'photoPath': path ?? FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
       throw AppFailure.from(e);
     }
   }

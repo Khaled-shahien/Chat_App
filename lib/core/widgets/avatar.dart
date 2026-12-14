@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Initials avatar with an optional online dot. Photos arrive with media in Phase 6.
+/// Initials (or group icon) avatar; `PhotoAvatar` and `UserAvatar` fall back to it.
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.label, this.radius = 24, this.group = false});
 

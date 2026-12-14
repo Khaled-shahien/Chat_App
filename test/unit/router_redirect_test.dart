@@ -50,6 +50,8 @@ class SlowProfiles implements ProfileRepository {
     required String username,
   }) async {}
   @override
+  Future<void> setPhoto(String uid, {String? path}) async {}
+  @override
   Future<List<Profile>> search(
     String query, {
     required String excludeUid,
