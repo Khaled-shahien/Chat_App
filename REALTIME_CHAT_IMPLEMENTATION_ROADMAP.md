@@ -91,6 +91,9 @@ Environment notes:
 - [x] Edit name and bio: Profile › Name / About open an editor (name 1–60 characters, bio up to
   140, empty bio removes it); search follows the new name. Tapping a direct chat's header opens
   Contact info (photo, name, @username, About, Block/Unblock, Report). Verified live 2026-12-14.
+- [x] Retry spinners: an app-wide retry policy retries only connection problems (3 quick tries);
+  permission, not-found and other errors show at once instead of ~40 s of spinner. Replaces the
+  invite-preview-only fix. Verified live 2026-12-14.
 - Known gaps (name and bio): usernames cannot be changed; group member lists show no bio;
   old system lines show the current name, not the name at the time.
 - Known gaps (profile photos): no cropping or camera option; message bubbles in groups show no sender photo; installed with a profile build on the

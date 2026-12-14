@@ -89,6 +89,13 @@ Rules:
 - Presentation never touches Firestore directly; it goes through repositories via providers.
 - Every repository has an interface; tests use fakes or the Firebase emulator suite.
 
+
+**Provider retry policy.** Riverpod 3 retries a failing provider up to 10 times (~40 s) and reports
+it as loading meanwhile, which hid error screens behind spinners. The root `ProviderScope` uses
+`appRetry` (`lib/core/retry_policy.dart`): only connection problems (`NetworkFailure`, auth
+network errors, Firestore `unavailable` / `deadline-exceeded`) retry, 3 times at 0.3/0.6/1.2 s;
+permission, not-found and other failures show at once, and screens offer their own Try again.
+
 ## 3. Write path (sending a message) (superseded where it conflicts with ADR-001)
 
 ```

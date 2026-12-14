@@ -1,4 +1,5 @@
 import 'package:chat/core/failure.dart';
+import 'package:chat/core/retry_policy.dart';
 import 'package:chat/features/auth/presentation/auth_providers.dart';
 import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:chat/features/conversations/domain/conversation_repository.dart';
@@ -183,6 +184,7 @@ void main() {
     'a dead link fails at once instead of retrying like a loading state',
     () async {
       final c = ProviderContainer(
+        retry: appRetry,
         overrides: [
           invitePreviewSourceProvider.overrideWithValue(
             FakePreviews(const InviteNotFoundFailure()),

@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../firebase_options_dev.dart';
+import '../core/retry_policy.dart';
 import 'chat_app.dart';
 
 /// Background pushes carry a `notification` block, which the OS displays itself;
@@ -38,5 +39,5 @@ Future<void> bootstrap() async {
     cacheSizeBytes: 100 * 1024 * 1024,
   );
 
-  runApp(const ProviderScope(child: ChatApp()));
+  runApp(const ProviderScope(retry: appRetry, child: ChatApp()));
 }
