@@ -233,9 +233,10 @@ Environment notes:
   access to them. Verified live 2026-12-14.
 - [ ] Thumbnails (`thumbPath`): deferred. Images are already resized on device before upload, and
   thumbnails would need a second upload plus matching forward, delete and cleanup paths.
-- Known gap: if an upload reaches storage but its response is lost, a retry with the same message
-  id gets 409 (object already exists). The user can discard and resend; a proper fix is upsert or a
-  new id on retry.
+- [/] Upload retry after a lost response: `media-url` now issues overwriting upload URLs, but only
+  while the message doc does not exist yet (once sent, nobody can swap its file). Reproduced the
+  409 against the live function with `bots.e2e.mjs upload-retry`; Deno test passes. **Not deployed
+  yet**: the Supabase CLI needs `npx supabase login` first.
 - Known gap: discarded or deleted messages leave their object in `chat-media` (no cleanup job on
   the free tier yet).
 

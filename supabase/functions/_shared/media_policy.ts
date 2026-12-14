@@ -109,3 +109,12 @@ export function mayViewProfilePhoto(
   if (viewer === owner) return true;
   return currentPath === path && !blocked;
 }
+
+/**
+ * Upload URLs overwrite (so a retry after a lost response works), but only while the message
+ * does not exist yet: once sent, its files are fixed, so nobody (not even the sender) can swap
+ * what others already received.
+ */
+export function mayUploadFor(existingMessage: Record<string, unknown> | null): boolean {
+  return existingMessage === null;
+}

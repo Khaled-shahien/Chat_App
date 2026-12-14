@@ -33,6 +33,7 @@ import {
   forwardPaths,
   groupPhotoExtension,
   mayEditGroupInfo,
+  mayUploadFor,
   mayViewProfilePhoto,
   profilePhotoOwner,
   sanitizeFileName,
@@ -73,9 +74,14 @@ Deno.serve(handle(async (req) => {
     if (limit === null) throw new HttpError(415, 'unsupported type');
     if (!Number.isFinite(size) || size <= 0 || size > limit) throw new HttpError(413, 'too large');
     await requireMembership(conversationId, uid);
+    if (!mayUploadFor(await getDoc(`conversations/${conversationId}/messages/${messageId}`))) {
+      throw new HttpError(409, 'message already sent');
+    }
 
     const path = `${conversationId}/${messageId}/${sanitizeFileName(String(body.fileName ?? 'file'))}`;
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path);
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path, {
+      upsert: true,
+    });
     if (error || !data) throw new HttpError(409, 'cannot create upload url');
     return json(200, { path, uploadUrl: data.signedUrl, token: data.token });
   }

@@ -2,6 +2,8 @@
 //   node bots.e2e.mjs create            -> two bots with profiles (saved to .e2e-bots.json, git-ignored)
 //   node bots.e2e.mjs send <i> <cid> <text> -> bot i sends a message to conversation cid, then notify
 //   node bots.e2e.mjs send-image <i> <cid> <file.jpg> [caption] -> upload via media-url, then message
+//   node bots.e2e.mjs upload-retry <i> <cid> <file.jpg> -> upload twice with one message id (lost
+//                     response), send it, then ask once more (must be refused)
 //   node bots.e2e.mjs fetch-image <i> <cid> -> download the newest image as a member would
 //   node bots.e2e.mjs send-voice <i> <cid> <file.m4a> <durationMs> -> upload via media-url, then voice message
 //   node bots.e2e.mjs fetch-voice <i> <cid> [out.m4a] -> download the newest voice note as a member would
@@ -195,6 +197,44 @@ if (cmd === 'create') {
     await b.commit();
     const n = await callFn(user, 'notify', { conversationId: target, messageId: mid });
     console.log('image sent', t.body.path, '; notify', n.status, JSON.stringify(n.body));
+  });
+} else if (cmd === 'upload-retry') {
+  const [i, cid, file] = args;
+  const bot = JSON.parse(readFileSync(FILE, 'utf8'))[Number(i)];
+  const bytes = readFileSync(file);
+  await session(async (auth, db) => {
+    const { user } = await signInWithEmailAndPassword(auth, bot.email, bot.password);
+    const target = await resolveTarget(db, user.uid, cid);
+    const mid = randomBytes(16).toString('hex');
+    const ask = () => callFn(user, 'media-url', {
+      action: 'upload', conversationId: target, messageId: mid, fileName: 'retry.jpg',
+      contentType: 'image/jpeg', size: bytes.length,
+    });
+    const out = [];
+    let path;
+    for (const attempt of [1, 2]) {
+      const t = await ask();
+      out.push(`url ${attempt}: ${t.status}`);
+      if (t.status !== 200) break;
+      path = t.body.path;
+      const up = await fetch(t.body.uploadUrl, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: bytes });
+      out.push(`put ${attempt}: ${up.status}`);
+    }
+    if (path) {
+      const b = writeBatch(db);
+      b.set(doc(db, `conversations/${target}/messages/${mid}`), {
+        senderId: user.uid, type: 'image', createdAt: serverTimestamp(), text: 'Retried upload',
+        attachments: [{ storagePath: path, mime: 'image/jpeg', size: bytes.length, width: 1200, height: 800 }],
+      });
+      b.update(doc(db, 'conversations', target), {
+        lastActivityAt: serverTimestamp(),
+        lastMessage: { id: mid, senderId: user.uid, type: 'image', preview: '📷 Retried upload', createdAt: serverTimestamp() },
+      });
+      await b.commit();
+      const after = await ask();
+      out.push(`url after send: ${after.status} ${JSON.stringify(after.body)}`);
+    }
+    console.log(out.join(' | '));
   });
 } else if (cmd === 'fetch-image') {
   const [i, cid] = args;

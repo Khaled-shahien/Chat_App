@@ -60,6 +60,8 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-14 | Edit message | Live: long-press › Edit loads the text into the composer with a banner; "Meet at 5pm" → "Meet at 6pm" › check; bubble shows "edited"; bot sees new text, `editedAt` and preview "Meet at 6pm". Not checked live: Edit hidden on someone else's message (unit test only) | Pass |
 | 2026-12-14 | Reactions | Rules emulator: set/change (incl. ZWJ family)/remove own; others' key, extra fields, empty, >16, non-string, non-member, deleted message, across a block all fail | 68/68 pass |
 | 2026-12-14 | Reactions | `flutter test`: toggle, grouping/order/mine/hidden, emoji normalizing (flags, ZWJ, text refused), sender set/replace/remove, refusal reported, quick bar, chips, any-emoji dialog | 116/116 pass |
+| 2026-12-14 | Upload retry | Deno: overwrite allowed only before the message exists | 9/9 pass |
+| 2026-12-14 | Upload retry | Live, before the fix: same message id, second upload URL → 409 (reproduced). After-fix run pending deploy | reproduced |
 | 2026-12-14 | Read receipts setting | Rules emulator: own private read times only, server time, member of the chat; others cannot read them | 95/95 pass |
 | 2026-12-14 | Read receipts setting | `flutter test`: groups always share, direct only when on; unread uses the later time; with mine off their reads drop to delivered (a read with no delivered stamp counts as delivered); ids tell direct from group | 227/227 pass |
 | 2026-12-14 | Read receipts setting | Live: turned off, bot read my message and wrote; I read it in the chat. Bot saw my read time unchanged; my tick showed Delivered, no unread badge. Turned on: tick Read, my next read public | pass |

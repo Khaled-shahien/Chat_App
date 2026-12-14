@@ -7,6 +7,7 @@ import {
   mayEditGroupInfo,
   sanitizeFileName,
   sizeLimitFor,
+  mayUploadFor,
   mayViewProfilePhoto,
   profilePhotoOwner,
   stalePhotoPaths,
@@ -142,4 +143,10 @@ test('invite preview: only for the group\'s current code', () => {
   assert.equal(previewFor(code, { cid: 'g1' }, { ...conv, inviteCode: undefined }, 'c'), null);
   assert.equal(previewFor(code, { cid: 'g1' }, { ...conv, type: 'direct' }, 'c'), null);
   assert.equal(previewFor(code, null, conv, 'c'), null);
+});
+
+test('upload urls overwrite only until the message is sent', () => {
+  assert.ok(mayUploadFor(null));
+  assert.ok(!mayUploadFor({ senderId: 'u1', type: 'image' }));
+  assert.ok(!mayUploadFor({}));
 });
