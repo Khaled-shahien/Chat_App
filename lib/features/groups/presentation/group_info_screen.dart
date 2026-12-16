@@ -24,13 +24,23 @@ class GroupInfoScreen extends ConsumerWidget {
     final members = ref.watch(conversationMembersProvider(conversationId));
     final me = ref.watch(currentUidProvider);
     return switch ((conv, members)) {
-      (AsyncData(value: final c?), AsyncData(value: final m)) =>
-        _GroupInfoBody(conversation: c, members: m, me: me),
-      (AsyncError(), _) || (_, AsyncError()) || (AsyncData(value: null), _) => Scaffold(
-          appBar: AppBar(),
-          body: const Center(child: Text('You are no longer a member of this group.')),
+      (AsyncData(value: final c?), AsyncData(value: final m)) => _GroupInfoBody(
+        conversation: c,
+        members: m,
+        me: me,
+      ),
+      (AsyncError(), _) ||
+      (_, AsyncError()) ||
+      (AsyncData(value: null), _) => Scaffold(
+        appBar: AppBar(),
+        body: const Center(
+          child: Text('You are no longer a member of this group.'),
         ),
-      _ => Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator())),
+      ),
+      _ => Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
     };
   }
 }
@@ -42,39 +52,55 @@ Future<bool> _run(BuildContext context, Future<void> Function() action) async {
     return true;
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(describeFailure(e))));
     }
     return false;
   }
 }
 
-Future<bool> _confirm(BuildContext context, {required String title, required String body, required String action}) async =>
+Future<bool> _confirm(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(action)),
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(action),
+          ),
         ],
       ),
     ) ??
     false;
 
 class _GroupInfoBody extends ConsumerWidget {
-  const _GroupInfoBody({required this.conversation, required this.members, required this.me});
+  const _GroupInfoBody({
+    required this.conversation,
+    required this.members,
+    required this.me,
+  });
 
   final Conversation conversation;
   final List<MemberState> members;
   final String me;
 
   static int _rank(GroupRole r) => switch (r) {
-        GroupRole.owner => 0,
-        GroupRole.admin => 1,
-        GroupRole.member => 2,
-        GroupRole.none => 3,
-      };
+    GroupRole.owner => 0,
+    GroupRole.admin => 1,
+    GroupRole.member => 2,
+    GroupRole.none => 3,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,13 +138,24 @@ class _GroupInfoBody extends ConsumerWidget {
       body: ListView(
         children: [
           const SizedBox(height: 16),
-          Center(child: _PhotoHeader(conversation: c, canEdit: GroupPolicy.canEditInfo(perms, myRole))),
+          Center(
+            child: _PhotoHeader(
+              conversation: c,
+              canEdit: GroupPolicy.canEditInfo(perms, myRole),
+            ),
+          ),
           const SizedBox(height: 12),
-          Text(c.name ?? 'Group', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
+          Text(
+            c.name ?? 'Group',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall,
+          ),
           Text(
             'Group · ${c.memberIds.length} ${c.memberIds.length == 1 ? 'member' : 'members'}',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.outline,
+            ),
           ),
           if ((c.description ?? '').isNotEmpty)
             Padding(
@@ -131,12 +168,16 @@ class _GroupInfoBody extends ConsumerWidget {
           ClearChatTile(conversationId: c.id),
           const Divider(),
           _SectionTitle('${c.memberIds.length} members'),
-          if (GroupPolicy.canAddMembers(perms, myRole) && c.memberIds.length < GroupPolicy.maxMembers)
+          if (GroupPolicy.canAddMembers(perms, myRole) &&
+              c.memberIds.length < GroupPolicy.maxMembers)
             ListTile(
               key: const Key('addMembersTile'),
               leading: CircleAvatar(
                 backgroundColor: theme.colorScheme.primary,
-                child: Icon(Icons.person_add_alt_1, color: theme.colorScheme.onPrimary),
+                child: Icon(
+                  Icons.person_add_alt_1,
+                  color: theme.colorScheme.onPrimary,
+                ),
               ),
               title: const Text('Add members'),
               onTap: () => context.push('/conversation/${c.id}/add-members'),
@@ -159,27 +200,47 @@ class _GroupInfoBody extends ConsumerWidget {
             _PermissionSwitch(
               title: 'Members can send messages',
               value: perms.send == Audience.all,
-              onChanged: (v) => _run(context,
-                  () => repo.updatePermissions(c.id, perms.copyWith(send: v ? Audience.all : Audience.admins))),
+              onChanged: (v) => _run(
+                context,
+                () => repo.updatePermissions(
+                  c.id,
+                  perms.copyWith(send: v ? Audience.all : Audience.admins),
+                ),
+              ),
             ),
             _PermissionSwitch(
               title: 'Members can add members',
               value: perms.addMembers == Audience.all,
-              onChanged: (v) => _run(context,
-                  () => repo.updatePermissions(c.id, perms.copyWith(addMembers: v ? Audience.all : Audience.admins))),
+              onChanged: (v) => _run(
+                context,
+                () => repo.updatePermissions(
+                  c.id,
+                  perms.copyWith(
+                    addMembers: v ? Audience.all : Audience.admins,
+                  ),
+                ),
+              ),
             ),
             _PermissionSwitch(
               title: 'Members can edit group info',
               value: perms.editInfo == Audience.all,
-              onChanged: (v) => _run(context,
-                  () => repo.updatePermissions(c.id, perms.copyWith(editInfo: v ? Audience.all : Audience.admins))),
+              onChanged: (v) => _run(
+                context,
+                () => repo.updatePermissions(
+                  c.id,
+                  perms.copyWith(editInfo: v ? Audience.all : Audience.admins),
+                ),
+              ),
             ),
           ],
           const Divider(),
           ListTile(
             key: const Key('leaveGroup'),
             leading: Icon(Icons.logout, color: theme.colorScheme.error),
-            title: Text('Leave group', style: TextStyle(color: theme.colorScheme.error)),
+            title: Text(
+              'Leave group',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
             onTap: () => _leave(context, ref, myRole),
           ),
           const SizedBox(height: 24),
@@ -188,16 +249,27 @@ class _GroupInfoBody extends ConsumerWidget {
     );
   }
 
-  Future<void> _leave(BuildContext context, WidgetRef ref, GroupRole myRole) async {
+  Future<void> _leave(
+    BuildContext context,
+    WidgetRef ref,
+    GroupRole myRole,
+  ) async {
     if (!GroupPolicy.canLeave(myRole)) {
       await showDialog<void>(
         context: context,
         builder: (d) => AlertDialog(
           title: const Text('Transfer ownership first'),
-          content: Text(conversation.memberIds.length > 1
-              ? 'You own this group. Make another member the owner from the members list, then leave.'
-              : 'You own this group and are its only member. Add someone and make them the owner to leave.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
+          content: Text(
+            conversation.memberIds.length > 1
+                ? 'You own this group. Make another member the owner from the members list, then leave.'
+                : 'You own this group and are its only member. Add someone and make them the owner to leave.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: const Text('OK'),
+            ),
+          ],
         ),
       );
       return;
@@ -210,7 +282,11 @@ class _GroupInfoBody extends ConsumerWidget {
     );
     if (!ok || !context.mounted) return;
     final repo = ref.read(conversationRepositoryProvider);
-    if (await _run(context, () => repo.removeMember(conversation.id, me: me, uid: me)) && context.mounted) {
+    if (await _run(
+          context,
+          () => repo.removeMember(conversation.id, me: me, uid: me),
+        ) &&
+        context.mounted) {
       context.go('/conversations');
     }
   }
@@ -223,28 +299,42 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
 }
 
 class _PermissionSwitch extends StatelessWidget {
-  const _PermissionSwitch({required this.title, required this.value, required this.onChanged});
+  const _PermissionSwitch({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
 
   final String title;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) =>
-      SwitchListTile(title: Text(title), subtitle: Text(value ? 'Everyone' : 'Admins only'), value: value, onChanged: onChanged);
+  Widget build(BuildContext context) => SwitchListTile(
+    title: Text(title),
+    subtitle: Text(value ? 'Everyone' : 'Admins only'),
+    value: value,
+    onChanged: onChanged,
+  );
 }
 
 class _MemberTile extends ConsumerWidget {
-  const _MemberTile({required this.conversation, required this.member, required this.me, required this.myRole});
+  const _MemberTile({
+    required this.conversation,
+    required this.member,
+    required this.me,
+    required this.myRole,
+  });
 
   final Conversation conversation;
   final MemberState member;
@@ -302,7 +392,15 @@ class _MemberTile extends ConsumerWidget {
                   title: const Text('Make group admin'),
                   onTap: () {
                     close();
-                    _run(context, () => repo.setRole(cid, me: me, uid: member.uid, role: GroupRole.admin));
+                    _run(
+                      context,
+                      () => repo.setRole(
+                        cid,
+                        me: me,
+                        uid: member.uid,
+                        role: GroupRole.admin,
+                      ),
+                    );
                   },
                 ),
               if (GroupPolicy.canDemote(myRole, target))
@@ -311,7 +409,15 @@ class _MemberTile extends ConsumerWidget {
                   title: const Text('Dismiss as admin'),
                   onTap: () {
                     close();
-                    _run(context, () => repo.setRole(cid, me: me, uid: member.uid, role: GroupRole.member));
+                    _run(
+                      context,
+                      () => repo.setRole(
+                        cid,
+                        me: me,
+                        uid: member.uid,
+                        role: GroupRole.member,
+                      ),
+                    );
                   },
                 ),
               if (GroupPolicy.canTransferTo(myRole, target))
@@ -327,24 +433,40 @@ class _MemberTile extends ConsumerWidget {
                       action: 'Make owner',
                     );
                     if (ok && context.mounted) {
-                      await _run(context, () => repo.transferOwnership(cid, me: me, to: member.uid));
+                      await _run(
+                        context,
+                        () =>
+                            repo.transferOwnership(cid, me: me, to: member.uid),
+                      );
                     }
                   },
                 ),
               if (GroupPolicy.canRemove(myRole, target))
                 ListTile(
-                  leading: Icon(Icons.person_remove_outlined, color: Theme.of(context).colorScheme.error),
-                  title: Text('Remove from group', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  leading: Icon(
+                    Icons.person_remove_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  title: Text(
+                    'Remove from group',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                   onTap: () async {
                     close();
                     final ok = await _confirm(
                       context,
                       title: 'Remove $name?',
-                      body: '$name will no longer see new messages in this group.',
+                      body:
+                          '$name will no longer see new messages in this group.',
                       action: 'Remove',
                     );
                     if (ok && context.mounted) {
-                      await _run(context, () => repo.removeMember(cid, me: me, uid: member.uid));
+                      await _run(
+                        context,
+                        () => repo.removeMember(cid, me: me, uid: member.uid),
+                      );
                     }
                   },
                 ),
@@ -368,7 +490,9 @@ class _EditInfoDialog extends ConsumerStatefulWidget {
 class _EditInfoDialogState extends ConsumerState<_EditInfoDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.conversation.name);
-  late final _description = TextEditingController(text: widget.conversation.description);
+  late final _description = TextEditingController(
+    text: widget.conversation.description,
+  );
   bool _busy = false;
 
   @override
@@ -383,7 +507,9 @@ class _EditInfoDialogState extends ConsumerState<_EditInfoDialog> {
     setState(() => _busy = true);
     final ok = await _run(
       context,
-      () => ref.read(conversationRepositoryProvider).updateGroupInfo(
+      () => ref
+          .read(conversationRepositoryProvider)
+          .updateGroupInfo(
             widget.conversation.id,
             me: ref.read(currentUidProvider),
             name: _name.text,
@@ -401,34 +527,39 @@ class _EditInfoDialogState extends ConsumerState<_EditInfoDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Edit group info'),
-        content: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                key: const Key('editGroupName'),
-                controller: _name,
-                maxLength: GroupPolicy.maxNameLength,
-                decoration: const InputDecoration(labelText: 'Group name'),
-                validator: GroupPolicy.validateName,
-              ),
-              TextFormField(
-                controller: _description,
-                maxLength: GroupPolicy.maxDescriptionLength,
-                minLines: 1,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Description (optional)'),
-              ),
-            ],
+    title: const Text('Edit group info'),
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            key: const Key('editGroupName'),
+            controller: _name,
+            maxLength: GroupPolicy.maxNameLength,
+            decoration: const InputDecoration(labelText: 'Group name'),
+            validator: GroupPolicy.validateName,
           ),
-        ),
-        actions: [
-          TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: _busy ? null : _save, child: const Text('Save')),
+          TextFormField(
+            controller: _description,
+            maxLength: GroupPolicy.maxDescriptionLength,
+            minLines: 1,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'Description (optional)',
+            ),
+          ),
         ],
-      );
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(onPressed: _busy ? null : _save, child: const Text('Save')),
+    ],
+  );
 }
 
 /// The group photo, with a camera button for whoever may edit the group info.
@@ -485,14 +616,20 @@ class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
   @override
   Widget build(BuildContext context) {
     final c = widget.conversation;
-    final photo = GroupPhotoAvatar(label: c.name ?? 'Group', photoPath: c.photoPath, radius: 48);
+    final photo = GroupPhotoAvatar(
+      label: c.name ?? 'Group',
+      photoPath: c.photoPath,
+      radius: 48,
+    );
     if (!widget.canEdit) return photo;
     final scheme = Theme.of(context).colorScheme;
     return Stack(
       children: [
         photo,
         if (_busy)
-          const Positioned.fill(child: Center(child: CircularProgressIndicator())),
+          const Positioned.fill(
+            child: Center(child: CircularProgressIndicator()),
+          ),
         Positioned(
           right: 0,
           bottom: 0,
@@ -501,7 +638,11 @@ class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
             tooltip: 'Change group photo',
             onPressed: _busy ? null : _change,
             style: IconButton.styleFrom(backgroundColor: scheme.primary),
-            icon: Icon(Icons.photo_camera_outlined, size: 20, color: scheme.onPrimary),
+            icon: Icon(
+              Icons.photo_camera_outlined,
+              size: 20,
+              color: scheme.onPrimary,
+            ),
           ),
         ),
       ],

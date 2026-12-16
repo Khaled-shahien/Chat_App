@@ -39,7 +39,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -49,19 +50,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Future<void> _forgot() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter your email first.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter your email first.')));
       return;
     }
     try {
       await ref.read(authRepositoryProvider).sendPasswordReset(email);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Password reset email sent.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password reset email sent.')),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
       }
     }
   }
@@ -82,7 +86,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.forum_rounded, size: 64, color: theme.colorScheme.primary),
+                      Icon(
+                        Icons.forum_rounded,
+                        size: 64,
+                        color: theme.colorScheme.primary,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         _signUp ? 'Create your account' : 'Welcome back',
@@ -100,8 +108,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           labelText: 'Email',
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) =>
-                            (v ?? '').contains('@') ? null : 'Enter a valid email.',
+                        validator: (v) => (v ?? '').contains('@')
+                            ? null
+                            : 'Enter a valid email.',
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -109,20 +118,30 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         controller: _password,
                         obscureText: _obscure,
                         autofillHints: [
-                          _signUp ? AutofillHints.newPassword : AutofillHints.password,
+                          _signUp
+                              ? AutofillHints.newPassword
+                              : AutofillHints.password,
                         ],
                         onFieldSubmitted: (_) => _submit(),
                         decoration: InputDecoration(
                           labelText: 'Password',
                           border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
-                            tooltip: _obscure ? 'Show password' : 'Hide password',
-                            icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setState(() => _obscure = !_obscure),
+                            tooltip: _obscure
+                                ? 'Show password'
+                                : 'Hide password',
+                            icon: Icon(
+                              _obscure
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
+                            onPressed: () =>
+                                setState(() => _obscure = !_obscure),
                           ),
                         ),
-                        validator: (v) =>
-                            (v ?? '').length >= 6 ? null : 'At least 6 characters.',
+                        validator: (v) => (v ?? '').length >= 6
+                            ? null
+                            : 'At least 6 characters.',
                       ),
                       if (!_signUp)
                         Align(
@@ -141,17 +160,23 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           child: _busy
                               ? const SizedBox.square(
                                   dimension: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : Text(_signUp ? 'Sign up' : 'Sign in'),
                         ),
                       ),
                       const SizedBox(height: 8),
                       TextButton(
-                        onPressed: _busy ? null : () => setState(() => _signUp = !_signUp),
-                        child: Text(_signUp
-                            ? 'Already have an account? Sign in'
-                            : 'New here? Create an account'),
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() => _signUp = !_signUp),
+                        child: Text(
+                          _signUp
+                              ? 'Already have an account? Sign in'
+                              : 'New here? Create an account',
+                        ),
                       ),
                     ],
                   ),

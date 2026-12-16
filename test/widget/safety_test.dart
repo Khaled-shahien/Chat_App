@@ -77,19 +77,38 @@ void main() {
     });
 
     test('mirror update adds new blocks, deletes lifted ones, and is empty when in sync', () {
-      expect(BlockPolicy.mirrorUpdate({'a', 'b'}, {'b', 'c'}), {'c': true, 'a': null});
+      expect(BlockPolicy.mirrorUpdate({'a', 'b'}, {'b', 'c'}), {
+        'c': true,
+        'a': null,
+      });
       expect(BlockPolicy.mirrorUpdate({'a'}, {'a'}), isEmpty);
       expect(BlockPolicy.mirrorUpdate({}, {}), isEmpty);
     });
 
     test('only group content from someone I blocked is hidden', () {
-      bool hides(bool group, String sender) =>
-          BlockPolicy.hides(isGroup: group, senderId: sender, me: 'me', blocked: {'b'});
+      bool hides(bool group, String sender) => BlockPolicy.hides(
+        isGroup: group,
+        senderId: sender,
+        me: 'me',
+        blocked: {'b'},
+      );
       expect(hides(true, 'b'), isTrue);
       expect(hides(true, 'c'), isFalse);
       expect(hides(true, 'me'), isFalse);
-      expect(hides(false, 'b'), isFalse, reason: 'direct chats are stopped by the rules instead');
-      expect(BlockPolicy.hides(isGroup: true, senderId: 'b', me: 'me', blocked: const {}), isFalse);
+      expect(
+        hides(false, 'b'),
+        isFalse,
+        reason: 'direct chats are stopped by the rules instead',
+      );
+      expect(
+        BlockPolicy.hides(
+          isGroup: true,
+          senderId: 'b',
+          me: 'me',
+          blocked: const {},
+        ),
+        isFalse,
+      );
     });
 
     test('typing from people I blocked is hidden', () {
@@ -98,50 +117,67 @@ void main() {
     });
   });
 
-  testWidgets('report sheet needs a reason, sends the report and can also block', (tester) async {
-    final safety = FakeSafety();
-    await tester.pumpWidget(
-      harness(
-        safety,
-        Consumer(
-          builder: (context, ref, _) => Scaffold(
-            body: TextButton(
-              onPressed: () => showReportSheet(
-                context,
-                ref,
-                targetUid: 'u1',
-                targetName: 'Bob',
-                conversationId: 'c1',
-                messageId: 'm1',
+  testWidgets(
+    'report sheet needs a reason, sends the report and can also block',
+    (tester) async {
+      final safety = FakeSafety();
+      await tester.pumpWidget(
+        harness(
+          safety,
+          Consumer(
+            builder: (context, ref, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => showReportSheet(
+                  context,
+                  ref,
+                  targetUid: 'u1',
+                  targetName: 'Bob',
+                  conversationId: 'c1',
+                  messageId: 'm1',
+                ),
+                child: const Text('open'),
               ),
-              child: const Text('open'),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-    final send = find.byKey(const Key('sendReport'));
-    expect(tester.widget<FilledButton>(send).onPressed, isNull, reason: 'no reason picked yet');
+      final send = find.byKey(const Key('sendReport'));
+      expect(
+        tester.widget<FilledButton>(send).onPressed,
+        isNull,
+        reason: 'no reason picked yet',
+      );
 
-    await tester.tap(find.byKey(const Key('reason_spam')));
-    await tester.enterText(find.byKey(const Key('reportNote')), '  sends links  ');
-    await tester.tap(find.byKey(const Key('alsoBlock')));
-    await tester.pump();
-    await tester.ensureVisible(send);
-    await tester.tap(send);
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reason_spam')));
+      await tester.enterText(
+        find.byKey(const Key('reportNote')),
+        '  sends links  ',
+      );
+      await tester.tap(find.byKey(const Key('alsoBlock')));
+      await tester.pump();
+      await tester.ensureVisible(send);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
 
-    final r = safety.reports.single;
-    expect(
-      (r.reporterId, r.targetUid, r.reason, r.conversationId, r.messageId, ReportPolicy.normalizeNote(r.note)),
-      ('me', 'u1', ReportReason.spam, 'c1', 'm1', 'sends links'),
-    );
-    expect(safety.blocked, {'u1'});
-    expect(find.text('Reported and blocked Bob.'), findsOneWidget);
-  });
+      final r = safety.reports.single;
+      expect(
+        (
+          r.reporterId,
+          r.targetUid,
+          r.reason,
+          r.conversationId,
+          r.messageId,
+          ReportPolicy.normalizeNote(r.note),
+        ),
+        ('me', 'u1', ReportReason.spam, 'c1', 'm1', 'sends links'),
+      );
+      expect(safety.blocked, {'u1'});
+      expect(find.text('Reported and blocked Bob.'), findsOneWidget);
+    },
+  );
 
   testWidgets('blocked list shows blocked people and unblocks', (tester) async {
     final safety = FakeSafety()..blocked.addAll({'u1', 'u2'});

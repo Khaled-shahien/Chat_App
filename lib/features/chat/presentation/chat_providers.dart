@@ -149,30 +149,42 @@ final hiddenRepositoryProvider = Provider<HiddenRepository>(
 );
 
 final _clearedProvider = StreamProvider.autoDispose<Map<String, DateTime>>(
-  (ref) => ref.watch(hiddenRepositoryProvider).watchCleared(ref.watch(currentUidProvider)),
+  (ref) => ref
+      .watch(hiddenRepositoryProvider)
+      .watchCleared(ref.watch(currentUidProvider)),
 );
 
 /// What I deleted for me or cleared in one chat.
-final hiddenViewProvider = Provider.autoDispose.family<HiddenView, String>((ref, cid) {
+final hiddenViewProvider = Provider.autoDispose.family<HiddenView, String>((
+  ref,
+  cid,
+) {
   final ids = ref.watch(_hiddenInProvider(cid)).value ?? const <String>{};
   final cleared = ref.watch(_clearedProvider).value?[cid];
   return HiddenView(ids: ids, clearedAt: cleared);
 });
 
-final _hiddenInProvider = StreamProvider.autoDispose.family<Set<String>, String>(
-  (ref, cid) =>
-      ref.watch(hiddenRepositoryProvider).watchIn(ref.watch(currentUidProvider), cid),
-);
+final _hiddenInProvider = StreamProvider.autoDispose
+    .family<Set<String>, String>(
+      (ref, cid) => ref
+          .watch(hiddenRepositoryProvider)
+          .watchIn(ref.watch(currentUidProvider), cid),
+    );
 
 /// For chat list previews: `{cid}_{mid}` of every message I hid, and my cleared times.
-final listHiddenProvider = Provider.autoDispose<(Set<String>, Map<String, DateTime>)>((ref) {
-  final ids =
-      ref.watch(_allHiddenProvider).value ?? const <String>{};
-  return (ids, ref.watch(_clearedProvider).value ?? const <String, DateTime>{});
-});
+final listHiddenProvider =
+    Provider.autoDispose<(Set<String>, Map<String, DateTime>)>((ref) {
+      final ids = ref.watch(_allHiddenProvider).value ?? const <String>{};
+      return (
+        ids,
+        ref.watch(_clearedProvider).value ?? const <String, DateTime>{},
+      );
+    });
 
 final _allHiddenProvider = StreamProvider.autoDispose<Set<String>>(
-  (ref) => ref.watch(hiddenRepositoryProvider).watchAll(ref.watch(currentUidProvider)),
+  (ref) => ref
+      .watch(hiddenRepositoryProvider)
+      .watchAll(ref.watch(currentUidProvider)),
 );
 
 /// One message, live (null once it no longer exists): pins and starred messages.

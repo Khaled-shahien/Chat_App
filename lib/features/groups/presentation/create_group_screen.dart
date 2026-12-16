@@ -33,21 +33,26 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      final result = await ref.read(conversationRepositoryProvider).createGroup(
+      final result = await ref
+          .read(conversationRepositoryProvider)
+          .createGroup(
             me: ref.read(currentUidProvider),
             name: _name.text,
             memberIds: _selected.keys.toList(),
           );
       if (!mounted) return;
       if (result.failed.isNotEmpty) {
-        final names = result.failed.map((u) => _selected[u]?.displayName ?? u).join(', ');
+        final names = result.failed
+            .map((u) => _selected[u]?.displayName ?? u)
+            .join(', ');
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Could not add: $names')));
       }
       context.pushReplacement('/conversation/${result.id}');
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
         setState(() => _busy = false);
       }
     }

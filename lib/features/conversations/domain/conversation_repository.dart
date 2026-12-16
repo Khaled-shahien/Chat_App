@@ -12,7 +12,11 @@ abstract interface class ConversationRepository {
   Stream<List<MemberState>> watchMembers(String conversationId);
 
   /// Messages from others newer than [since]; null [since] counts everything.
-  Future<int> countUnread(String conversationId, {required String me, DateTime? since});
+  Future<int> countUnread(
+    String conversationId, {
+    required String me,
+    DateTime? since,
+  });
 
   /// Returns the direct chat with [other], creating it if needed.
   Future<String> openDirect({required String me, required String other});
@@ -27,34 +31,81 @@ abstract interface class ConversationRepository {
     List<String> memberIds = const [],
   });
 
-  Future<void> addMember(String conversationId, {required String me, required String uid});
+  Future<void> addMember(
+    String conversationId, {
+    required String me,
+    required String uid,
+  });
 
   /// Removes [uid]; pass `uid == me` to leave.
-  Future<void> removeMember(String conversationId, {required String me, required String uid});
+  Future<void> removeMember(
+    String conversationId, {
+    required String me,
+    required String uid,
+  });
+
   /// Each change below also writes a group event line ("Sara made Omar an admin").
-  Future<void> setRole(String conversationId,
-      {required String me, required String uid, required GroupRole role});
-  Future<void> transferOwnership(String conversationId, {required String me, required String to});
+  Future<void> setRole(
+    String conversationId, {
+    required String me,
+    required String uid,
+    required GroupRole role,
+  });
+  Future<void> transferOwnership(
+    String conversationId, {
+    required String me,
+    required String to,
+  });
+
   /// Creates (or with [previous], resets) the group's invite link as [code]; with no [code],
   /// turns the link off. The old code stops working at once.
-  Future<void> setInviteCode(String conversationId,
-      {required String me, String? code, String? previous});
+  Future<void> setInviteCode(
+    String conversationId, {
+    required String me,
+    String? code,
+    String? previous,
+  });
 
   /// Joins a group as a plain member with its current invite [code], with a "joined" line.
-  Future<void> joinWithInvite(String conversationId, {required String me, required String code});
+  Future<void> joinWithInvite(
+    String conversationId, {
+    required String me,
+    required String code,
+  });
 
   /// Sets the group photo to an uploaded [path], or removes it when null.
-  Future<void> setGroupPhoto(String conversationId, {required String me, String? path});
+  Future<void> setGroupPhoto(
+    String conversationId, {
+    required String me,
+    String? path,
+  });
 
   /// Pass [previousName] to record a rename line when the name changed.
-  Future<void> updateGroupInfo(String conversationId,
-      {required String me, required String name, String? description, String? previousName});
-  Future<void> updatePermissions(String conversationId, GroupPermissions permissions);
+  Future<void> updateGroupInfo(
+    String conversationId, {
+    required String me,
+    required String name,
+    String? description,
+    String? previousName,
+  });
+  Future<void> updatePermissions(
+    String conversationId,
+    GroupPermissions permissions,
+  );
 
-  Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes);
+  Future<void> updateMyState(
+    String conversationId,
+    String uid,
+    Map<String, Object?> changes,
+  );
+
   /// Replaces the chat's pinned message ids (newest first).
   Future<void> setPinned(String conversationId, List<String> messageIds);
-  Future<void> markRead(String conversationId, String uid, {String? lastMessageId});
+  Future<void> markRead(
+    String conversationId,
+    String uid, {
+    String? lastMessageId,
+  });
 
   /// Records that the conversation's newest message reached my device.
   Future<void> markDelivered(String conversationId, String uid);

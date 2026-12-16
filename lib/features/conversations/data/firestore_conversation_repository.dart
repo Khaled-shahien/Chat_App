@@ -9,7 +9,7 @@ import '../domain/conversation_repository.dart';
 
 class FirestoreConversationRepository implements ConversationRepository {
   FirestoreConversationRepository(this._db, {Random? random})
-      : _random = random ?? Random.secure();
+    : _random = random ?? Random.secure();
 
   final FirebaseFirestore _db;
   final Random _random;
@@ -21,12 +21,16 @@ class FirestoreConversationRepository implements ConversationRepository {
     final last = data['lastMessage'] as Map<String, dynamic>?;
     return Conversation(
       id: d.id,
-      type: data['type'] == 'group' ? ConversationType.group : ConversationType.direct,
+      type: data['type'] == 'group'
+          ? ConversationType.group
+          : ConversationType.direct,
       memberIds: List<String>.from(data['memberIds'] as List? ?? const []),
       typingKey: data['typingKey'] as String? ?? '',
       name: data['name'] as String?,
       description: data['description'] as String?,
-      permissions: GroupPermissions.fromMap(data['permissions'] as Map<String, dynamic>?),
+      permissions: GroupPermissions.fromMap(
+        data['permissions'] as Map<String, dynamic>?,
+      ),
       photoUrl: data['photoUrl'] as String?,
       photoPath: data['photoPath'] as String?,
       inviteCode: data['inviteCode'] as String?,
@@ -84,7 +88,12 @@ class FirestoreConversationRepository implements ConversationRepository {
       .collectionGroup('members')
       .where('uid', isEqualTo: uid)
       .snapshots()
-      .map((s) => {for (final d in s.docs) d.reference.parent.parent!.id: _memberFromDoc(d)});
+      .map(
+        (s) => {
+          for (final d in s.docs)
+            d.reference.parent.parent!.id: _memberFromDoc(d),
+        },
+      );
 
   @override
   Stream<List<MemberState>> watchMembers(String conversationId) => _db
@@ -93,15 +102,24 @@ class FirestoreConversationRepository implements ConversationRepository {
       .map((s) => s.docs.map(_memberFromDoc).toList());
 
   @override
-  Future<int> countUnread(String conversationId, {required String me, DateTime? since}) async {
-    Query<Map<String, dynamic>> q = _db.collection('conversations/$conversationId/messages');
-    if (since != null) q = q.where('createdAt', isGreaterThan: Timestamp.fromDate(since));
+  Future<int> countUnread(
+    String conversationId, {
+    required String me,
+    DateTime? since,
+  }) async {
+    Query<Map<String, dynamic>> q = _db.collection(
+      'conversations/$conversationId/messages',
+    );
+    if (since != null) {
+      q = q.where('createdAt', isGreaterThan: Timestamp.fromDate(since));
+    }
     final snap = await q.count().get();
     return snap.count ?? 0;
   }
 
-  String _typingKey() =>
-      base64Url.encode(List<int>.generate(24, (_) => _random.nextInt(256))).replaceAll('=', '');
+  String _typingKey() => base64Url
+      .encode(List<int>.generate(24, (_) => _random.nextInt(256)))
+      .replaceAll('=', '');
 
   @override
   Future<String> openDirect({required String me, required String other}) async {
@@ -149,14 +167,15 @@ class FirestoreConversationRepository implements ConversationRepository {
     }
   }
 
-  DocumentReference<Map<String, dynamic>> _conv(String id) => _db.doc('conversations/$id');
+  DocumentReference<Map<String, dynamic>> _conv(String id) =>
+      _db.doc('conversations/$id');
 
   Map<String, Object> _change(String action, String uid, String me) => {
-        'action': action,
-        'uid': uid,
-        'by': me,
-        'at': FieldValue.serverTimestamp(),
-      };
+    'action': action,
+    'uid': uid,
+    'by': me,
+    'at': FieldValue.serverTimestamp(),
+  };
 
   @override
   Future<({String id, List<String> failed})> createGroup({
@@ -166,7 +185,9 @@ class FirestoreConversationRepository implements ConversationRepository {
     GroupPermissions permissions = const GroupPermissions(),
     List<String> memberIds = const [],
   }) async {
-    final ref = _db.collection('conversations').doc('g_${_typingKey().substring(0, 20)}');
+    final ref = _db
+        .collection('conversations')
+        .doc('g_${_typingKey().substring(0, 20)}');
     final desc = description?.trim() ?? '';
     final batch = _db.batch()
       ..set(ref, {
@@ -201,8 +222,12 @@ class FirestoreConversationRepository implements ConversationRepository {
 
   /// A group event line, written in the same batch as the change it records (the rules check
   /// they match). It does not touch the list preview.
-  void _eventLine(WriteBatch batch, DocumentReference<Map<String, dynamic>> conv, String me,
-      Map<String, Object> event) {
+  void _eventLine(
+    WriteBatch batch,
+    DocumentReference<Map<String, dynamic>> conv,
+    String me,
+    Map<String, Object> event,
+  ) {
     batch.set(conv.collection('messages').doc(), {
       'senderId': me,
       'type': 'system',
@@ -212,7 +237,11 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> addMember(String conversationId, {required String me, required String uid}) {
+  Future<void> addMember(
+    String conversationId, {
+    required String me,
+    required String uid,
+  }) {
     final ref = _conv(conversationId);
     final batch = _db.batch()
       ..update(ref, {
@@ -231,7 +260,11 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> removeMember(String conversationId, {required String me, required String uid}) {
+  Future<void> removeMember(
+    String conversationId, {
+    required String me,
+    required String uid,
+  }) {
     final ref = _conv(conversationId);
     final batch = _db.batch()
       ..update(ref, {
@@ -244,17 +277,29 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> setRole(String conversationId,
-      {required String me, required String uid, required GroupRole role}) {
+  Future<void> setRole(
+    String conversationId, {
+    required String me,
+    required String uid,
+    required GroupRole role,
+  }) {
     assert(role == GroupRole.admin || role == GroupRole.member);
     final ref = _conv(conversationId);
-    final batch = _db.batch()..update(ref.collection('members').doc(uid), {'role': role.name});
-    _eventLine(batch, ref, me, {'action': role == GroupRole.admin ? 'promote' : 'demote', 'target': uid});
+    final batch = _db.batch()
+      ..update(ref.collection('members').doc(uid), {'role': role.name});
+    _eventLine(batch, ref, me, {
+      'action': role == GroupRole.admin ? 'promote' : 'demote',
+      'target': uid,
+    });
     return _guard(batch.commit);
   }
 
   @override
-  Future<void> transferOwnership(String conversationId, {required String me, required String to}) {
+  Future<void> transferOwnership(
+    String conversationId, {
+    required String me,
+    required String to,
+  }) {
     final ref = _conv(conversationId);
     final batch = _db.batch()
       ..update(ref, {'ownerId': to})
@@ -265,8 +310,13 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> updateGroupInfo(String conversationId,
-      {required String me, required String name, String? description, String? previousName}) {
+  Future<void> updateGroupInfo(
+    String conversationId, {
+    required String me,
+    required String name,
+    String? description,
+    String? previousName,
+  }) {
     final desc = description?.trim() ?? '';
     final ref = _conv(conversationId);
     final batch = _db.batch()
@@ -282,8 +332,12 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> setInviteCode(String conversationId,
-      {required String me, String? code, String? previous}) {
+  Future<void> setInviteCode(
+    String conversationId, {
+    required String me,
+    String? code,
+    String? previous,
+  }) {
     final ref = _conv(conversationId);
     final batch = _db.batch();
     if (previous != null) batch.delete(_db.doc('invites/$previous'));
@@ -299,7 +353,11 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> joinWithInvite(String conversationId, {required String me, required String code}) {
+  Future<void> joinWithInvite(
+    String conversationId, {
+    required String me,
+    required String code,
+  }) {
     final ref = _conv(conversationId);
     final batch = _db.batch()
       ..update(ref, {
@@ -317,24 +375,39 @@ class FirestoreConversationRepository implements ConversationRepository {
   }
 
   @override
-  Future<void> setGroupPhoto(String conversationId, {required String me, String? path}) {
+  Future<void> setGroupPhoto(
+    String conversationId, {
+    required String me,
+    String? path,
+  }) {
     final ref = _conv(conversationId);
-    final batch = _db.batch()..update(ref, {'photoPath': path ?? FieldValue.delete()});
-    _eventLine(batch, ref, me, {'action': path == null ? 'photo_removed' : 'photo'});
+    final batch = _db.batch()
+      ..update(ref, {'photoPath': path ?? FieldValue.delete()});
+    _eventLine(batch, ref, me, {
+      'action': path == null ? 'photo_removed' : 'photo',
+    });
     return _guard(batch.commit);
   }
 
   @override
-  Future<void> updatePermissions(String conversationId, GroupPermissions permissions) =>
-      _guard(() => _conv(conversationId).update({'permissions': permissions.toMap()}));
+  Future<void> updatePermissions(
+    String conversationId,
+    GroupPermissions permissions,
+  ) => _guard(
+    () => _conv(conversationId).update({'permissions': permissions.toMap()}),
+  );
 
   @override
-  Future<void> updateMyState(String conversationId, String uid, Map<String, Object?> changes) =>
-      _db.doc('conversations/$conversationId/members/$uid').update(changes);
+  Future<void> updateMyState(
+    String conversationId,
+    String uid,
+    Map<String, Object?> changes,
+  ) => _db.doc('conversations/$conversationId/members/$uid').update(changes);
 
   @override
-  Future<void> setPinned(String conversationId, List<String> messageIds) =>
-      _db.doc('conversations/$conversationId').update({'pinnedMessageIds': messageIds});
+  Future<void> setPinned(String conversationId, List<String> messageIds) => _db
+      .doc('conversations/$conversationId')
+      .update({'pinnedMessageIds': messageIds});
 
   @override
   Future<void> markDelivered(String conversationId, String uid) => _db
@@ -342,10 +415,13 @@ class FirestoreConversationRepository implements ConversationRepository {
       .update({'lastDeliveredAt': FieldValue.serverTimestamp()});
 
   @override
-  Future<void> markRead(String conversationId, String uid, {String? lastMessageId}) =>
-      _db.doc('conversations/$conversationId/members/$uid').update({
-        'lastReadAt': FieldValue.serverTimestamp(),
-        'markedUnread': false,
-        'lastReadMessageId': ?lastMessageId,
-      });
+  Future<void> markRead(
+    String conversationId,
+    String uid, {
+    String? lastMessageId,
+  }) => _db.doc('conversations/$conversationId/members/$uid').update({
+    'lastReadAt': FieldValue.serverTimestamp(),
+    'markedUnread': false,
+    'lastReadMessageId': ?lastMessageId,
+  });
 }

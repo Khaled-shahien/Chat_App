@@ -27,7 +27,8 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
   /// Back returns to the list.
   void _openPendingTap() {
     final ready =
-        ref.read(authStateProvider).value != null && ref.read(myProfileProvider).value != null;
+        ref.read(authStateProvider).value != null &&
+        ref.read(myProfileProvider).value != null;
     final id = _pendingTap.take(ready: ready);
     if (id == null) return;
     final router = ref.read(routerProvider);

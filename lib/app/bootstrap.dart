@@ -28,7 +28,9 @@ Future<void> bootstrap() async {
   if (!kIsWeb) {
     FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
     PlatformDispatcher.instance.onError = (error, stack) {
-      unawaited(FirebaseCrashlytics.instance.recordError(error, stack, fatal: true));
+      unawaited(
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true),
+      );
       return true;
     };
   }

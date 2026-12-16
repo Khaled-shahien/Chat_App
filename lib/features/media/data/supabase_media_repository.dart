@@ -175,5 +175,6 @@ class SupabaseMediaRepository
   }
 
   @override
-  Future<void> cleanupProfilePhotos() => _call({'action': 'profile-photo-cleanup'});
+  Future<void> cleanupProfilePhotos() =>
+      _call({'action': 'profile-photo-cleanup'});
 }

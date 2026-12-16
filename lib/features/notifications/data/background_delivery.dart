@@ -22,10 +22,10 @@ Future<void> recordBackgroundDelivery(RemoteMessage message) async {
     final auth = FirebaseAuth.instance;
     final user =
         auth.currentUser ??
-        await auth
-            .authStateChanges()
-            .first
-            .timeout(const Duration(seconds: 5), onTimeout: () => null);
+        await auth.authStateChanges().first.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => null,
+        );
     if (user == null) return;
     await FirebaseFirestore.instance
         .doc('conversations/$cid/members/${user.uid}')

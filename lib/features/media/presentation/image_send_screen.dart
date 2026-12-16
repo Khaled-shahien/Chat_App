@@ -41,7 +41,12 @@ class _ImageSendScreenState extends State<ImageSendScreen> {
               itemCount: n,
               onPageChanged: (p) => setState(() => _page = p),
               itemBuilder: (_, i) => InteractiveViewer(
-                child: Center(child: Image.memory(widget.images[i].bytes, fit: BoxFit.contain)),
+                child: Center(
+                  child: Image.memory(
+                    widget.images[i].bytes,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
             ),
           ),
@@ -60,7 +65,9 @@ class _ImageSendScreenState extends State<ImageSendScreen> {
                       maxLines: 4,
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
-                        hintText: n == 1 ? 'Add a caption' : 'Caption (first photo)',
+                        hintText: n == 1
+                            ? 'Add a caption'
+                            : 'Caption (first photo)',
                         hintStyle: const TextStyle(color: Colors.white60),
                         counterText: '',
                         filled: true,

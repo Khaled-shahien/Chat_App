@@ -9,14 +9,22 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   Future<ProviderContainer> pump(WidgetTester tester, String? path) async {
-    final container = ProviderContainer(overrides: [
-      signedUrlProvider.overrideWith((ref, p) => Completer<String>().future),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        signedUrlProvider.overrideWith((ref, p) => Completer<String>().future),
+      ],
+    );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(home: Scaffold(body: GroupPhotoAvatar(label: 'Trip', photoPath: path))),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: GroupPhotoAvatar(label: 'Trip', photoPath: path),
+          ),
+        ),
+      ),
+    );
     return container;
   }
 
@@ -31,9 +39,13 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a photo this device just uploaded shows at once', (tester) async {
+  testWidgets('a photo this device just uploaded shows at once', (
+    tester,
+  ) async {
     final c = await pump(tester, 'g1/photo/a.jpg');
-    c.read(localMediaProvider.notifier).put('g1/photo/a.jpg', Uint8List.fromList([1, 2, 3]));
+    c
+        .read(localMediaProvider.notifier)
+        .put('g1/photo/a.jpg', Uint8List.fromList([1, 2, 3]));
     await tester.pump();
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.image, isA<MemoryImage>());

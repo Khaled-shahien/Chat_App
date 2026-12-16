@@ -37,61 +37,109 @@ void main() {
     final search = FakeSearch(results);
     String? picked;
     var done = false;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        currentUidProvider.overrideWithValue('me'),
-        messageSearchProvider.overrideWithValue(search),
-        blockedUidsProvider.overrideWith((ref) => Stream.value(blocked)),
-        profileProvider.overrideWith((ref, uid) => Stream.value(Profile(uid: uid, displayName: 'Sara', username: uid))),
-      ],
-      child: MaterialApp(home: Builder(builder: (context) => TextButton(
-        onPressed: () async {
-          picked = await Navigator.push<String>(context, MaterialPageRoute(
-            builder: (_) => MessageSearchScreen(conversationId: 'c1', isGroup: group),
-          ));
-          done = true;
-        },
-        child: const Text('open'),
-      ))),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUidProvider.overrideWithValue('me'),
+          messageSearchProvider.overrideWithValue(search),
+          blockedUidsProvider.overrideWith((ref) => Stream.value(blocked)),
+          profileProvider.overrideWith(
+            (ref, uid) => Stream.value(
+              Profile(uid: uid, displayName: 'Sara', username: uid),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                picked = await Navigator.push<String>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MessageSearchScreen(
+                      conversationId: 'c1',
+                      isGroup: group,
+                    ),
+                  ),
+                );
+                done = true;
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    return (search: search, result: () async {
-      expect(done, isTrue);
-      return picked;
-    });
+    return (
+      search: search,
+      result: () async {
+        expect(done, isTrue);
+        return picked;
+      },
+    );
   }
 
   final at = DateTime(2026, 1, 1, 9);
 
-  testWidgets('waits for typing to pause, lists results and returns the picked one', (tester) async {
-    final s = await open(tester, [
-      Message(id: 'm1', senderId: 'u2', type: MessageType.text, text: 'Meet at 6pm', createdAt: at),
-      Message(id: 'm2', senderId: 'me', type: MessageType.text, text: 'meeting moved', createdAt: at),
-    ]);
-    expect(find.textContaining('start of words'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('searchField')), 'me');
-    await tester.enterText(find.byKey(const Key('searchField')), 'meet');
-    await tester.pump(const Duration(milliseconds: 450));
-    await tester.pumpAndSettle();
-    expect(s.search.queries, ['meet']);
-    expect(find.text('Sara'), findsOneWidget);
-    expect(find.text('You'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('searchResult_m2')));
-    await tester.pumpAndSettle();
-    expect(await s.result(), 'm2');
-  });
+  testWidgets(
+    'waits for typing to pause, lists results and returns the picked one',
+    (tester) async {
+      final s = await open(tester, [
+        Message(
+          id: 'm1',
+          senderId: 'u2',
+          type: MessageType.text,
+          text: 'Meet at 6pm',
+          createdAt: at,
+        ),
+        Message(
+          id: 'm2',
+          senderId: 'me',
+          type: MessageType.text,
+          text: 'meeting moved',
+          createdAt: at,
+        ),
+      ]);
+      expect(find.textContaining('start of words'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('searchField')), 'me');
+      await tester.enterText(find.byKey(const Key('searchField')), 'meet');
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+      expect(s.search.queries, ['meet']);
+      expect(find.text('Sara'), findsOneWidget);
+      expect(find.text('You'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('searchResult_m2')));
+      await tester.pumpAndSettle();
+      expect(await s.result(), 'm2');
+    },
+  );
 
-  testWidgets('says when nothing matched, and hides people I blocked in groups', (tester) async {
-    final s = await open(tester, [
-      Message(id: 'm1', senderId: 'bad', type: MessageType.text, text: 'hello there', createdAt: at),
-    ], group: true, blocked: {'bad'});
-    await tester.enterText(find.byKey(const Key('searchField')), 'hello');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-    expect(s.search.queries, ['hello']);
-    expect(find.byKey(const Key('searchEmpty')), findsOneWidget);
-  });
+  testWidgets(
+    'says when nothing matched, and hides people I blocked in groups',
+    (tester) async {
+      final s = await open(
+        tester,
+        [
+          Message(
+            id: 'm1',
+            senderId: 'bad',
+            type: MessageType.text,
+            text: 'hello there',
+            createdAt: at,
+          ),
+        ],
+        group: true,
+        blocked: {'bad'},
+      );
+      await tester.enterText(find.byKey(const Key('searchField')), 'hello');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(s.search.queries, ['hello']);
+      expect(find.byKey(const Key('searchEmpty')), findsOneWidget);
+    },
+  );
 
   testWidgets('a query without a searchable word asks nothing', (tester) async {
     final s = await open(tester, const []);

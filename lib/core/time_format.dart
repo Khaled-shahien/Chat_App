@@ -18,9 +18,11 @@ String listTimestamp(DateTime? t, {DateTime? now}) {
 String daySeparator(DateTime t, {DateTime? now}) {
   final n = now ?? DateTime.now();
   final local = t.toLocal();
-  final diff = DateTime(n.year, n.month, n.day)
-      .difference(DateTime(local.year, local.month, local.day))
-      .inDays;
+  final diff = DateTime(
+    n.year,
+    n.month,
+    n.day,
+  ).difference(DateTime(local.year, local.month, local.day)).inDays;
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Yesterday';
   return DateFormat.yMMMMd().format(local);

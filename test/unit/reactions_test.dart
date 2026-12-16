@@ -11,15 +11,31 @@ void main() {
     });
 
     test('summarize groups by emoji, most used first, and marks mine', () {
-      final g = ReactionPolicy.summarize({'c': '❤️', 'a': '👍', 'me': '❤️', 'b': '👍', 'd': '❤️'}, me: 'me');
-      expect(g.map((x) => (x.emoji, x.count, x.mine)), [('❤️', 3, true), ('👍', 2, false)]);
+      final g = ReactionPolicy.summarize({
+        'c': '❤️',
+        'a': '👍',
+        'me': '❤️',
+        'b': '👍',
+        'd': '❤️',
+      }, me: 'me');
+      expect(g.map((x) => (x.emoji, x.count, x.mine)), [
+        ('❤️', 3, true),
+        ('👍', 2, false),
+      ]);
       expect(g.first.uids, ['c', 'd', 'me']);
     });
 
     test('equal counts keep a stable order; hidden people are left out', () {
-      final g = ReactionPolicy.summarize({'a': '😂', 'b': '👍', 'x': '👍', 'y': '👍'}, me: 'me', hidden: {'x', 'y'});
+      final g = ReactionPolicy.summarize(
+        {'a': '😂', 'b': '👍', 'x': '👍', 'y': '👍'},
+        me: 'me',
+        hidden: {'x', 'y'},
+      );
       expect(g.map((x) => (x.emoji, x.count)), [('😂', 1), ('👍', 1)]);
-      expect(ReactionPolicy.summarize({'x': '👍'}, me: 'me', hidden: {'x'}), isEmpty);
+      expect(
+        ReactionPolicy.summarize({'x': '👍'}, me: 'me', hidden: {'x'}),
+        isEmpty,
+      );
     });
   });
 

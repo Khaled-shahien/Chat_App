@@ -760,8 +760,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     context,
                     ref,
                     targetUid: m.senderId,
-                    targetName:
-                        ref.read(displayNameProvider(m.senderId)),
+                    targetName: ref.read(displayNameProvider(m.senderId)),
                     conversationId: widget.conversationId,
                     messageId: m.id,
                   );
@@ -1109,63 +1108,66 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                             ? () => _startReply(m)
                             : null,
                         child: GestureDetector(
-                        onLongPress: () => _onMessageLongPress(
-                          m,
-                          canReact: canSend,
-                          pins: canPin ? conversation.pinnedMessageIds : null,
-                          starred: removed ? null : starredIds.contains(m.id),
-                        ),
-                        child: MessageBubble(
-                          message: m,
-                          mine: mine,
-                          status: mine
-                              ? m.statusFor(
-                                  MessageInfo.audience(m, others).map(
-                                    (o) => o.receipts,
+                          onLongPress: () => _onMessageLongPress(
+                            m,
+                            canReact: canSend,
+                            pins: canPin ? conversation.pinnedMessageIds : null,
+                            starred: removed ? null : starredIds.contains(m.id),
+                          ),
+                          child: MessageBubble(
+                            message: m,
+                            mine: mine,
+                            status: mine
+                                ? m.statusFor(
+                                    MessageInfo.audience(
+                                      m,
+                                      others,
+                                    ).map((o) => o.receipts),
+                                  )
+                                : null,
+                            senderName: senderName,
+                            onImageTap: () => _openImage(m),
+                            starred: starredIds.contains(m.id),
+                            leading: isGroup && !mine
+                                ? (MessageRuns.lastOfRun(value, i)
+                                      ? UserAvatar(
+                                          key: Key('senderPhoto_${m.id}'),
+                                          uid: m.senderId,
+                                          label: ref.watch(
+                                            displayNameProvider(m.senderId),
+                                          ),
+                                          radius: 16,
+                                        )
+                                      : const SizedBox(width: 32))
+                                : null,
+                            onReplyTap: reply == null
+                                ? null
+                                : () => _jumpTo(reply.messageId),
+                            replyAuthor: reply == null
+                                ? null
+                                : reply.senderId == me
+                                ? 'You'
+                                : ref.watch(
+                                    displayNameProvider(reply.senderId),
                                   ),
-                                )
-                              : null,
-                          senderName: senderName,
-                          onImageTap: () => _openImage(m),
-                          starred: starredIds.contains(m.id),
-                          leading: isGroup && !mine
-                              ? (MessageRuns.lastOfRun(value, i)
-                                    ? UserAvatar(
-                                        key: Key('senderPhoto_${m.id}'),
-                                        uid: m.senderId,
-                                        label: ref.watch(
-                                          displayNameProvider(m.senderId),
-                                        ),
-                                        radius: 16,
-                                      )
-                                    : const SizedBox(width: 32))
-                              : null,
-                          onReplyTap: reply == null
-                              ? null
-                              : () => _jumpTo(reply.messageId),
-                          replyAuthor: reply == null
-                              ? null
-                              : reply.senderId == me
-                              ? 'You'
-                              : ref.watch(displayNameProvider(reply.senderId)),
-                          replyPlaceholder: reply == null
-                              ? null
-                              : value.any(
-                                  (x) =>
-                                      x.id == reply.messageId &&
-                                      x.deletedForEveryone,
-                                )
-                              ? MessagePolicy.deletedText
-                              : BlockPolicy.hides(
-                                  isGroup: isGroup,
-                                  senderId: reply.senderId,
-                                  me: me,
-                                  blocked: blocked,
-                                )
-                              ? BlockPolicy.hiddenMessage
-                              : null,
+                            replyPlaceholder: reply == null
+                                ? null
+                                : value.any(
+                                    (x) =>
+                                        x.id == reply.messageId &&
+                                        x.deletedForEveryone,
+                                  )
+                                ? MessagePolicy.deletedText
+                                : BlockPolicy.hides(
+                                    isGroup: isGroup,
+                                    senderId: reply.senderId,
+                                    me: me,
+                                    blocked: blocked,
+                                  )
+                                ? BlockPolicy.hiddenMessage
+                                : null,
+                          ),
                         ),
-                      ),
                       ),
                       if (reactionGroups.isNotEmpty)
                         ReactionChips(

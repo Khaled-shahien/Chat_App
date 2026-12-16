@@ -52,7 +52,8 @@ class ImagePicking {
     var skipped = 0;
     for (final f in files) {
       final mime = MediaPolicy.imageMimeFor(f.name) ?? f.mimeType;
-      if (mime == null || MediaPolicy.imageMimeFor('x.${mime.split('/').last}') == null) {
+      if (mime == null ||
+          MediaPolicy.imageMimeFor('x.${mime.split('/').last}') == null) {
         skipped++;
         continue;
       }
@@ -68,7 +69,15 @@ class ImagePicking {
       } catch (_) {
         // Unknown size only affects the placeholder aspect ratio.
       }
-      images.add(PickedImage(bytes: bytes, fileName: f.name, mime: mime, width: width, height: height));
+      images.add(
+        PickedImage(
+          bytes: bytes,
+          fileName: f.name,
+          mime: mime,
+          width: width,
+          height: height,
+        ),
+      );
     }
     return (images: images, skipped: skipped);
   }

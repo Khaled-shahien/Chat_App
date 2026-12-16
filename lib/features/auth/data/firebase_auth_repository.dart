@@ -10,7 +10,8 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
 
-  AuthUser? _map(User? u) => u == null ? null : AuthUser(uid: u.uid, email: u.email);
+  AuthUser? _map(User? u) =>
+      u == null ? null : AuthUser(uid: u.uid, email: u.email);
 
   @override
   Stream<AuthUser?> authStateChanges() => _auth.authStateChanges().map(_map);
@@ -21,7 +22,10 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<void> signIn({required String email, required String password}) async {
     try {
-      await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+      await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
+      );
     } catch (e) {
       throw AppFailure.from(e);
     }

@@ -42,7 +42,11 @@ class PickedVoice {
 
 /// A document the user picked: PDF, Office file, ZIP or plain text.
 class PickedDocument {
-  const PickedDocument({required this.bytes, required this.name, required this.mime});
+  const PickedDocument({
+    required this.bytes,
+    required this.name,
+    required this.mime,
+  });
 
   final Uint8List bytes;
 

@@ -146,7 +146,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(
         path: '/join/:code',
-        builder: (_, state) => JoinGroupScreen(code: state.pathParameters['code']!),
+        builder: (_, state) =>
+            JoinGroupScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(
         path: '/privacy/blocked',

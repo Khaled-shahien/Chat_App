@@ -17,7 +17,11 @@ class FakeStars implements StarRepository {
   }
 
   @override
-  Future<void> unstar(String uid, String conversationId, String messageId) async {
+  Future<void> unstar(
+    String uid,
+    String conversationId,
+    String messageId,
+  ) async {
     if (error != null) throw error!;
     calls.add('unstar $uid ${StarPolicy.docId(conversationId, messageId)}');
   }
@@ -26,25 +30,71 @@ class FakeStars implements StarRepository {
   Stream<List<StarredRef>> watchAll(String uid) => const Stream.empty();
 
   @override
-  Stream<Set<String>> watchIn(String uid, String conversationId) => const Stream.empty();
+  Stream<Set<String>> watchIn(String uid, String conversationId) =>
+      const Stream.empty();
 }
 
 void main() {
   test('which messages can be starred', () {
     final at = DateTime(2026);
-    expect(StarPolicy.canStar(Message(id: 'a', senderId: 'u', type: MessageType.text, text: 'x', createdAt: at)), isTrue);
-    expect(StarPolicy.canStar(const Message(id: 'a', senderId: 'u', type: MessageType.text, text: 'x')), isFalse);
-    expect(StarPolicy.canStar(Message(id: 'a', senderId: 'u', type: MessageType.text, deletedForEveryone: true, createdAt: at)), isFalse);
-    expect(StarPolicy.canStar(Message(id: 'a', senderId: 'u', type: MessageType.system, text: 'x', createdAt: at)), isFalse);
+    expect(
+      StarPolicy.canStar(
+        Message(
+          id: 'a',
+          senderId: 'u',
+          type: MessageType.text,
+          text: 'x',
+          createdAt: at,
+        ),
+      ),
+      isTrue,
+    );
+    expect(
+      StarPolicy.canStar(
+        const Message(
+          id: 'a',
+          senderId: 'u',
+          type: MessageType.text,
+          text: 'x',
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      StarPolicy.canStar(
+        Message(
+          id: 'a',
+          senderId: 'u',
+          type: MessageType.text,
+          deletedForEveryone: true,
+          createdAt: at,
+        ),
+      ),
+      isFalse,
+    );
+    expect(
+      StarPolicy.canStar(
+        Message(
+          id: 'a',
+          senderId: 'u',
+          type: MessageType.system,
+          text: 'x',
+          createdAt: at,
+        ),
+      ),
+      isFalse,
+    );
     expect(StarPolicy.docId('c1', 'm1'), 'c1_m1');
   });
 
   test('stars and unstars for me; a refusal is reported', () async {
     final stars = FakeStars();
-    final c = ProviderContainer(overrides: [
-      starRepositoryProvider.overrideWithValue(stars),
-      currentUidProvider.overrideWithValue('me'),
-    ]);
+    final c = ProviderContainer(
+      overrides: [
+        starRepositoryProvider.overrideWithValue(stars),
+        currentUidProvider.overrideWithValue('me'),
+      ],
+    );
     addTearDown(c.dispose);
     final sender = c.read(chatSenderProvider);
     sender.setStarred('c1', 'm1', starred: true);

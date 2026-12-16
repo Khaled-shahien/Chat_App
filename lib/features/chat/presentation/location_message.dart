@@ -139,7 +139,11 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
             // Full width so the buttons can sit at the end; a bare Wrap shrinks to fit them.
             SizedBox(
               width: double.infinity,
-              child: Wrap(alignment: WrapAlignment.end, spacing: 8, children: actions),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: actions,
+              ),
             ),
           ],
         ),

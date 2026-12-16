@@ -5,7 +5,10 @@ import '../data/firebase_auth_repository.dart';
 import '../domain/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => FirebaseAuthRepository(ref.watch(firebaseAuthProvider), ref.watch(firestoreProvider)),
+  (ref) => FirebaseAuthRepository(
+    ref.watch(firebaseAuthProvider),
+    ref.watch(firestoreProvider),
+  ),
 );
 
 /// Signed-in user stream. Null when signed out.

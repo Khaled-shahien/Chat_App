@@ -50,8 +50,8 @@ class _UserPickerState extends ConsumerState<UserPicker> {
         _results = _query.length < 2
             ? null
             : ref
-                .read(profileRepositoryProvider)
-                .search(_query, excludeUid: ref.read(currentUidProvider));
+                  .read(profileRepositoryProvider)
+                  .search(_query, excludeUid: ref.read(currentUidProvider));
       });
     });
   }
@@ -61,7 +61,9 @@ class _UserPickerState extends ConsumerState<UserPicker> {
     if (next.remove(p.uid) == null) {
       if (widget.maxSelected != null && next.length >= widget.maxSelected!) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('You can add up to ${widget.maxSelected} people.')),
+          SnackBar(
+            content: Text('You can add up to ${widget.maxSelected} people.'),
+          ),
         );
         return;
       }
@@ -111,17 +113,27 @@ class _UserPickerState extends ConsumerState<UserPicker> {
         Expanded(
           child: _results == null
               ? Center(
-                  child: Text('Type at least 2 characters.', style: TextStyle(color: outline)),
+                  child: Text(
+                    'Type at least 2 characters.',
+                    style: TextStyle(color: outline),
+                  ),
                 )
               : FutureBuilder<List<Profile>>(
                   future: _results,
                   builder: (context, snap) {
-                    if (snap.hasError) return Center(child: Text(describeFailure(snap.error!)));
-                    if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                    if (snap.hasError) {
+                      return Center(child: Text(describeFailure(snap.error!)));
+                    }
+                    if (!snap.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
                     final people = snap.data!;
                     if (people.isEmpty) {
                       return Center(
-                        child: Text('No one found for "$_query".', style: TextStyle(color: outline)),
+                        child: Text(
+                          'No one found for "$_query".',
+                          style: TextStyle(color: outline),
+                        ),
                       );
                     }
                     return ListView.builder(
@@ -134,7 +146,9 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                           onChanged: already ? null : (_) => _toggle(p),
                           secondary: UserAvatar.of(p),
                           title: Text(p.displayName),
-                          subtitle: Text(already ? 'Already in the group' : '@${p.username}'),
+                          subtitle: Text(
+                            already ? 'Already in the group' : '@${p.username}',
+                          ),
                         );
                       },
                     );

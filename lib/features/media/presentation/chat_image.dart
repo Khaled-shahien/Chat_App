@@ -16,22 +16,25 @@ class ChatImage extends ConsumerWidget {
   final Attachment attachment;
   final VoidCallback? onTap;
 
-  void _retry(WidgetRef ref) => ref.invalidate(mediaBytesProvider(attachment.storagePath));
+  void _retry(WidgetRef ref) =>
+      ref.invalidate(mediaBytesProvider(attachment.storagePath));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final local = ref.watch(localMediaProvider.select((m) => m[attachment.storagePath]));
+    final local = ref.watch(
+      localMediaProvider.select((m) => m[attachment.storagePath]),
+    );
     final Widget image;
     if (local != null) {
       image = Image.memory(local, fit: BoxFit.cover, gaplessPlayback: true);
     } else {
       image = switch (ref.watch(mediaBytesProvider(attachment.storagePath))) {
         AsyncData(:final value) => Image.memory(
-            value,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => _Failed(onRetry: () => _retry(ref)),
-          ),
+          value,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => _Failed(onRetry: () => _retry(ref)),
+        ),
         AsyncError() => _Failed(onRetry: () => _retry(ref)),
         _ => const _Placeholder(),
       };
@@ -53,7 +56,12 @@ class ChatImage extends ConsumerWidget {
 
 /// Placeholder bubble content for an image still uploading (or failed).
 class UploadingImage extends StatelessWidget {
-  const UploadingImage({super.key, required this.upload, required this.onRetry, required this.onCancel});
+  const UploadingImage({
+    super.key,
+    required this.upload,
+    required this.onRetry,
+    required this.onCancel,
+  });
 
   final OutgoingUpload upload;
   final VoidCallback onRetry;
@@ -86,7 +94,9 @@ class UploadingImage extends StatelessWidget {
                       ),
                       TextButton(
                         onPressed: onCancel,
-                        style: TextButton.styleFrom(foregroundColor: Colors.white),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.white,
+                        ),
                         child: const Text('Discard'),
                       ),
                     ],
@@ -116,12 +126,12 @@ class _Frame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: _maxBubbleImageHeight),
-        child: AspectRatio(
-          aspectRatio: aspectRatio,
-          child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
-        ),
-      );
+    constraints: const BoxConstraints(maxHeight: _maxBubbleImageHeight),
+    child: AspectRatio(
+      aspectRatio: aspectRatio,
+      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
+    ),
+  );
 }
 
 class _Placeholder extends StatelessWidget {
@@ -129,9 +139,9 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+  );
 }
 
 class _Failed extends StatelessWidget {
@@ -141,15 +151,15 @@ class _Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        child: Center(
-          child: IconButton(
-            tooltip: 'Reload photo',
-            onPressed: onRetry,
-            icon: const Icon(Icons.broken_image_outlined),
-          ),
-        ),
-      );
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    child: Center(
+      child: IconButton(
+        tooltip: 'Reload photo',
+        onPressed: onRetry,
+        icon: const Icon(Icons.broken_image_outlined),
+      ),
+    ),
+  );
 }
 
 /// Full-screen, zoomable view of one image.
@@ -161,11 +171,17 @@ class ImageViewerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Uint8List? local = ref.watch(localMediaProvider.select((m) => m[attachment.storagePath]));
-    final bytes = local ?? ref.watch(mediaBytesProvider(attachment.storagePath)).value;
+    final Uint8List? local = ref.watch(
+      localMediaProvider.select((m) => m[attachment.storagePath]),
+    );
+    final bytes =
+        local ?? ref.watch(mediaBytesProvider(attachment.storagePath)).value;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+      ),
       body: Column(
         children: [
           Expanded(
@@ -186,7 +202,10 @@ class ImageViewerScreen extends ConsumerWidget {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(caption!, style: const TextStyle(color: Colors.white)),
+                child: Text(
+                  caption!,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ),
         ],

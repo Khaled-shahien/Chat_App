@@ -10,12 +10,24 @@ import 'package:uuid/uuid.dart';
 
 /// Android channels referenced by the `notify` Edge Function (`channel_id`).
 const _channels = [
-  AndroidNotificationChannel('messages', 'Messages',
-      description: 'New messages in private chats', importance: Importance.high),
-  AndroidNotificationChannel('groups', 'Group messages',
-      description: 'New messages in groups', importance: Importance.high),
-  AndroidNotificationChannel('mentions', 'Mentions',
-      description: 'When someone mentions you', importance: Importance.max),
+  AndroidNotificationChannel(
+    'messages',
+    'Messages',
+    description: 'New messages in private chats',
+    importance: Importance.high,
+  ),
+  AndroidNotificationChannel(
+    'groups',
+    'Group messages',
+    description: 'New messages in groups',
+    importance: Importance.high,
+  ),
+  AndroidNotificationChannel(
+    'mentions',
+    'Mentions',
+    description: 'When someone mentions you',
+    importance: Importance.max,
+  ),
 ];
 
 // FCM registration tokens are still what FCM HTTP v1 `message.token` (used by the `notify`
@@ -61,8 +73,10 @@ class PushService {
         if (r.payload case final id? when id.isNotEmpty) _taps.add(id);
       },
     );
-    final android = _local.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final android = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     for (final c in _channels) {
       await android?.createNotificationChannel(c);
     }
@@ -94,7 +108,10 @@ class PushService {
     final deviceId = _deviceId;
     _uid = null;
     if (uid == null || deviceId == null) return;
-    await _db.doc('users/$uid/devices/$deviceId').delete().catchError((Object _) {});
+    await _db
+        .doc('users/$uid/devices/$deviceId')
+        .delete()
+        .catchError((Object _) {});
   }
 
   /// Suppresses server pushes for the conversation on screen (null when none).
@@ -111,12 +128,15 @@ class PushService {
     final uid = _uid;
     final deviceId = _deviceId;
     if (uid == null || deviceId == null) return;
-    await _db.doc('users/$uid/devices/$deviceId').set({
-      'fcmToken': token,
-      'platform': Platform.isAndroid ? 'android' : 'ios',
-      'activeConversationId': _activeConversationId,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }).catchError((Object _) {});
+    await _db
+        .doc('users/$uid/devices/$deviceId')
+        .set({
+          'fcmToken': token,
+          'platform': Platform.isAndroid ? 'android' : 'ios',
+          'activeConversationId': _activeConversationId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        })
+        .catchError((Object _) {});
   }
 
   Future<String> _loadDeviceId() async {
@@ -145,7 +165,9 @@ class PushService {
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channel,
-          _channels.firstWhere((c) => c.id == channel, orElse: () => _channels.first).name,
+          _channels
+              .firstWhere((c) => c.id == channel, orElse: () => _channels.first)
+              .name,
           tag: cid,
           importance: Importance.high,
           priority: Priority.high,

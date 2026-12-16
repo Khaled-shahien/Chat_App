@@ -17,43 +17,114 @@ import '../unit/starred_test.dart' show FakeStars;
 void main() {
   final at = DateTime(2026, 1, 1, 9);
 
-  testWidgets('a starred bubble shows a star; deleted ones do not', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [
-      MessageBubble(message: Message(id: '1', senderId: 'u', type: MessageType.text, text: 'keep', createdAt: at), mine: false, starred: true),
-      MessageBubble(message: Message(id: '2', senderId: 'u', type: MessageType.text, text: 'plain', createdAt: at), mine: false),
-      MessageBubble(message: Message(id: '3', senderId: 'u', type: MessageType.text, deletedForEveryone: true, createdAt: at), mine: false, starred: true),
-    ]))));
+  testWidgets('a starred bubble shows a star; deleted ones do not', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              MessageBubble(
+                message: Message(
+                  id: '1',
+                  senderId: 'u',
+                  type: MessageType.text,
+                  text: 'keep',
+                  createdAt: at,
+                ),
+                mine: false,
+                starred: true,
+              ),
+              MessageBubble(
+                message: Message(
+                  id: '2',
+                  senderId: 'u',
+                  type: MessageType.text,
+                  text: 'plain',
+                  createdAt: at,
+                ),
+                mine: false,
+              ),
+              MessageBubble(
+                message: Message(
+                  id: '3',
+                  senderId: 'u',
+                  type: MessageType.text,
+                  deletedForEveryone: true,
+                  createdAt: at,
+                ),
+                mine: false,
+                starred: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     expect(find.byKey(const Key('starredIcon')), findsOneWidget);
     expect(find.bySemanticsLabel('Starred'), findsOneWidget);
   });
 
-  Future<FakeStars> pumpList(WidgetTester tester, List<StarredRef> stars, Map<String, Message?> messages) async {
+  Future<FakeStars> pumpList(
+    WidgetTester tester,
+    List<StarredRef> stars,
+    Map<String, Message?> messages,
+  ) async {
     final repo = FakeStars();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        currentUidProvider.overrideWithValue('me'),
-        starRepositoryProvider.overrideWithValue(repo),
-        myStarsProvider.overrideWith((ref) => Stream.value(stars)),
-        messageProvider.overrideWith((ref, key) => Stream.value(messages[key.messageId])),
-        conversationProvider.overrideWith((ref, id) => Stream.value(Conversation(
-          id: id, type: ConversationType.group, name: 'Team', memberIds: const ['me', 'u'], typingKey: 'k',
-        ))),
-        profileProvider.overrideWith((ref, uid) => Stream.value(Profile(uid: uid, displayName: 'Sara', username: uid))),
-      ],
-      child: const MaterialApp(home: StarredScreen()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUidProvider.overrideWithValue('me'),
+          starRepositoryProvider.overrideWithValue(repo),
+          myStarsProvider.overrideWith((ref) => Stream.value(stars)),
+          messageProvider.overrideWith(
+            (ref, key) => Stream.value(messages[key.messageId]),
+          ),
+          conversationProvider.overrideWith(
+            (ref, id) => Stream.value(
+              Conversation(
+                id: id,
+                type: ConversationType.group,
+                name: 'Team',
+                memberIds: const ['me', 'u'],
+                typingKey: 'k',
+              ),
+            ),
+          ),
+          profileProvider.overrideWith(
+            (ref, uid) => Stream.value(
+              Profile(uid: uid, displayName: 'Sara', username: uid),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: StarredScreen()),
+      ),
+    );
     await tester.pumpAndSettle();
     return repo;
   }
 
-  testWidgets('lists starred messages with sender and chat, and unstars', (tester) async {
-    final repo = await pumpList(tester, const [
-      StarredRef(conversationId: 'g1', messageId: 'm1'),
-      StarredRef(conversationId: 'g1', messageId: 'gone'),
-    ], {
-      'm1': Message(id: 'm1', senderId: 'u', type: MessageType.text, text: 'Wifi password is on the fridge', createdAt: at),
-      'gone': null,
-    });
+  testWidgets('lists starred messages with sender and chat, and unstars', (
+    tester,
+  ) async {
+    final repo = await pumpList(
+      tester,
+      const [
+        StarredRef(conversationId: 'g1', messageId: 'm1'),
+        StarredRef(conversationId: 'g1', messageId: 'gone'),
+      ],
+      {
+        'm1': Message(
+          id: 'm1',
+          senderId: 'u',
+          type: MessageType.text,
+          text: 'Wifi password is on the fridge',
+          createdAt: at,
+        ),
+        'gone': null,
+      },
+    );
     expect(find.text('Sara › Team'), findsOneWidget);
     expect(find.text('Wifi password is on the fridge'), findsOneWidget);
     expect(find.text('This message is no longer available.'), findsOneWidget);

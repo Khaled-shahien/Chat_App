@@ -35,15 +35,21 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
     }
     if (!mounted) return;
     if (failed.isNotEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not add: ${failed.join(', ')}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add: ${failed.join(', ')}')),
+      );
     }
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final members = ref.watch(conversationProvider(widget.conversationId)).value?.memberIds ?? [];
+    final members =
+        ref
+            .watch(conversationProvider(widget.conversationId))
+            .value
+            ?.memberIds ??
+        [];
     final room = GroupPolicy.maxMembers - members.length;
     return Scaffold(
       appBar: AppBar(
@@ -52,7 +58,9 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
           TextButton(
             key: const Key('addMembers'),
             onPressed: _busy || _selected.isEmpty ? null : _add,
-            child: Text(_selected.isEmpty ? 'Add' : 'Add (${_selected.length})'),
+            child: Text(
+              _selected.isEmpty ? 'Add' : 'Add (${_selected.length})',
+            ),
           ),
         ],
         bottom: _busy

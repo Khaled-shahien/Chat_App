@@ -89,8 +89,12 @@ class FakeMedia implements MediaRepository {
   Future<void> delete(String storagePath) async => deleted.add(storagePath);
 
   @override
-  Future<List<String>> forwardFiles({required String fromConversationId, required String fromMessageId, required String toConversationId, required String toMessageId}) =>
-      throw UnimplementedError();
+  Future<List<String>> forwardFiles({
+    required String fromConversationId,
+    required String fromMessageId,
+    required String toConversationId,
+    required String toMessageId,
+  }) => throw UnimplementedError();
 
   final deleted = <String>[];
 
@@ -282,43 +286,44 @@ void main() {
       expect(rec.log.last, 'dispose');
     });
 
-    testWidgets('voice note: a failed link shows "Could not play" and retry asks again', (
-      tester,
-    ) async {
-      final player = FakePlayer();
-      final media = FakeMedia()..failures = 1;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            voicePlayerFactoryProvider.overrideWithValue(() => player),
-            mediaRepositoryProvider.overrideWithValue(media),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: VoiceNoteBody(
-                attachment: Attachment(
-                  storagePath: 'c1/m1/voice.m4a',
-                  mime: 'audio/mp4',
-                  size: 9,
-                  durationMs: 4000,
+    testWidgets(
+      'voice note: a failed link shows "Could not play" and retry asks again',
+      (tester) async {
+        final player = FakePlayer();
+        final media = FakeMedia()..failures = 1;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              voicePlayerFactoryProvider.overrideWithValue(() => player),
+              mediaRepositoryProvider.overrideWithValue(media),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(
+                body: VoiceNoteBody(
+                  attachment: Attachment(
+                    storagePath: 'c1/m1/voice.m4a',
+                    mime: 'audio/mp4',
+                    size: 9,
+                    durationMs: 4000,
+                  ),
+                  color: Colors.black,
                 ),
-                color: Colors.black,
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.byKey(const Key('voicePlay_c1/m1/voice.m4a')));
-      await tester.pumpAndSettle();
-      expect(find.text('Could not play'), findsOneWidget);
-      expect(player.log, isNot(contains('play')));
+        );
+        await tester.tap(find.byKey(const Key('voicePlay_c1/m1/voice.m4a')));
+        await tester.pumpAndSettle();
+        expect(find.text('Could not play'), findsOneWidget);
+        expect(player.log, isNot(contains('play')));
 
-      await tester.tap(find.byTooltip('Retry'));
-      await tester.pumpAndSettle();
-      expect(media.asked, hasLength(2));
-      expect(player.log.last, 'play');
-      expect(find.text('Could not play'), findsNothing);
-    });
+        await tester.tap(find.byTooltip('Retry'));
+        await tester.pumpAndSettle();
+        expect(media.asked, hasLength(2));
+        expect(player.log.last, 'play');
+        expect(find.text('Could not play'), findsNothing);
+      },
+    );
   });
 
   group('VoiceNoteBody', () {

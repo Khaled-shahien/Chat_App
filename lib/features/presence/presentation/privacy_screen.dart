@@ -124,9 +124,9 @@ class _ReadReceiptsTile extends ConsumerWidget {
                     .setEnabled(ref.read(currentUidProvider), v);
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(describeFailure(e))),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text(describeFailure(e))));
                 }
               }
             },

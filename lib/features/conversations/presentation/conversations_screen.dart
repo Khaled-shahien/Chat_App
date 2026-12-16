@@ -209,8 +209,11 @@ class ConversationTile extends ConsumerWidget {
     } else if (last.senderId == me) {
       senderPrefix = 'You: ';
     } else if (c.isGroup) {
-      final n = ref.watch(profileProvider(last.senderId)).value?.displayName ??
-          (ref.watch(profileProvider(last.senderId)).hasValue ? deletedAccountName : null);
+      final n =
+          ref.watch(profileProvider(last.senderId)).value?.displayName ??
+          (ref.watch(profileProvider(last.senderId)).hasValue
+              ? deletedAccountName
+              : null);
       senderPrefix = n == null
           ? ''
           : n == deletedAccountName
@@ -352,10 +355,7 @@ class ConversationTile extends ConsumerWidget {
               title: Text(muted ? 'Unmute' : 'Mute notifications…'),
               subtitle: muted
                   ? Text(
-                      MutePolicy.label(
-                        item.state!.mutedUntil!,
-                        DateTime.now(),
-                      ),
+                      MutePolicy.label(item.state!.mutedUntil!, DateTime.now()),
                     )
                   : null,
               onTap: () {
@@ -442,7 +442,10 @@ class _JoinLinkDialogState extends State<_JoinLinkDialog> {
       onSubmitted: (v) => Navigator.pop(context, v),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
       TextButton(
         key: const Key('joinLinkOpen'),
         onPressed: () => Navigator.pop(context, _controller.text),

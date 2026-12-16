@@ -12,7 +12,9 @@ import '../data/supabase_media_repository.dart';
 import '../domain/media_repository.dart';
 
 final mediaRepositoryProvider = Provider<MediaRepository>(
-  (ref) => SupabaseMediaRepository(idToken: () => ref.read(authRepositoryProvider).idToken()),
+  (ref) => SupabaseMediaRepository(
+    idToken: () => ref.read(authRepositoryProvider).idToken(),
+  ),
 );
 
 final groupPhotoStoreProvider = Provider<GroupPhotoStore>(
@@ -25,21 +27,32 @@ final profilePhotoStoreProvider = Provider<ProfilePhotoStore>(
 
 /// Signed download URL per storage path, kept until shortly before it expires so scrolling
 /// back and forth does not call the function again (or bust the image cache key).
-final signedUrlProvider = FutureProvider.autoDispose.family<String, String>((ref, path) async {
+final signedUrlProvider = FutureProvider.autoDispose.family<String, String>((
+  ref,
+  path,
+) async {
   final signed = await ref.watch(mediaRepositoryProvider).downloadUrl(path);
   final link = ref.keepAlive();
-  final refreshIn = signed.expiresAt.difference(DateTime.now()) - const Duration(minutes: 5);
-  final timer = Timer(refreshIn.isNegative ? Duration.zero : refreshIn, link.close);
+  final refreshIn =
+      signed.expiresAt.difference(DateTime.now()) - const Duration(minutes: 5);
+  final timer = Timer(
+    refreshIn.isNegative ? Duration.zero : refreshIn,
+    link.close,
+  );
   ref.onDispose(timer.cancel);
   return signed.url;
 });
 
-final mediaDiskCacheProvider = Provider<MediaDiskCache>((ref) => MediaDiskCache());
+final mediaDiskCacheProvider = Provider<MediaDiskCache>(
+  (ref) => MediaDiskCache(),
+);
 
 /// Downloads bytes from a signed URL; overridable in tests.
 final mediaFetcherProvider = Provider<Future<Uint8List> Function(String url)>(
   (ref) => (url) async {
-    final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 60));
+    final res = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 60));
     if (res.statusCode != 200) throw MediaFailure.fromStatus(res.statusCode);
     return res.bodyBytes;
   },
@@ -66,7 +79,9 @@ final mediaBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(
 
 /// Bytes of images this device just sent, keyed by storage path, so the sender sees them
 /// instantly without downloading what they uploaded. Memory only, cleared on restart.
-final localMediaProvider = NotifierProvider<LocalMedia, Map<String, Uint8List>>(LocalMedia.new);
+final localMediaProvider = NotifierProvider<LocalMedia, Map<String, Uint8List>>(
+  LocalMedia.new,
+);
 
 class LocalMedia extends Notifier<Map<String, Uint8List>> {
   static const _maxEntries = 30;

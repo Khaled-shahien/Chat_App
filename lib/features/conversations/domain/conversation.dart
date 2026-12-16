@@ -31,24 +31,31 @@ class GroupPermissions {
   final Audience addMembers;
   final Audience editInfo;
 
-  static Audience _parse(Object? v) => v == 'all' ? Audience.all : Audience.admins;
+  static Audience _parse(Object? v) =>
+      v == 'all' ? Audience.all : Audience.admins;
 
   /// Missing keys default to admins-only, matching the rules' `groupAllows`.
   factory GroupPermissions.fromMap(Map<String, dynamic>? m) => GroupPermissions(
-        send: _parse(m?['send']),
-        addMembers: _parse(m?['addMembers']),
-        editInfo: _parse(m?['editInfo']),
-      );
+    send: _parse(m?['send']),
+    addMembers: _parse(m?['addMembers']),
+    editInfo: _parse(m?['editInfo']),
+  );
 
-  Map<String, String> toMap() =>
-      {'send': send.name, 'addMembers': addMembers.name, 'editInfo': editInfo.name};
+  Map<String, String> toMap() => {
+    'send': send.name,
+    'addMembers': addMembers.name,
+    'editInfo': editInfo.name,
+  };
 
-  GroupPermissions copyWith({Audience? send, Audience? addMembers, Audience? editInfo}) =>
-      GroupPermissions(
-        send: send ?? this.send,
-        addMembers: addMembers ?? this.addMembers,
-        editInfo: editInfo ?? this.editInfo,
-      );
+  GroupPermissions copyWith({
+    Audience? send,
+    Audience? addMembers,
+    Audience? editInfo,
+  }) => GroupPermissions(
+    send: send ?? this.send,
+    addMembers: addMembers ?? this.addMembers,
+    editInfo: editInfo ?? this.editInfo,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -67,8 +74,10 @@ enum GroupRole {
   member,
   none;
 
-  static GroupRole parse(String? s) =>
-      GroupRole.values.firstWhere((r) => r.name == s, orElse: () => GroupRole.none);
+  static GroupRole parse(String? s) => GroupRole.values.firstWhere(
+    (r) => r.name == s,
+    orElse: () => GroupRole.none,
+  );
 
   bool get isAdmin => this == owner || this == admin;
 }
@@ -80,26 +89,34 @@ abstract final class GroupPolicy {
   static const maxNameLength = 80;
   static const maxDescriptionLength = 500;
 
-  static bool _allows(Audience a, GroupRole me) => a == Audience.all ? me != GroupRole.none : me.isAdmin;
+  static bool _allows(Audience a, GroupRole me) =>
+      a == Audience.all ? me != GroupRole.none : me.isAdmin;
 
   static bool canSend(GroupPermissions p, GroupRole me) => _allows(p.send, me);
-  static bool canAddMembers(GroupPermissions p, GroupRole me) => _allows(p.addMembers, me);
-  static bool canEditInfo(GroupPermissions p, GroupRole me) => _allows(p.editInfo, me);
+  static bool canAddMembers(GroupPermissions p, GroupRole me) =>
+      _allows(p.addMembers, me);
+  static bool canEditInfo(GroupPermissions p, GroupRole me) =>
+      _allows(p.editInfo, me);
   static bool canEditPermissions(GroupRole me) => me.isAdmin;
 
   /// Admins remove members; only the owner removes admins; nobody removes the owner.
   static bool canRemove(GroupRole me, GroupRole target) =>
       target != GroupRole.owner &&
       target != GroupRole.none &&
-      (me == GroupRole.owner || (me == GroupRole.admin && target == GroupRole.member));
+      (me == GroupRole.owner ||
+          (me == GroupRole.admin && target == GroupRole.member));
 
-  static bool canPromote(GroupRole me, GroupRole target) => me.isAdmin && target == GroupRole.member;
-  static bool canDemote(GroupRole me, GroupRole target) => me == GroupRole.owner && target == GroupRole.admin;
+  static bool canPromote(GroupRole me, GroupRole target) =>
+      me.isAdmin && target == GroupRole.member;
+  static bool canDemote(GroupRole me, GroupRole target) =>
+      me == GroupRole.owner && target == GroupRole.admin;
   static bool canTransferTo(GroupRole me, GroupRole target) =>
-      me == GroupRole.owner && (target == GroupRole.admin || target == GroupRole.member);
+      me == GroupRole.owner &&
+      (target == GroupRole.admin || target == GroupRole.member);
 
   /// The rules never remove the owner, so they hand over ownership before leaving.
-  static bool canLeave(GroupRole me) => me == GroupRole.admin || me == GroupRole.member;
+  static bool canLeave(GroupRole me) =>
+      me == GroupRole.admin || me == GroupRole.member;
 
   static String? validateName(String? v) {
     final s = (v ?? '').trim();
@@ -151,7 +168,8 @@ class Conversation {
   bool get isGroup => type == ConversationType.group;
 
   /// The other participant of a direct chat.
-  String otherMember(String me) => memberIds.firstWhere((m) => m != me, orElse: () => me);
+  String otherMember(String me) =>
+      memberIds.firstWhere((m) => m != me, orElse: () => me);
 
   /// Deterministic direct-chat id shared by both users (mirrors `firestore.rules`).
   /// Direct chat ids are `d_…` ([directId]); anything else is a group. Known from the id alone,
@@ -170,8 +188,11 @@ abstract final class PinPolicy {
 
   /// Groups: whoever may edit the group info. Direct chats: either member, unless I blocked the
   /// other person (a block the other way is not visible to me; the rules refuse it).
-  static bool canPin(Conversation c, {required GroupRole myRole, required bool iBlocked}) =>
-      c.isGroup ? GroupPolicy.canEditInfo(c.permissions, myRole) : !iBlocked;
+  static bool canPin(
+    Conversation c, {
+    required GroupRole myRole,
+    required bool iBlocked,
+  }) => c.isGroup ? GroupPolicy.canEditInfo(c.permissions, myRole) : !iBlocked;
 
   /// [id] goes first; when the list is full the oldest pin drops off.
   static List<String> pin(List<String> current, String id) =>
@@ -220,7 +241,11 @@ class MemberState {
 
 /// One row of the conversation list: conversation + my state + unread count.
 class ConversationListItem {
-  const ConversationListItem({required this.conversation, this.state, this.unread = 0});
+  const ConversationListItem({
+    required this.conversation,
+    this.state,
+    this.unread = 0,
+  });
 
   final Conversation conversation;
   final MemberState? state;
@@ -231,14 +256,16 @@ class ConversationListItem {
 }
 
 /// Pinned first, then most recent activity. Pending (null) timestamps sort as newest.
-List<ConversationListItem> sortConversationList(List<ConversationListItem> items) {
+List<ConversationListItem> sortConversationList(
+  List<ConversationListItem> items,
+) {
   final far = DateTime.utc(9999);
   return [...items]..sort((a, b) {
-      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-      final at = a.conversation.lastActivityAt ?? far;
-      final bt = b.conversation.lastActivityAt ?? far;
-      return bt.compareTo(at);
-    });
+    if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+    final at = a.conversation.lastActivityAt ?? far;
+    final bt = b.conversation.lastActivityAt ?? far;
+    return bt.compareTo(at);
+  });
 }
 
 /// When my app should record that the newest message reached me (`lastDeliveredAt`).
@@ -246,7 +273,9 @@ abstract final class DeliveryPolicy {
   static bool needsDelivered(Conversation c, MemberState? s, String me) {
     final last = c.lastMessage;
     final at = last?.createdAt;
-    if (s == null || last == null || at == null || last.senderId == me) return false;
+    if (s == null || last == null || at == null || last.senderId == me) {
+      return false;
+    }
     bool before(DateTime? t) => t == null || t.isBefore(at);
     return before(s.lastDeliveredAt) && before(s.lastReadAt);
   }

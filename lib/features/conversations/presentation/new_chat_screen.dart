@@ -39,8 +39,8 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         _results = _query.length < 2
             ? null
             : ref
-                .read(profileRepositoryProvider)
-                .search(_query, excludeUid: ref.read(currentUidProvider));
+                  .read(profileRepositoryProvider)
+                  .search(_query, excludeUid: ref.read(currentUidProvider));
       });
     });
   }
@@ -55,7 +55,8 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
       if (mounted) context.pushReplacement('/conversation/$id');
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -89,21 +90,32 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                   key: const Key('newGroupTile'),
                   leading: CircleAvatar(
                     backgroundColor: Theme.of(context).colorScheme.primary,
-                    child: Icon(Icons.group_add, color: Theme.of(context).colorScheme.onPrimary),
+                    child: Icon(
+                      Icons.group_add,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
                   ),
                   title: const Text('New group'),
                   onTap: () => context.pushReplacement('/new-group'),
                 ),
-                const _Hint(text: 'Or type at least 2 characters to find someone.'),
+                const _Hint(
+                  text: 'Or type at least 2 characters to find someone.',
+                ),
               ],
             )
           : FutureBuilder<List<Profile>>(
               future: _results,
               builder: (context, snap) {
-                if (snap.hasError) return _Hint(text: describeFailure(snap.error!));
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                if (snap.hasError) {
+                  return _Hint(text: describeFailure(snap.error!));
+                }
+                if (!snap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 final people = snap.data!;
-                if (people.isEmpty) return _Hint(text: 'No one found for "$_query".');
+                if (people.isEmpty) {
+                  return _Hint(text: 'No one found for "$_query".');
+                }
                 return ListView.builder(
                   itemCount: people.length,
                   itemBuilder: (_, i) => ListTile(
@@ -126,13 +138,13 @@ class _Hint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.outline),
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Theme.of(context).colorScheme.outline),
+      ),
+    ),
+  );
 }

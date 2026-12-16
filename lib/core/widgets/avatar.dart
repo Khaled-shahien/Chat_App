@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 
 /// Initials (or group icon) avatar; `PhotoAvatar` and `UserAvatar` fall back to it.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.label, this.radius = 24, this.group = false});
+  const Avatar({
+    super.key,
+    required this.label,
+    this.radius = 24,
+    this.group = false,
+  });
 
   final String label;
   final double radius;
@@ -38,8 +43,14 @@ class Avatar extends StatelessWidget {
   }
 
   static String _initials(String s) {
-    final parts = s.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2);
-    final out = parts.map((p) => String.fromCharCode(p.runes.first).toUpperCase()).join();
+    final parts = s
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2);
+    final out = parts
+        .map((p) => String.fromCharCode(p.runes.first).toUpperCase())
+        .join();
     return out.isEmpty ? '?' : out;
   }
 }

@@ -2,12 +2,22 @@ import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const owner = GroupRole.owner, admin = GroupRole.admin, member = GroupRole.member, none = GroupRole.none;
+  const owner = GroupRole.owner,
+      admin = GroupRole.admin,
+      member = GroupRole.member,
+      none = GroupRole.none;
 
   test('permissions parse with admins-only defaults, like the rules', () {
-    expect(GroupPermissions.fromMap(null), const GroupPermissions(send: Audience.admins));
+    expect(
+      GroupPermissions.fromMap(null),
+      const GroupPermissions(send: Audience.admins),
+    );
     expect(GroupPermissions.fromMap({'send': 'all'}).send, Audience.all);
-    expect(const GroupPermissions().toMap(), {'send': 'all', 'addMembers': 'admins', 'editInfo': 'admins'});
+    expect(const GroupPermissions().toMap(), {
+      'send': 'all',
+      'addMembers': 'admins',
+      'editInfo': 'admins',
+    });
   });
 
   test('audience checks', () {
@@ -16,7 +26,13 @@ void main() {
     expect(GroupPolicy.canSend(p, none), isFalse);
     expect(GroupPolicy.canAddMembers(p, member), isFalse);
     expect(GroupPolicy.canAddMembers(p, admin), isTrue);
-    expect(GroupPolicy.canSend(const GroupPermissions(send: Audience.admins), member), isFalse);
+    expect(
+      GroupPolicy.canSend(
+        const GroupPermissions(send: Audience.admins),
+        member,
+      ),
+      isFalse,
+    );
   });
 
   test('removal follows the role hierarchy', () {

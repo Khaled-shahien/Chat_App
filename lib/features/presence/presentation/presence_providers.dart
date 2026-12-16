@@ -12,20 +12,24 @@ import '../../safety/presentation/safety_providers.dart';
 import '../domain/presence_repository.dart';
 
 final firebaseDatabaseProvider = Provider<FirebaseDatabase>(
-  (ref) => FirebaseDatabase.instanceFor(app: Firebase.app(), databaseURL: BackendConfig.realtimeDatabaseUrl),
+  (ref) => FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: BackendConfig.realtimeDatabaseUrl,
+  ),
 );
 
 final presenceRepositoryProvider = Provider<PresenceRepository>(
   (ref) => RtdbPresenceRepository(ref.watch(firebaseDatabaseProvider)),
 );
 
-final presenceProvider = StreamProvider.autoDispose.family<Presence, String>(
-  (ref, uid) {
-    // Re-subscribe at once when I block or unblock this person (the rules change what I may read).
-    ref.watch(blockedUidsProvider.select((b) => b.value?.contains(uid)));
-    return ref.watch(presenceRepositoryProvider).watch(uid);
-  },
-);
+final presenceProvider = StreamProvider.autoDispose.family<Presence, String>((
+  ref,
+  uid,
+) {
+  // Re-subscribe at once when I block or unblock this person (the rules change what I may read).
+  ref.watch(blockedUidsProvider.select((b) => b.value?.contains(uid)));
+  return ref.watch(presenceRepositoryProvider).watch(uid);
+});
 
 final myPrivacyProvider = StreamProvider.autoDispose<PrivacySettings>(
   (ref) => ref

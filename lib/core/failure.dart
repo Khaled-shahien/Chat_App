@@ -9,13 +9,16 @@ sealed class AppFailure implements Exception {
 
   /// Maps Firebase and network errors into [AppFailure]s.
   static AppFailure from(Object error) => switch (error) {
-        AppFailure() => error,
-        FirebaseAuthException(:final code) => AuthFailure.fromCode(code),
-        FirebaseException(code: 'permission-denied') =>
-          const PermissionFailure('permission-denied'),
-        FirebaseException(code: 'unavailable') => const NetworkFailure('unavailable'),
-        _ => UnknownFailure(error.toString()),
-      };
+    AppFailure() => error,
+    FirebaseAuthException(:final code) => AuthFailure.fromCode(code),
+    FirebaseException(code: 'permission-denied') => const PermissionFailure(
+      'permission-denied',
+    ),
+    FirebaseException(code: 'unavailable') => const NetworkFailure(
+      'unavailable',
+    ),
+    _ => UnknownFailure(error.toString()),
+  };
 }
 
 final class AuthFailure extends AppFailure {
@@ -24,15 +27,16 @@ final class AuthFailure extends AppFailure {
   final AuthFailureKind kind;
 
   factory AuthFailure.fromCode(String code) => AuthFailure(code, switch (code) {
-        'invalid-email' => AuthFailureKind.invalidEmail,
-        'user-not-found' || 'wrong-password' || 'invalid-credential' =>
-          AuthFailureKind.wrongCredentials,
-        'email-already-in-use' => AuthFailureKind.emailInUse,
-        'weak-password' => AuthFailureKind.weakPassword,
-        'too-many-requests' => AuthFailureKind.tooManyRequests,
-        'network-request-failed' => AuthFailureKind.network,
-        _ => AuthFailureKind.unknown,
-      });
+    'invalid-email' => AuthFailureKind.invalidEmail,
+    'user-not-found' ||
+    'wrong-password' ||
+    'invalid-credential' => AuthFailureKind.wrongCredentials,
+    'email-already-in-use' => AuthFailureKind.emailInUse,
+    'weak-password' => AuthFailureKind.weakPassword,
+    'too-many-requests' => AuthFailureKind.tooManyRequests,
+    'network-request-failed' => AuthFailureKind.network,
+    _ => AuthFailureKind.unknown,
+  });
 }
 
 enum AuthFailureKind {
@@ -57,7 +61,13 @@ final class NetworkFailure extends AppFailure {
   const NetworkFailure(super.message);
 }
 
-enum MediaFailureKind { tooLarge, unsupportedType, rateLimited, notFound, uploadFailed }
+enum MediaFailureKind {
+  tooLarge,
+  unsupportedType,
+  rateLimited,
+  notFound,
+  uploadFailed,
+}
 
 /// Errors from the `media-url` Edge Function or the signed upload itself.
 final class MediaFailure extends AppFailure {
@@ -65,7 +75,8 @@ final class MediaFailure extends AppFailure {
 
   final MediaFailureKind kind;
 
-  factory MediaFailure.fromStatus(int status) => MediaFailure('http $status', switch (status) {
+  factory MediaFailure.fromStatus(int status) =>
+      MediaFailure('http $status', switch (status) {
         413 => MediaFailureKind.tooLarge,
         415 => MediaFailureKind.unsupportedType,
         429 => MediaFailureKind.rateLimited,
@@ -85,22 +96,27 @@ final class UnknownFailure extends AppFailure {
 
 /// Short Arabic/English-neutral messages for snackbars. Full l10n lands in Phase 10.
 String describeFailure(Object error) => switch (AppFailure.from(error)) {
-      AuthFailure(kind: AuthFailureKind.invalidEmail) => 'Invalid email address.',
-      AuthFailure(kind: AuthFailureKind.wrongCredentials) => 'Wrong email or password.',
-      AuthFailure(kind: AuthFailureKind.emailInUse) => 'This email is already registered.',
-      AuthFailure(kind: AuthFailureKind.weakPassword) =>
-        'Password is too weak (at least 6 characters).',
-      AuthFailure(kind: AuthFailureKind.tooManyRequests) =>
-        'Too many attempts. Try again later.',
-      AuthFailure(kind: AuthFailureKind.network) || NetworkFailure() =>
-        'No connection. Check your internet.',
-      UsernameTakenFailure() => 'That username is taken.',
-      PermissionFailure() => 'You are not allowed to do that.',
-      InviteNotFoundFailure() => 'This invite link is not valid any more.',
-      MediaFailure(kind: MediaFailureKind.tooLarge) => 'That file is too large.',
-      MediaFailure(kind: MediaFailureKind.unsupportedType) => 'That file type is not supported.',
-      MediaFailure(kind: MediaFailureKind.rateLimited) => 'Too many uploads. Wait a minute.',
-      MediaFailure(kind: MediaFailureKind.notFound) => 'That file is no longer available.',
-      MediaFailure() => 'Upload failed. Check your connection.',
-      _ => 'Something went wrong. Please try again.',
-    };
+  AuthFailure(kind: AuthFailureKind.invalidEmail) => 'Invalid email address.',
+  AuthFailure(kind: AuthFailureKind.wrongCredentials) =>
+    'Wrong email or password.',
+  AuthFailure(kind: AuthFailureKind.emailInUse) =>
+    'This email is already registered.',
+  AuthFailure(kind: AuthFailureKind.weakPassword) =>
+    'Password is too weak (at least 6 characters).',
+  AuthFailure(kind: AuthFailureKind.tooManyRequests) =>
+    'Too many attempts. Try again later.',
+  AuthFailure(kind: AuthFailureKind.network) ||
+  NetworkFailure() => 'No connection. Check your internet.',
+  UsernameTakenFailure() => 'That username is taken.',
+  PermissionFailure() => 'You are not allowed to do that.',
+  InviteNotFoundFailure() => 'This invite link is not valid any more.',
+  MediaFailure(kind: MediaFailureKind.tooLarge) => 'That file is too large.',
+  MediaFailure(kind: MediaFailureKind.unsupportedType) =>
+    'That file type is not supported.',
+  MediaFailure(kind: MediaFailureKind.rateLimited) =>
+    'Too many uploads. Wait a minute.',
+  MediaFailure(kind: MediaFailureKind.notFound) =>
+    'That file is no longer available.',
+  MediaFailure() => 'Upload failed. Check your connection.',
+  _ => 'Something went wrong. Please try again.',
+};
