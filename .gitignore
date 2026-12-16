@@ -61,3 +61,6 @@ functions/lib/
 # Local e2e test account (generated, dev project only)
 tests/rules/.e2e-account.json
 tests/rules/.e2e-bots.json
+
+# Supabase CLI local state
+supabase/.temp/
