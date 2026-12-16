@@ -28,7 +28,7 @@ _Living document. Zero-cost stack (ADR-001). Steps the owner must do are marked 
 - Project `chat-dev`, ref `rgsqetlqpqfcnjpjiqzm`, region eu-west-1, org FreeComp (Free plan).
 - Private bucket `chat-media`; tables `notification_log`, `rate_limits` (RLS on, service role only).
 - Edge Functions deployed: `https://rgsqetlqpqfcnjpjiqzm.supabase.co/functions/v1/media-url` and `/notify`.
-  `media-url` actions: `upload`, `download`, `delete` and `forward` (last redeployed 2026-12-14
+  `media-url` actions: `upload`, `download`, `delete` and `forward` (redeployed 2026-12-16 for upload retry; 2026-12-14
   for forwarding; the app's Forward needs this version). Later also `group-photo`,
   `profile-photo` and their cleanups. `invite-preview` (2026-12-14) shows a group to someone
   holding its current invite code.

@@ -64,6 +64,7 @@ _Records results as phases complete; nothing is reported as passing until it has
 | 2026-12-14 | Background delivery | Live: app process killed, bot sent; my `lastDeliveredAt` went 16:22:01 → 16:26:50 (message 16:26:40), `lastReadAt` unchanged | pass |
 | 2026-12-14 | Upload retry | Deno: overwrite allowed only before the message exists | 9/9 pass |
 | 2026-12-14 | Upload retry | Live, before the fix: same message id, second upload URL → 409 (reproduced). After-fix run pending deploy | reproduced |
+| 2026-12-16 | Upload retry | Live, after deploying the fix (`upload-retry` in a bot group): url 1 200, put 1 200, url 2 200, put 2 200, URL after the message was sent → 409 "message already sent" | pass |
 | 2026-12-14 | Read receipts setting | Rules emulator: own private read times only, server time, member of the chat; others cannot read them | 95/95 pass |
 | 2026-12-14 | Read receipts setting | `flutter test`: groups always share, direct only when on; unread uses the later time; with mine off their reads drop to delivered (a read with no delivered stamp counts as delivered); ids tell direct from group | 227/227 pass |
 | 2026-12-14 | Read receipts setting | Live: turned off, bot read my message and wrote; I read it in the chat. Bot saw my read time unchanged; my tick showed Delivered, no unread badge. Turned on: tick Read, my next read public | pass |

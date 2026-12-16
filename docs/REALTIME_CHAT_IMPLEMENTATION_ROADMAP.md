@@ -233,10 +233,11 @@ Environment notes:
   access to them. Verified live 2026-12-14.
 - [ ] Thumbnails (`thumbPath`): deferred. Images are already resized on device before upload, and
   thumbnails would need a second upload plus matching forward, delete and cleanup paths.
-- [/] Upload retry after a lost response: `media-url` now issues overwriting upload URLs, but only
+- [x] Upload retry after a lost response: `media-url` issues overwriting upload URLs, but only
   while the message doc does not exist yet (once sent, nobody can swap its file). Reproduced the
-  409 against the live function with `bots.e2e.mjs upload-retry`; Deno test passes. **Not deployed
-  yet**: the Supabase CLI needs `npx supabase login` first.
+  409 against the old function with `bots.e2e.mjs upload-retry`; Deno test passes. Deployed
+  2026-12-16 and verified live: a second URL for the same message id is 200, and after the message
+  is sent the request is refused with 409 "message already sent".
 - Known gap: discarded or deleted messages leave their object in `chat-media` (no cleanup job on
   the free tier yet).
 

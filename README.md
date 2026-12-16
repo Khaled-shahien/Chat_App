@@ -250,8 +250,6 @@ Design and progress are documented in [`docs/`](docs/):
 
 Next steps:
 
-- Deploy the `media-url` change that lets an interrupted upload be retried
-  (implemented and tested, not deployed yet)
 - iOS setup (APNs), Google sign-in and a separate production project with App
   Check enforced
 - A "my contacts" privacy option, rate limits and image thumbnails
