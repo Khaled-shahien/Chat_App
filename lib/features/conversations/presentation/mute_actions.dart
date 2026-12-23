@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/widgets/action_sheet.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/mute.dart';
 import 'conversation_providers.dart';
@@ -12,29 +13,21 @@ Future<void> pickMute(
   WidgetRef ref,
   String conversationId,
 ) async {
-  final choice = await showModalBottomSheet<MuteDuration>(
+  final choice = await showActionSheet<MuteDuration>(
     context: context,
-    showDragHandle: true,
-    builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const ListTile(
-            title: Text('Mute notifications'),
-            subtitle: Text(
-              'You will still be notified when someone mentions you.',
-            ),
-          ),
-          for (final d in MuteDuration.values)
-            ListTile(
-              key: Key('mute_${d.name}'),
-              leading: const Icon(Icons.notifications_off_outlined),
-              title: Text(MutePolicy.option(d)),
-              onTap: () => Navigator.pop(sheet, d),
-            ),
-        ],
+    children: (sheet) => [
+      const ListTile(
+        title: Text('Mute notifications'),
+        subtitle: Text('You will still be notified when someone mentions you.'),
       ),
-    ),
+      for (final d in MuteDuration.values)
+        ListTile(
+          key: Key('mute_${d.name}'),
+          leading: const Icon(Icons.notifications_off_outlined),
+          title: Text(MutePolicy.option(d)),
+          onTap: () => Navigator.pop(sheet, d),
+        ),
+    ],
   );
   if (choice == null || !context.mounted) return;
   await _write(

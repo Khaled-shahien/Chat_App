@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../domain/read_receipts.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
+import '../../../core/widgets/action_sheet.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../media/presentation/media_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -335,51 +336,39 @@ class ConversationTile extends ConsumerWidget {
       }
     }
 
-    showModalBottomSheet<void>(
+    showActionSheet<void>(
       context: context,
-      showDragHandle: true,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(
-                item.pinned ? Icons.push_pin_outlined : Icons.push_pin,
-              ),
-              title: Text(item.pinned ? 'Unpin' : 'Pin'),
-              onTap: () => update({'pinned': !item.pinned}),
-            ),
-            ListTile(
-              key: const Key('listMute'),
-              leading: Icon(muted ? Icons.volume_up : Icons.volume_off),
-              title: Text(muted ? 'Unmute' : 'Mute notifications…'),
-              subtitle: muted
-                  ? Text(
-                      MutePolicy.label(item.state!.mutedUntil!, DateTime.now()),
-                    )
-                  : null,
-              onTap: () {
-                Navigator.of(context).pop();
-                muted ? unmute(context, ref, id) : pickMute(context, ref, id);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.mark_chat_unread_outlined),
-              title: const Text('Mark as unread'),
-              onTap: () => update({'markedUnread': true}),
-            ),
-            ListTile(
-              leading: Icon(
-                item.archived
-                    ? Icons.unarchive_outlined
-                    : Icons.archive_outlined,
-              ),
-              title: Text(item.archived ? 'Unarchive' : 'Archive'),
-              onTap: () => update({'archived': !item.archived}),
-            ),
-          ],
+      children: (_) => [
+        ListTile(
+          leading: Icon(item.pinned ? Icons.push_pin_outlined : Icons.push_pin),
+          title: Text(item.pinned ? 'Unpin' : 'Pin'),
+          onTap: () => update({'pinned': !item.pinned}),
         ),
-      ),
+        ListTile(
+          key: const Key('listMute'),
+          leading: Icon(muted ? Icons.volume_up : Icons.volume_off),
+          title: Text(muted ? 'Unmute' : 'Mute notifications…'),
+          subtitle: muted
+              ? Text(MutePolicy.label(item.state!.mutedUntil!, DateTime.now()))
+              : null,
+          onTap: () {
+            Navigator.of(context).pop();
+            muted ? unmute(context, ref, id) : pickMute(context, ref, id);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.mark_chat_unread_outlined),
+          title: const Text('Mark as unread'),
+          onTap: () => update({'markedUnread': true}),
+        ),
+        ListTile(
+          leading: Icon(
+            item.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+          ),
+          title: Text(item.archived ? 'Unarchive' : 'Archive'),
+          onTap: () => update({'archived': !item.archived}),
+        ),
+      ],
     );
   }
 }
