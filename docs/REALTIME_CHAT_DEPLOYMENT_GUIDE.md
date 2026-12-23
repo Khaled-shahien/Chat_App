@@ -58,7 +58,8 @@ cd tests/rules && npm test          # needs JDK 21 on PATH (see roadmap environm
 ## Release checklist (Phase 13)
 
 - [ ] Rules and indexes deployed and tested against emulator.
-- [ ] App Check in enforce mode.
+- [ ] App Check in enforce mode. The app does not activate App Check yet: add
+      `firebase_app_check` and activate it before enforcing, or every request is refused.
 - [x] `INTERNET` permission in main manifest.
 - [ ] Release signing configured; keystore outside the repo.
 - [ ] Crashlytics receiving events from a release build.

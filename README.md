@@ -167,7 +167,8 @@ Domain code is plain Dart and unit-tested without Firebase.
 
 - Flutter **3.47.9 stable** (Dart `^3.13.7`; CI uses the same version)
 - Android Studio and an Android emulator or device. iOS is not configured yet
-- For the rules tests: Node.js 22, Java 21 and the Firebase CLI
+- For the rules tests: Node.js 22, Java 21 and the Firebase CLI 15
+  (version 16 needs Java 25)
 - For the Edge Function tests: Deno 2
 
 ### Run the app
