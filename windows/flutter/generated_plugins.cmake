@@ -4,13 +4,10 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   cloud_firestore
-  connectivity_plus
   file_selector_windows
-  firebase_app_check
   firebase_auth
   firebase_core
   firebase_database
-  firebase_storage
   geolocator_windows
   record_windows
   share_plus
