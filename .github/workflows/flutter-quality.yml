@@ -65,7 +65,8 @@ jobs:
           java-version: "21"
       - name: Install Firebase CLI and test dependencies
         run: |
-          npm install -g firebase-tools
+          # 16 needs Java 25; stay on 15 until the project moves to it.
+          npm install -g firebase-tools@15
           npm ci
       - name: Run rules tests against the local emulators
         run: npm test
