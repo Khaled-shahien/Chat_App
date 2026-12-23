@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
+import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -215,44 +216,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   Future<void> _attach() async {
-    final source = await showModalBottomSheet<String>(
+    final source = await showActionSheet<String>(
       context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              key: const Key('pickGallery'),
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Gallery'),
-              onTap: () => Navigator.pop(sheet, 'gallery'),
-            ),
-            ListTile(
-              key: const Key('pickCamera'),
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Camera'),
-              onTap: () => Navigator.pop(sheet, 'camera'),
-            ),
-            ListTile(
-              key: const Key('pickDocument'),
-              leading: const Icon(Icons.insert_drive_file_outlined),
-              title: const Text('Document'),
-              subtitle: const Text(
-                'PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB',
-              ),
-              onTap: () => Navigator.pop(sheet, 'document'),
-            ),
-            ListTile(
-              key: const Key('pickLocation'),
-              leading: const Icon(Icons.location_on_outlined),
-              title: const Text('Location'),
-              subtitle: const Text('Send where you are now, once'),
-              onTap: () => Navigator.pop(sheet, 'location'),
-            ),
-          ],
+      children: (sheet) => [
+        ListTile(
+          key: const Key('pickGallery'),
+          leading: const Icon(Icons.photo_library_outlined),
+          title: const Text('Gallery'),
+          onTap: () => Navigator.pop(sheet, 'gallery'),
         ),
-      ),
+        ListTile(
+          key: const Key('pickCamera'),
+          leading: const Icon(Icons.photo_camera_outlined),
+          title: const Text('Camera'),
+          onTap: () => Navigator.pop(sheet, 'camera'),
+        ),
+        ListTile(
+          key: const Key('pickDocument'),
+          leading: const Icon(Icons.insert_drive_file_outlined),
+          title: const Text('Document'),
+          subtitle: const Text(
+            'PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB',
+          ),
+          onTap: () => Navigator.pop(sheet, 'document'),
+        ),
+        ListTile(
+          key: const Key('pickLocation'),
+          leading: const Icon(Icons.location_on_outlined),
+          title: const Text('Location'),
+          subtitle: const Text('Send where you are now, once'),
+          onTap: () => Navigator.pop(sheet, 'location'),
+        ),
+      ],
     );
     if (source == null || !mounted) return;
     if (source == 'document') return _attachDocument();
@@ -606,169 +601,158 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final current = m.reactions[ref.read(currentUidProvider)];
     // Otherwise closing the sheet hands focus back to the composer and the keyboard pops up.
     FocusManager.instance.primaryFocus?.unfocus();
-    showModalBottomSheet<void>(
+    showActionSheet<void>(
       context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (canReact && m.type != MessageType.system)
-              ReactionBar(
-                current: current,
-                onPick: (e) {
-                  Navigator.pop(sheet);
-                  _react(m, e);
-                },
-                onMore: () async {
-                  Navigator.pop(sheet);
-                  final e = await pickAnyEmoji(context);
-                  if (e != null && mounted) _react(m, e);
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.reply),
-              title: const Text('Reply'),
-              onTap: () {
-                Navigator.pop(sheet);
-                _startReply(m);
-              },
-            ),
-            if (m.text != null && !m.deletedForEveryone)
-              ListTile(
-                leading: const Icon(Icons.copy),
-                title: const Text('Copy'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  Clipboard.setData(ClipboardData(text: m.text!));
-                },
-              ),
-            if (ForwardPolicy.canForward(m))
-              ListTile(
-                key: const Key('forwardMessage'),
-                leading: const Icon(Icons.shortcut),
-                title: const Text('Forward'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _forward(m);
-                },
-              ),
-            if (starred != null && StarPolicy.canStar(m))
-              ListTile(
-                key: Key(starred ? 'unstarMessage' : 'starMessage'),
-                leading: Icon(starred ? Icons.star_outline : Icons.star),
-                title: Text(starred ? 'Unstar' : 'Star'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  final messenger = ScaffoldMessenger.of(context);
-                  ref
-                      .read(chatSenderProvider)
-                      .setStarred(
-                        widget.conversationId,
-                        m.id,
-                        starred: !starred,
-                        onRejected: () => messenger.showSnackBar(
-                          const SnackBar(
-                            content: Text('Could not change the star.'),
-                          ),
-                        ),
-                      );
-                },
-              ),
-            if (pins != null &&
-                m.type != MessageType.system &&
-                m.createdAt != null)
-              ListTile(
-                key: Key(pins.contains(m.id) ? 'unpinMessage' : 'pinMessage'),
-                leading: Icon(
-                  pins.contains(m.id)
-                      ? Icons.push_pin_outlined
-                      : Icons.push_pin,
-                ),
-                title: Text(pins.contains(m.id) ? 'Unpin' : 'Pin'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _setPinned(pins, m.id, !pins.contains(m.id));
-                },
-              ),
-            if (MessagePolicy.canEdit(
-              m,
-              me: ref.read(currentUidProvider),
-              now: DateTime.now(),
-            ))
-              ListTile(
-                key: const Key('editMessage'),
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _startEdit(m);
-                },
-              ),
-            if (MessagePolicy.canDeleteForEveryone(
-              m,
-              me: ref.read(currentUidProvider),
-              now: DateTime.now(),
-            ))
-              ListTile(
-                key: const Key('deleteForEveryone'),
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Delete for everyone'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _confirmDelete(m);
-                },
-              ),
-            if (MessageInfo.canShow(m, me: ref.read(currentUidProvider)))
-              ListTile(
-                key: const Key('messageInfo'),
-                leading: const Icon(Icons.info_outline),
-                title: const Text('Info'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  showMessageInfo(
-                    context,
-                    message: m,
-                    conversationId: widget.conversationId,
-                  );
-                },
-              ),
-            if (HidePolicy.canHide(m))
-              ListTile(
-                key: const Key('deleteForMe'),
-                leading: const Icon(Icons.delete_sweep_outlined),
-                title: const Text('Delete for me'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  deleteForMe(
-                    context,
-                    ref,
-                    conversationId: widget.conversationId,
-                    messageId: m.id,
-                  );
-                },
-              ),
-            if (m.senderId != ref.read(currentUidProvider) &&
-                !m.deletedForEveryone)
-              ListTile(
-                key: const Key('reportMessage'),
-                leading: const Icon(Icons.flag_outlined),
-                title: const Text('Report'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  showReportSheet(
-                    context,
-                    ref,
-                    targetUid: m.senderId,
-                    targetName: ref.read(displayNameProvider(m.senderId)),
-                    conversationId: widget.conversationId,
-                    messageId: m.id,
-                  );
-                },
-              ),
-          ],
+      children: (sheet) => [
+        if (canReact && m.type != MessageType.system)
+          ReactionBar(
+            current: current,
+            onPick: (e) {
+              Navigator.pop(sheet);
+              _react(m, e);
+            },
+            onMore: () async {
+              Navigator.pop(sheet);
+              final e = await pickAnyEmoji(context);
+              if (e != null && mounted) _react(m, e);
+            },
+          ),
+        ListTile(
+          leading: const Icon(Icons.reply),
+          title: const Text('Reply'),
+          onTap: () {
+            Navigator.pop(sheet);
+            _startReply(m);
+          },
         ),
-      ),
+        if (m.text != null && !m.deletedForEveryone)
+          ListTile(
+            leading: const Icon(Icons.copy),
+            title: const Text('Copy'),
+            onTap: () {
+              Navigator.pop(sheet);
+              Clipboard.setData(ClipboardData(text: m.text!));
+            },
+          ),
+        if (ForwardPolicy.canForward(m))
+          ListTile(
+            key: const Key('forwardMessage'),
+            leading: const Icon(Icons.shortcut),
+            title: const Text('Forward'),
+            onTap: () {
+              Navigator.pop(sheet);
+              _forward(m);
+            },
+          ),
+        if (starred != null && StarPolicy.canStar(m))
+          ListTile(
+            key: Key(starred ? 'unstarMessage' : 'starMessage'),
+            leading: Icon(starred ? Icons.star_outline : Icons.star),
+            title: Text(starred ? 'Unstar' : 'Star'),
+            onTap: () {
+              Navigator.pop(sheet);
+              final messenger = ScaffoldMessenger.of(context);
+              ref
+                  .read(chatSenderProvider)
+                  .setStarred(
+                    widget.conversationId,
+                    m.id,
+                    starred: !starred,
+                    onRejected: () => messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('Could not change the star.'),
+                      ),
+                    ),
+                  );
+            },
+          ),
+        if (pins != null && m.type != MessageType.system && m.createdAt != null)
+          ListTile(
+            key: Key(pins.contains(m.id) ? 'unpinMessage' : 'pinMessage'),
+            leading: Icon(
+              pins.contains(m.id) ? Icons.push_pin_outlined : Icons.push_pin,
+            ),
+            title: Text(pins.contains(m.id) ? 'Unpin' : 'Pin'),
+            onTap: () {
+              Navigator.pop(sheet);
+              _setPinned(pins, m.id, !pins.contains(m.id));
+            },
+          ),
+        if (MessagePolicy.canEdit(
+          m,
+          me: ref.read(currentUidProvider),
+          now: DateTime.now(),
+        ))
+          ListTile(
+            key: const Key('editMessage'),
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text('Edit'),
+            onTap: () {
+              Navigator.pop(sheet);
+              _startEdit(m);
+            },
+          ),
+        if (MessagePolicy.canDeleteForEveryone(
+          m,
+          me: ref.read(currentUidProvider),
+          now: DateTime.now(),
+        ))
+          ListTile(
+            key: const Key('deleteForEveryone'),
+            leading: const Icon(Icons.delete_outline),
+            title: const Text('Delete for everyone'),
+            onTap: () {
+              Navigator.pop(sheet);
+              _confirmDelete(m);
+            },
+          ),
+        if (MessageInfo.canShow(m, me: ref.read(currentUidProvider)))
+          ListTile(
+            key: const Key('messageInfo'),
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Info'),
+            onTap: () {
+              Navigator.pop(sheet);
+              showMessageInfo(
+                context,
+                message: m,
+                conversationId: widget.conversationId,
+              );
+            },
+          ),
+        if (HidePolicy.canHide(m))
+          ListTile(
+            key: const Key('deleteForMe'),
+            leading: const Icon(Icons.delete_sweep_outlined),
+            title: const Text('Delete for me'),
+            onTap: () {
+              Navigator.pop(sheet);
+              deleteForMe(
+                context,
+                ref,
+                conversationId: widget.conversationId,
+                messageId: m.id,
+              );
+            },
+          ),
+        if (m.senderId != ref.read(currentUidProvider) && !m.deletedForEveryone)
+          ListTile(
+            key: const Key('reportMessage'),
+            leading: const Icon(Icons.flag_outlined),
+            title: const Text('Report'),
+            onTap: () {
+              Navigator.pop(sheet);
+              showReportSheet(
+                context,
+                ref,
+                targetUid: m.senderId,
+                targetName: ref.read(displayNameProvider(m.senderId)),
+                conversationId: widget.conversationId,
+                messageId: m.id,
+              );
+            },
+          ),
+      ],
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/widgets/action_sheet.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
@@ -365,114 +366,104 @@ class _MemberTile extends ConsumerWidget {
     final repo = ref.read(conversationRepositoryProvider);
     final target = member.groupRole;
     final cid = conversation.id;
-    showModalBottomSheet<void>(
+    showActionSheet<void>(
       context: context,
-      showDragHandle: true,
-      builder: (sheet) {
+      children: (sheet) {
         void close() => Navigator.pop(sheet);
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.chat_bubble_outline),
-                title: Text('Message $name'),
-                onTap: () async {
-                  close();
-                  String? id;
-                  final ok = await _run(context, () async {
-                    id = await repo.openDirect(me: me, other: member.uid);
-                  });
-                  if (ok && context.mounted) context.push('/conversation/$id');
-                },
-              ),
-              if (GroupPolicy.canPromote(myRole, target))
-                ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_outlined),
-                  title: const Text('Make group admin'),
-                  onTap: () {
-                    close();
-                    _run(
-                      context,
-                      () => repo.setRole(
-                        cid,
-                        me: me,
-                        uid: member.uid,
-                        role: GroupRole.admin,
-                      ),
-                    );
-                  },
-                ),
-              if (GroupPolicy.canDemote(myRole, target))
-                ListTile(
-                  leading: const Icon(Icons.remove_moderator_outlined),
-                  title: const Text('Dismiss as admin'),
-                  onTap: () {
-                    close();
-                    _run(
-                      context,
-                      () => repo.setRole(
-                        cid,
-                        me: me,
-                        uid: member.uid,
-                        role: GroupRole.member,
-                      ),
-                    );
-                  },
-                ),
-              if (GroupPolicy.canTransferTo(myRole, target))
-                ListTile(
-                  leading: const Icon(Icons.workspace_premium_outlined),
-                  title: const Text('Make group owner'),
-                  onTap: () async {
-                    close();
-                    final ok = await _confirm(
-                      context,
-                      title: 'Make $name the owner?',
-                      body: 'You will become an admin. Only the new owner can undo this.',
-                      action: 'Make owner',
-                    );
-                    if (ok && context.mounted) {
-                      await _run(
-                        context,
-                        () =>
-                            repo.transferOwnership(cid, me: me, to: member.uid),
-                      );
-                    }
-                  },
-                ),
-              if (GroupPolicy.canRemove(myRole, target))
-                ListTile(
-                  leading: Icon(
-                    Icons.person_remove_outlined,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  title: Text(
-                    'Remove from group',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  onTap: () async {
-                    close();
-                    final ok = await _confirm(
-                      context,
-                      title: 'Remove $name?',
-                      body:
-                          '$name will no longer see new messages in this group.',
-                      action: 'Remove',
-                    );
-                    if (ok && context.mounted) {
-                      await _run(
-                        context,
-                        () => repo.removeMember(cid, me: me, uid: member.uid),
-                      );
-                    }
-                  },
-                ),
-            ],
+        return [
+          ListTile(
+            leading: const Icon(Icons.chat_bubble_outline),
+            title: Text('Message $name'),
+            onTap: () async {
+              close();
+              String? id;
+              final ok = await _run(context, () async {
+                id = await repo.openDirect(me: me, other: member.uid);
+              });
+              if (ok && context.mounted) context.push('/conversation/$id');
+            },
           ),
-        );
+          if (GroupPolicy.canPromote(myRole, target))
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: const Text('Make group admin'),
+              onTap: () {
+                close();
+                _run(
+                  context,
+                  () => repo.setRole(
+                    cid,
+                    me: me,
+                    uid: member.uid,
+                    role: GroupRole.admin,
+                  ),
+                );
+              },
+            ),
+          if (GroupPolicy.canDemote(myRole, target))
+            ListTile(
+              leading: const Icon(Icons.remove_moderator_outlined),
+              title: const Text('Dismiss as admin'),
+              onTap: () {
+                close();
+                _run(
+                  context,
+                  () => repo.setRole(
+                    cid,
+                    me: me,
+                    uid: member.uid,
+                    role: GroupRole.member,
+                  ),
+                );
+              },
+            ),
+          if (GroupPolicy.canTransferTo(myRole, target))
+            ListTile(
+              leading: const Icon(Icons.workspace_premium_outlined),
+              title: const Text('Make group owner'),
+              onTap: () async {
+                close();
+                final ok = await _confirm(
+                  context,
+                  title: 'Make $name the owner?',
+                  body: 'You will become an admin. Only the new owner can undo this.',
+                  action: 'Make owner',
+                );
+                if (ok && context.mounted) {
+                  await _run(
+                    context,
+                    () => repo.transferOwnership(cid, me: me, to: member.uid),
+                  );
+                }
+              },
+            ),
+          if (GroupPolicy.canRemove(myRole, target))
+            ListTile(
+              leading: Icon(
+                Icons.person_remove_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'Remove from group',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () async {
+                close();
+                final ok = await _confirm(
+                  context,
+                  title: 'Remove $name?',
+                  body: '$name will no longer see new messages in this group.',
+                  action: 'Remove',
+                );
+                if (ok && context.mounted) {
+                  await _run(
+                    context,
+                    () => repo.removeMember(cid, me: me, uid: member.uid),
+                  );
+                }
+              },
+            ),
+        ];
       },
     );
   }

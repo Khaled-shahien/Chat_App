@@ -39,7 +39,13 @@ const _channels = [
 /// Registers this device's FCM token, keeps it fresh, shows foreground pushes and routes
 /// taps to the right conversation.
 class PushService {
-  PushService(this._db, this._messaging, this._local);
+  PushService(
+    this._db,
+    this._messaging,
+    this._local, {
+    @visibleForTesting bool? supported,
+  }) : _supported =
+           supported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
   final FirebaseFirestore _db;
   final FirebaseMessaging _messaging;
@@ -56,7 +62,7 @@ class PushService {
   /// Conversation ids the user opened from a notification.
   Stream<String> get conversationTaps => _taps.stream;
 
-  bool get _supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  final bool _supported;
 
   Future<void> init() async {
     if (!_supported) return;
@@ -94,10 +100,22 @@ class PushService {
     final settings = await _messaging.requestPermission();
     if (settings.authorizationStatus == AuthorizationStatus.denied) return;
     _deviceId ??= await _loadDeviceId();
-    final token = await _messaging.getToken();
-    if (token != null) await _writeToken(token);
     await _tokenSub?.cancel();
+    // Listen first: a token that is not available yet arrives here later.
     _tokenSub = _messaging.onTokenRefresh.listen(_writeToken);
+    await _saveCurrentToken();
+  }
+
+  /// FCM cannot always give a token (no network, no Play services). The user
+  /// can still sign in and chat without one, so this is not an error.
+  Future<void> _saveCurrentToken() async {
+    final String? token;
+    try {
+      token = await _messaging.getToken();
+    } on FirebaseException {
+      return;
+    }
+    if (token != null) await _writeToken(token);
   }
 
   /// Called before sign-out so this device stops receiving the user's pushes.
@@ -120,8 +138,7 @@ class PushService {
     final uid = _uid;
     final deviceId = _deviceId;
     if (uid == null || deviceId == null) return;
-    final token = await _messaging.getToken();
-    if (token != null) await _writeToken(token);
+    await _saveCurrentToken();
   }
 
   Future<void> _writeToken(String token) async {
