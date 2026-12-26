@@ -432,7 +432,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String searchHelp(int count) {
-    return 'Search by whole words or the start of words, at least $count letters.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Search by whole words or the start of words, at least $count letters.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -780,7 +786,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String youCanAddUpTo(int count) {
-    return 'You can add up to $count people.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can add up to $count people.',
+      one: 'You can add 1 person.',
+    );
+    return '$_temp0';
   }
 
   @override

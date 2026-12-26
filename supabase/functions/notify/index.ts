@@ -22,6 +22,7 @@ import {
   buildContent,
   forEachLimited,
   isMuted,
+  mentionsOf,
   langOf,
   type Preview,
 } from '../_shared/notify_policy.ts';
@@ -66,8 +67,7 @@ Deno.serve(handle(async (req) => {
   const senderName = String(sender?.displayName ?? 'Someone');
   const isGroup = conv.type === 'group';
   const groupName = isGroup ? String(conv.name ?? '') : undefined;
-  // Only in groups: in a direct chat a mention would just be a way around a mute.
-  const mentions = isGroup && Array.isArray(message.mentions) ? message.mentions : [];
+  const mentions = mentionsOf(isGroup, message.mentions);
   const recipients = ((conv.memberIds ?? []) as string[]).filter((m) => m !== uid);
 
   let sent = 0;

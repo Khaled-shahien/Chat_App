@@ -352,7 +352,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sendLocationNote =>
-      'سيرى كل من في المحادثة هذه النقطة بالتحديد. تُرسل مرة واحدة ولا تتحدث.';
+      'سيرى كل من في المحادثة هذه النقطة بالتحديد. تُرسل مرة واحدة ولا تُحدَّث بعد ذلك.';
 
   @override
   String get locationOff => 'خدمة الموقع متوقفة على هذا الجهاز.';
@@ -430,7 +430,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String searchHelp(int count) {
-    return 'ابحث بكلمة كاملة أو ببدايتها، $count أحرف على الأقل.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ابحث بكلمة كاملة أو ببدايتها، بـ $count حرفًا على الأقل.',
+      few: 'ابحث بكلمة كاملة أو ببدايتها، بـ $count أحرف على الأقل.',
+      two: 'ابحث بكلمة كاملة أو ببدايتها، بحرفين على الأقل.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -720,7 +727,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get makeAdmin => 'تعيين مشرفًا';
+  String get makeAdmin => 'تعيين كمشرف';
 
   @override
   String get dismissAdmin => 'إلغاء الإشراف';
@@ -750,12 +757,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String removeBody(String name) {
-    return 'لن تظهر لـ $name رسائل هذه المجموعة الجديدة.';
+    return 'لن تظهر لـ $name الرسائل الجديدة في هذه المجموعة.';
   }
 
   @override
   String removeBodyLink(String name) {
-    return 'لن تظهر لـ $name رسائل هذه المجموعة الجديدة. سيُستبدل رابط الدعوة حتى لا يصلح القديم للعودة.';
+    return 'لن تظهر لـ $name الرسائل الجديدة في هذه المجموعة. سيُستبدل رابط الدعوة حتى لا يصلح القديم للعودة.';
   }
 
   @override
@@ -775,7 +782,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String youCanAddUpTo(int count) {
-    return 'يمكنك إضافة $count شخصًا كحد أقصى.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يمكنك إضافة $count شخص كحد أقصى.',
+      many: 'يمكنك إضافة $count شخصًا كحد أقصى.',
+      few: 'يمكنك إضافة $count أشخاص كحد أقصى.',
+      two: 'يمكنك إضافة شخصين كحد أقصى.',
+      one: 'يمكنك إضافة شخص واحد فقط.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1157,7 +1173,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String eventAdded(String actor, String target) {
-    return 'أضاف $actor $target';
+    return 'تمت إضافة $target بواسطة $actor';
   }
 
   @override
@@ -1188,7 +1204,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String eventRemoved(String actor, String target) {
-    return 'أزال $actor $target';
+    return 'تمت إزالة $target بواسطة $actor';
   }
 
   @override
@@ -1203,7 +1219,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String eventPromoted(String actor, String target) {
-    return 'عيّن $actor $target مشرفًا';
+    return 'تم تعيين $target مشرفًا بواسطة $actor';
   }
 
   @override
@@ -1336,11 +1352,11 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'لم تُرسل $count صورة لأن حجمها أكبر من 15 MB.',
-      many: 'لم تُرسل $count صورة لأن حجمها أكبر من 15 MB.',
-      few: 'لم تُرسل $count صور لأن حجمها أكبر من 15 MB.',
-      two: 'لم تُرسل صورتان لأن حجمهما أكبر من 15 MB.',
-      one: 'لم تُرسل صورة واحدة لأن حجمها أكبر من 15 MB.',
+      other: 'تعذّر إرسال $count صورة لأن حجمها أكبر من 15 MB.',
+      many: 'تعذّر إرسال $count صورة لأن حجمها أكبر من 15 MB.',
+      few: 'تعذّر إرسال $count صور لأن حجمها أكبر من 15 MB.',
+      two: 'تعذّر إرسال صورتين لأن حجمهما أكبر من 15 MB.',
+      one: 'تعذّر إرسال صورة واحدة لأن حجمها أكبر من 15 MB.',
     );
     return '$_temp0';
   }
@@ -1361,7 +1377,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String forwardPartly(int failed, int total) {
-    return 'تعذّرت إعادة التوجيه إلى $failed من $total محادثات.';
+    return 'تعذّرت إعادة التوجيه إلى بعض المحادثات ($failed من $total).';
   }
 
   @override

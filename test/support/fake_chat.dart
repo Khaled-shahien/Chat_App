@@ -92,10 +92,23 @@ class FakeChat {
       username: 'omar',
     ),
   });
+
+  /// Whose profile was asked for: each one is a read on the server.
+  final loadedProfiles = <String>{};
+
+  /// Someone called [name] with an account.
+  void addPerson(String uid, String name) => profiles.value = {
+    ...profiles.value,
+    uid: Profile(uid: uid, displayName: name, username: uid),
+  };
+
   final conversations = Live<Map<String, Conversation>>({});
   final members = Live<Map<String, List<MemberState>>>({});
   final messages = Live<Map<String, List<Message>>>({});
   final blocked = Live<Set<String>>({});
+
+  /// Ids of messages I deleted for me.
+  final hidden = Live<Set<String>>({});
   final typing = Live<Map<String, int>>({});
   final presence = Live<Map<String, Presence>>({});
 
@@ -230,7 +243,7 @@ class FakeChat {
     conversationRepositoryProvider.overrideWithValue(conversationRepo),
     messageRepositoryProvider.overrideWithValue(messageRepo),
     readReceiptsRepositoryProvider.overrideWithValue(_Receipts()),
-    hiddenRepositoryProvider.overrideWithValue(_Hidden()),
+    hiddenRepositoryProvider.overrideWithValue(_Hidden(this)),
     starRepositoryProvider.overrideWithValue(_Stars()),
     safetyRepositoryProvider.overrideWithValue(_Safety(this)),
     presenceRepositoryProvider.overrideWithValue(_Presence(this)),
@@ -326,7 +339,11 @@ class _Profiles implements ProfileRepository {
   final FakeChat c;
 
   @override
-  Stream<Profile?> watch(String uid) => c.profiles.map((v) => v[uid]);
+  Stream<Profile?> watch(String uid) {
+    c.loadedProfiles.add(uid);
+    return c.profiles.map((v) => v[uid]);
+  }
+
   @override
   Future<Profile?> get(String uid) async => c.profiles.value[uid];
   @override
@@ -483,9 +500,12 @@ class _Receipts implements ReadReceiptsRepository {
 }
 
 class _Hidden implements HiddenRepository {
+  _Hidden(this.c);
+  final FakeChat c;
+
   @override
   Stream<Set<String>> watchIn(String uid, String conversationId) =>
-      Live(const <String>{}).map((v) => v);
+      c.hidden.map((v) => v);
   @override
   Stream<Set<String>> watchAll(String uid) =>
       Live(const <String>{}).map((v) => v);

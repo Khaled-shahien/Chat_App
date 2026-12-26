@@ -10,6 +10,10 @@ void main() {
     expect(query('Hi @Sara A'), 'Sara A');
     expect(query('مرحبا @سا'), 'سا');
     expect(query('(@om'), 'om');
+    // Written together with the name in Arabic: "and Sara", "to Sara".
+    expect(query('عمر و@سا'), 'سا');
+    expect(query('ل@سا'), 'سا');
+    expect(query('اكتب@سا'), isNull);
     expect(query('me@example'), isNull);
     expect(query('Hi @ there'), isNull);
     expect(query('Hi @sa\nnext line'), isNull);
@@ -36,10 +40,20 @@ void main() {
     const picked = {'s': 'Sara', 'a': 'Sara Ali', 'o': 'Omar', 'm': 'منى'};
     List<String> sent(String text) => MentionPolicy.stillIn(text, picked);
     expect(sent('@Sara come here'), ['s']);
+    // Picked "Sara" first, took it out, and picked "Sara Ali".
+    expect(sent('@Sara Ali come here'), ['a']);
+    expect(sent('@Sara and @Sara Ali'), ['s', 'a']);
     expect(sent('@Omar, @منى!'), ['o', 'm']);
+    expect(sent('شكرًا ل@منى'), ['m']);
     expect(sent('@Omarion'), isEmpty);
     expect(sent('mail me@Omar'), isEmpty);
     expect(sent(''), isEmpty);
+  });
+
+  test('of two people with one name, the last one picked is meant', () {
+    const picked = {'s1': 'Sara', 's2': 'Sara'};
+    expect(MentionPolicy.stillIn('Hi @Sara', picked), ['s2']);
+    expect(MentionPolicy.stillIn('Hi @Sara and @Sara', picked), ['s1', 's2']);
   });
 
   test('no more people than the rules accept', () {

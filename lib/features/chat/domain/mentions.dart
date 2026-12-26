@@ -11,7 +11,7 @@ abstract final class MentionPolicy {
   static ({int start, String query})? typing(String text, int cursor) {
     if (cursor <= 0 || cursor > text.length) return null;
     final start = text.lastIndexOf('@', cursor - 1);
-    if (start < 0 || (start > 0 && !_isSpace(text[start - 1]))) return null;
+    if (start < 0 || !_startsWord(text, start)) return null;
     final query = text.substring(start + 1, cursor);
     if (query.length > 40 || query.contains('\n') || query.startsWith(' ')) {
       return null;
@@ -29,11 +29,24 @@ abstract final class MentionPolicy {
         (username?.toLowerCase().startsWith(q) ?? false);
   }
 
-  /// The people of [picked] (uid to name) who are still named in [text].
-  static List<String> stillIn(String text, Map<String, String> picked) => [
-    for (final e in picked.entries)
-      if (split(text, [e.value]).any((p) => p.mention)) e.key,
-  ].take(maxPerMessage).toList();
+  /// The people of [picked] (uid to name, in the order they were picked) who are still named
+  /// in [text]. "@Sara Ali" does not name "Sara"; of two people with the same name, the one
+  /// picked last counts first.
+  static List<String> stillIn(String text, Map<String, String> picked) {
+    final times = <String, int>{};
+    for (final p in split(text, picked.values)) {
+      if (p.mention) times.update(p.text, (n) => n + 1, ifAbsent: () => 1);
+    }
+    final named = <String>[];
+    for (final MapEntry(key: uid, value: name)
+        in picked.entries.toList().reversed) {
+      final left = times['@$name'] ?? 0;
+      if (left == 0) continue;
+      times['@$name'] = left - 1;
+      named.add(uid);
+    }
+    return named.reversed.take(maxPerMessage).toList();
+  }
 
   /// Cuts [text] into plain parts and `@Name` parts for each of [names].
   static List<({String text, bool mention})> split(
@@ -51,7 +64,7 @@ abstract final class MentionPolicy {
     final parts = <({String text, bool mention})>[];
     var at = 0;
     for (final m in pattern.allMatches(text)) {
-      if (m.start > 0 && !_isSpace(text[m.start - 1])) continue;
+      if (!_startsWord(text, m.start)) continue;
       if (m.start > at) {
         parts.add((text: text.substring(at, m.start), mention: false));
       }
@@ -61,6 +74,13 @@ abstract final class MentionPolicy {
     if (at < text.length) parts.add((text: text.substring(at), mention: false));
     return parts;
   }
+
+  /// Whether the "@" at [at] begins a word. In Arabic it may follow a letter that is written
+  /// together with the name: "و@سارة", "ل@سارة".
+  static bool _startsWord(String text, int at) =>
+      at == 0 ||
+      _isSpace(text[at - 1]) ||
+      ('وفبلك'.contains(text[at - 1]) && (at == 1 || _isSpace(text[at - 2])));
 
   static bool _isSpace(String c) => c.trim().isEmpty || '([{"\'،,'.contains(c);
 }

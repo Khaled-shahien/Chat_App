@@ -425,7 +425,9 @@ class _ReplyPreview extends StatelessWidget {
               ),
             ),
           Text(
-            placeholder ?? text ?? reply.preview,
+            placeholder ??
+                text ??
+                context.l10n.storedPreview(null, reply.preview),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: placeholder != null

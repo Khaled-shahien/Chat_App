@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:chat/app/router.dart';
 import 'package:chat/features/chat/data/draft_store.dart';
 import 'package:chat/features/chat/domain/drafts.dart';
-import 'package:chat/features/chat/presentation/drafts_provider.dart';
+import 'package:chat/features/chat/domain/message.dart';
+import 'package:chat/features/chat/presentation/mention_suggestions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,14 +74,25 @@ void main() {
     testWidgets('signing out removes them from the phone', (tester) async {
       final chat = FakeChat();
       final id = chat.addDirect('sara');
-      final container = await pumpChatApp(
+      final app = await pumpChatApp(
         tester,
         chat,
-        saved: {'drafts.me': '{"$id":{"text":"Secret"}}'},
+        saved: {
+          'drafts.me': '{"$id":{"text":"Secret"}}',
+          'drafts.sara': '{"$id":{"text":"Of Sara"}}',
+        },
       );
       expect(find.text('Draft: Secret'), findsOneWidget);
-      await container.read(draftsProvider.notifier).forgetAll();
+      expect(find.textContaining('Of Sara'), findsNothing);
+      unawaited(app.read(routerProvider).push('/settings'));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('settingsSignOut')));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('confirmSignOut')));
+      await settle(tester);
       expect(await DraftStore.load('me'), isEmpty);
+      // Another account on this phone keeps its own.
+      expect(await DraftStore.load('sara'), hasLength(1));
     });
 
     test('damaged drafts are left out', () async {
@@ -132,6 +146,50 @@ void main() {
       expect(chat.messageRepo.mentions.single, isEmpty);
     });
 
+    testWidgets('"@" loads the first people only, and a name everybody', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      final many = {for (var i = 0; i < 60; i++) 'u$i': 'member'};
+      for (final uid in many.keys) {
+        chat.addPerson(uid, 'Person $uid');
+      }
+      final id = chat.addGroup(roles: {'me': 'owner', ...many});
+      chat.receive(id, 'u59', 'Hello');
+      await pumpChatApp(tester, chat, location: Routes.conversation(id));
+      int loaded() =>
+          chat.loadedProfiles.intersection(many.keys.toSet()).length;
+      await tester.enterText(find.byKey(composer), '@');
+      await settle(tester);
+      expect(loaded(), MentionSuggestions.atFirst);
+      // Whoever wrote last is offered first.
+      expect(find.byKey(const Key('mention_u59')), findsOneWidget);
+      await tester.enterText(find.byKey(composer), '@u4');
+      await settle(tester);
+      expect(loaded(), many.length);
+    });
+
+    testWidgets('a uid of someone outside the group is not loaded', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      final id = chat.addGroup();
+      chat.put(
+        id,
+        Message(
+          id: 'x',
+          senderId: 'omar',
+          type: MessageType.text,
+          text: 'Hi',
+          mentions: const ['sara', 'stranger'],
+          createdAt: DateTime.now(),
+        ),
+      );
+      await pumpChatApp(tester, chat, location: Routes.conversation(id));
+      expect(chat.loadedProfiles, contains('sara'));
+      expect(chat.loadedProfiles, isNot(contains('stranger')));
+    });
+
     testWidgets('a direct chat has nobody to mention', (tester) async {
       final chat = FakeChat();
       final id = chat.addDirect('sara');
@@ -166,5 +224,21 @@ void main() {
     await settle(tester);
     expect(find.text('Hello?'), findsOneWidget);
     expect(find.byKey(const Key('toNewest')), findsNothing);
+  });
+
+  testWidgets('a newest message I deleted for me is not counted as new', (
+    tester,
+  ) async {
+    final chat = FakeChat();
+    final id = chat.addDirect(
+      'sara',
+      texts: [for (var i = 0; i < 40; i++) 'Message $i'],
+    );
+    chat.hidden.value = {chat.messages.value[id]!.first.id};
+    await pumpChatApp(tester, chat, location: Routes.conversation(id));
+    expect(find.text('Message 39'), findsNothing);
+    await tester.drag(find.text('Message 35'), const Offset(0, 1200));
+    await settle(tester);
+    expect(find.byTooltip('Go to the newest message'), findsOneWidget);
   });
 }

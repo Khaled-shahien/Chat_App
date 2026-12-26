@@ -881,7 +881,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchHelp.
   ///
   /// In en, this message translates to:
-  /// **'Search by whole words or the start of words, at least {count} letters.'**
+  /// **'{count, plural, other{Search by whole words or the start of words, at least {count} letters.}}'**
   String searchHelp(int count);
 
   /// No description provided for @noMessagesFound.
@@ -1493,7 +1493,7 @@ abstract class AppLocalizations {
   /// No description provided for @youCanAddUpTo.
   ///
   /// In en, this message translates to:
-  /// **'You can add up to {count} people.'**
+  /// **'{count, plural, =1{You can add 1 person.} other{You can add up to {count} people.}}'**
   String youCanAddUpTo(int count);
 
   /// No description provided for @removeName.

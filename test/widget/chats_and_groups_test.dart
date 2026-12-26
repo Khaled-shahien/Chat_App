@@ -13,12 +13,22 @@ void main() {
     testWidgets('are offered for a new chat, the most recent first', (
       tester,
     ) async {
-      final chat = FakeChat()..blocked.value = {'layla'};
-      chat.addGroup(roles: {'me': 'owner', 'sara': 'member', 'omar': 'member'});
-      chat.addDirect('layla');
+      final chat = FakeChat()
+        ..addPerson('youssef', 'Youssef Hany')
+        ..addPerson('layla', 'Layla')
+        ..blocked.value = {'layla'};
+      chat
+        ..addGroup(roles: {'me': 'owner', 'sara': 'member', 'omar': 'member'})
+        ..addDirect('youssef')
+        ..addDirect('layla');
       await pumpChatApp(tester, chat, location: Routes.newChat);
       expect(find.text('People you know'), findsOne);
       expect(find.byKey(const Key('person_sara')), findsOne);
+      // Who I write to directly comes before the members of a group.
+      expect(
+        tester.getTopLeft(find.byKey(const Key('person_youssef'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('person_sara'))).dy),
+      );
       expect(find.byKey(const Key('person_me')), findsNothing);
       expect(find.byKey(const Key('person_layla')), findsNothing);
 

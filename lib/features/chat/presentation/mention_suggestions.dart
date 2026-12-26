@@ -17,13 +17,20 @@ class MentionSuggestions extends ConsumerWidget {
   });
 
   final String query;
+
+  /// Who to offer, the likeliest first. Every one is a profile to load, so until two letters
+  /// are typed only the first [atFirst] are.
   final List<String> uids;
+  static const atFirst = 20;
   final void Function(String uid, String name) onPick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final people =
-        [for (final uid in uids) ?ref.watch(profileProvider(uid)).value]
+        [
+              for (final uid in query.length < 2 ? uids.take(atFirst) : uids)
+                ?ref.watch(profileProvider(uid)).value,
+            ]
             .where(
               (p) => MentionPolicy.matches(
                 query,
@@ -31,8 +38,7 @@ class MentionSuggestions extends ConsumerWidget {
                 username: p.username,
               ),
             )
-            .toList()
-          ..sort((a, b) => a.displayName.compareTo(b.displayName));
+            .toList();
     if (people.isEmpty) return const SizedBox.shrink();
     return Semantics(
       container: true,

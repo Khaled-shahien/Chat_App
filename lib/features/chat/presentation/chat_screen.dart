@@ -223,10 +223,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   /// Messages from others that came after I scrolled away.
-  int _newSince(List<Message> messages, String me) => messages
-      .takeWhile((m) => m.id != _newestWhenLeft)
-      .where((m) => m.senderId != me && m.type != MessageType.system)
-      .length;
+  int _newSince(String me) =>
+      (ref.watch(chatMessagesProvider(widget.conversationId)).value ??
+              const <Message>[])
+          .takeWhile((m) => m.id != _newestWhenLeft)
+          .where((m) => m.senderId != me && m.type != MessageType.system)
+          .length;
+
+  /// The [members] that "@" offers: whoever wrote last comes first.
+  List<String> _mentionable({
+    required Iterable<String> members,
+    required List<Message> messages,
+    required Set<String> not,
+  }) {
+    final all = members.toSet().difference(not);
+    return {
+      for (final m in messages)
+        if (all.contains(m.senderId)) m.senderId,
+      ...all,
+    }.toList();
+  }
 
   void _toNewest() {
     if (!_scroll.hasClients) return;
@@ -1284,7 +1300,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   mentionNames: [
                                     if (isGroup)
                                       for (final uid in m.mentions)
-                                        ref.watch(displayNameProvider(uid)),
+                                        // Anyone could write any uid there.
+                                        if (conversation?.memberIds.contains(
+                                              uid,
+                                            ) ??
+                                            false)
+                                          ref.watch(displayNameProvider(uid)),
                                   ],
                                   myName: m.mentions.contains(me)
                                       ? ref.watch(displayNameProvider(me))
@@ -1328,7 +1349,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     end: 12,
                     bottom: 12,
                     child: _ToNewest(
-                      count: _newSince(messages.value ?? const [], me),
+                      count: _newSince(me),
                       onPressed: _toNewest,
                     ),
                   ),
@@ -1365,12 +1386,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               onMic: () => setState(() => _recording = true),
               onChanged: typingSender?.onTextChanged,
               mentionable: isGroup
-                  ? [
-                      for (final m in members)
-                        if (m.uid != me && !blockedNow.contains(m.uid)) m.uid,
-                    ]
+                  ? _mentionable(
+                      members: members.map((m) => m.uid),
+                      messages: messages.value ?? const [],
+                      not: {me, ...blockedNow},
+                    )
                   : const [],
-              onMention: (uid, name) => _picked[uid] = name,
+              onMention: (uid, name) => _picked
+                ..remove(uid)
+                ..[uid] = name,
             )
           else if (iBlocked)
             _ClosedComposer(

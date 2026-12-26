@@ -191,15 +191,18 @@ extension AppTexts on AppLocalizations {
   ///
   /// The stored ones are written once for everybody, in English. Only the words the app itself
   /// put there are translated: what a person typed (a text, a caption, a file name) stays.
+  /// [type] is null for a quote, which does not keep it.
   String storedPreview(MessageType? type, String preview) => switch (type) {
     _ when preview == MessagePolicy.deletedText => deletedMessage,
-    MessageType.image when preview == MediaPolicy.previewFor(null) =>
-      '📷 $photo',
-    MessageType.voice when preview.startsWith(MediaPolicy.voicePreview(null)) =>
+    MessageType.image ||
+    null when preview == MediaPolicy.previewFor(null) => '📷 $photo',
+    MessageType.voice || null
+        when preview.startsWith(MediaPolicy.voicePreview(null)) =>
       '🎤 $voiceMessage${preview.substring(MediaPolicy.voicePreview(null).length)}',
-    MessageType.file when preview == MediaPolicy.documentPreview(null) =>
-      '📄 $document',
+    MessageType.file ||
+    null when preview == MediaPolicy.documentPreview(null) => '📄 $document',
     MessageType.location => '📍 $location',
+    null when preview == LocationPolicy.preview => '📍 $location',
     _ => written(preview),
   };
 

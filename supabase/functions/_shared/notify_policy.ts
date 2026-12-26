@@ -32,6 +32,14 @@ export function langOf(locale: unknown): Lang {
   return typeof locale === 'string' && /^ar([_-]|$)/i.test(locale) ? 'ar' : 'en';
 }
 
+/**
+ * Who a message names. Only in groups: in a direct chat a mention would just be a way around
+ * a mute.
+ */
+export function mentionsOf(isGroup: boolean, stored: unknown): unknown[] {
+  return isGroup && Array.isArray(stored) ? stored : [];
+}
+
 /** Builds the visible notification text according to the recipient's privacy choice. */
 export function buildContent(opts: {
   preview: Preview;

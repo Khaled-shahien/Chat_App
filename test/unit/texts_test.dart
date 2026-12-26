@@ -65,6 +65,9 @@ void main() {
       ar.storedPreview(MessageType.text, 'This message was deleted'),
       ar.deletedMessage,
     );
+    // A quote does not keep the type.
+    expect(ar.storedPreview(null, '📷 Photo'), '📷 ${ar.photo}');
+    expect(ar.storedPreview(null, '📍 Location'), '📍 ${ar.location}');
     // What a person wrote stays as it is, in its own direction.
     expect(ar.storedPreview(MessageType.text, 'Photo'), ltr('Photo'));
     expect(

@@ -193,7 +193,7 @@
   "deliveredTo": "Delivered to",
   "notDelivered": "Not delivered yet",
   "deliveredNote": "Delivered means it reached their app while the app was open.",
-  "searchHelp": "Search by whole words or the start of words, at least {count} letters.",
+  "searchHelp": "{count, plural, other{Search by whole words or the start of words, at least {count} letters.}}",
   "@searchHelp": {
     "placeholders": {
       "count": {
@@ -413,7 +413,7 @@
   "choosePhoto": "Choose photo",
   "removePhoto": "Remove photo",
   "changeGroupPhoto": "Change group photo",
-  "youCanAddUpTo": "You can add up to {count} people.",
+  "youCanAddUpTo": "{count, plural, =1{You can add 1 person.} other{You can add up to {count} people.}}",
   "@youCanAddUpTo": {
     "placeholders": {
       "count": {

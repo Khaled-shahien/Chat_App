@@ -12,7 +12,7 @@ import {
   profilePhotoOwner,
   stalePhotoPaths,
 } from './media_policy.ts';
-import { buildContent, forEachLimited, isMuted, langOf } from './notify_policy.ts';
+import { buildContent, forEachLimited, isMuted, langOf, mentionsOf } from './notify_policy.ts';
 import { previewFor, validInviteCode } from './invite_policy.ts';
 
 test('size limits per content type', () => {
@@ -181,4 +181,11 @@ test('upload urls overwrite only until the message is sent', () => {
   assert.ok(mayUploadFor(null));
   assert.ok(!mayUploadFor({ senderId: 'u1', type: 'image' }));
   assert.ok(!mayUploadFor({}));
+});
+
+Deno.test('a mention counts only in a group, and only as a list', () => {
+  assert.deepEqual(mentionsOf(true, ['a', 'b']), ['a', 'b']);
+  assert.deepEqual(mentionsOf(false, ['a']), []);
+  assert.deepEqual(mentionsOf(true, 'abc'), []);
+  assert.deepEqual(mentionsOf(true, undefined), []);
 });
