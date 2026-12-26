@@ -71,6 +71,7 @@ class PushService {
 
   Future<void> init() async {
     if (!_supported) return;
+    unawaited(finishSignOut());
     await _local.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(_statusBarIcon),
@@ -114,12 +115,18 @@ class PushService {
     final settings = await _messaging.requestPermission();
     if (settings.authorizationStatus == AuthorizationStatus.denied) return;
     _deviceId ??= await _loadDeviceId();
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_staleTokenKey) ?? false) await _dropToken(prefs);
     await _tokenSub?.cancel();
     // Listen first: a token that is not available yet arrives here later.
     _tokenSub = _messaging.onTokenRefresh.listen(_writeToken);
-    await _saveCurrentToken();
+    // Never save a token that the account before this one still has on the server.
+    if (await _dropStaleToken()) await _saveCurrentToken();
+  }
+
+  /// Ends a sign-out that could not reach the server: until its token is dropped, this phone
+  /// keeps getting the old account's messages. Called when the app starts and comes back.
+  Future<void> finishSignOut() async {
+    if (!_supported || !await _tokenIsStale()) return;
+    if (await _dropStaleToken() && _uid != null) await _saveCurrentToken();
   }
 
   /// FCM cannot always give a token (no network, no Play services). The user
@@ -153,18 +160,25 @@ class PushService {
           .doc('users/$uid/devices/$deviceId')
           .delete()
           .catchError((Object _) {}),
-      _dropToken(prefs),
+      _dropStaleToken(),
     ]);
   }
 
   static const _staleTokenKey = 'push_token_of_signed_out_account';
 
-  Future<void> _dropToken(SharedPreferences prefs) async {
+  Future<bool> _tokenIsStale() async =>
+      (await SharedPreferences.getInstance()).getBool(_staleTokenKey) ?? false;
+
+  /// True when no token of a signed-out account is left on this device.
+  Future<bool> _dropStaleToken() async {
+    if (!await _tokenIsStale()) return true;
     try {
       await _messaging.deleteToken();
-      await prefs.remove(_staleTokenKey);
+      await (await SharedPreferences.getInstance()).remove(_staleTokenKey);
+      return true;
     } catch (_) {
-      // Offline or no Play services: tried again by the next [register].
+      // Offline or no Play services: tried again by [finishSignOut].
+      return false;
     }
   }
 
@@ -184,6 +198,8 @@ class PushService {
         .set({
           'fcmToken': token,
           'platform': Platform.isAndroid ? 'android' : 'ios',
+          // The server says its own words ("Photo", "New message") in this language.
+          'locale': PlatformDispatcher.instance.locale.toLanguageTag(),
           // Clears what older versions of the app may have left there.
           'activeConversationId': null,
           'updatedAt': FieldValue.serverTimestamp(),

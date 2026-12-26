@@ -33,8 +33,9 @@ class RtdbPresenceRepository implements PresenceRepository {
   StreamSubscription<DatabaseEvent>? _connSub;
   final _typingArmed = <String>{};
 
-  DatabaseReference get _session => _db.ref('status/$_uid/sessions/$_sid');
-  DatabaseReference get _lastSeen => _db.ref('lastSeen/$_uid');
+  DatabaseReference _session(String uid) =>
+      _db.ref('status/$uid/sessions/$_sid');
+  DatabaseReference _lastSeen(String uid) => _db.ref('lastSeen/$uid');
 
   @override
   Future<void> connect(String uid) async {
@@ -49,11 +50,14 @@ class RtdbPresenceRepository implements PresenceRepository {
   }
 
   Future<void> _attach() async {
-    if (_uid == null) return;
+    final uid = _uid;
+    if (uid == null) return;
     try {
-      await _session.onDisconnect().remove();
-      await _lastSeen.onDisconnect().set(ServerValue.timestamp);
-      await _session.set({
+      await _session(uid).onDisconnect().remove();
+      await _lastSeen(uid).onDisconnect().set(ServerValue.timestamp);
+      // Signed out while waiting: this session must not come back online.
+      if (_uid != uid) return;
+      await _session(uid).set({
         'connectedAt': ServerValue.timestamp,
         'platform': defaultTargetPlatform.name,
       });
@@ -62,13 +66,16 @@ class RtdbPresenceRepository implements PresenceRepository {
     }
   }
 
-  Future<void> _detach() async {
-    if (_uid == null) return;
+  /// All at once: the server applies writes in the order they were made, so nothing written
+  /// after this call (signing in again) can be undone by it.
+  Future<void> _detach(String uid) async {
     try {
-      await _session.onDisconnect().cancel();
-      await _lastSeen.onDisconnect().cancel();
-      await _session.remove();
-      await _lastSeen.set(ServerValue.timestamp);
+      await Future.wait([
+        _session(uid).onDisconnect().cancel(),
+        _lastSeen(uid).onDisconnect().cancel(),
+        _session(uid).remove(),
+        _lastSeen(uid).set(ServerValue.timestamp),
+      ]);
     } catch (_) {
       // Offline: the server-side onDisconnect handlers (if still armed) do the same.
     }
@@ -79,21 +86,28 @@ class RtdbPresenceRepository implements PresenceRepository {
     if (_active == active) return;
     _active = active;
     if (!_connected) return;
-    await (active ? _attach() : _detach());
+    final uid = _uid;
+    if (uid == null) return;
+    await (active ? _attach() : _detach(uid));
   }
 
   @override
   Future<void> disconnect() async {
-    await _connSub?.cancel();
-    _connSub = null;
-    if (_uid != null) {
-      for (final key in _typingArmed) {
-        await _db.ref('typing/$key/$_uid').remove().catchError((Object _) {});
-      }
-      await _detach();
-    }
-    _typingArmed.clear();
+    final uid = _uid;
+    final conn = _connSub;
+    final typing = {..._typingArmed};
+    // Cleared before the first wait: without a connection the server answers only later, and
+    // somebody may have signed in again by then.
     _uid = null;
+    _connSub = null;
+    _typingArmed.clear();
+    unawaited(conn?.cancel());
+    if (uid == null) return;
+    await Future.wait([
+      for (final key in typing)
+        _db.ref('typing/$key/$uid').remove().catchError((Object _) {}),
+      _detach(uid),
+    ]);
   }
 
   @override

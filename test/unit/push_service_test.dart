@@ -56,6 +56,8 @@ class _Messaging extends Fake implements FirebaseMessaging {
   Future<void> deleteToken() async {
     if (dropError != null) throw dropError!;
     dropped++;
+    // Like the real one: the next token is a new one.
+    token = 'fresh-$dropped';
   }
 
   @override
@@ -136,12 +138,23 @@ void main() {
       expect(messaging.dropped, 1);
     });
 
-    test('without a connection still drops the token', () async {
+    test('without a connection, the token is dropped when the app is opened '
+        'with one', () async {
       messaging.token = 'token-1';
       await service.register('me');
       _Doc.offline = true;
+      messaging.dropError = Exception('offline');
       unawaited(service.unregister());
       await pumpEventQueue();
+      await service.finishSignOut();
+      expect(messaging.dropped, 0);
+
+      messaging.dropError = null;
+      // Started again, still signed out.
+      final next = PushService(db, messaging, _Local(), supported: true);
+      await next.finishSignOut();
+      expect(messaging.dropped, 1);
+      await next.finishSignOut();
       expect(messaging.dropped, 1);
     });
 
@@ -154,10 +167,14 @@ void main() {
       await service.unregister();
       expect(messaging.dropped, 0);
 
-      messaging.dropError = null;
+      // Still no luck: the old token must not be saved for the next account.
       await service.register('other');
+      expect(db.writes.where((w) => w.$1.contains('/other/')), isEmpty);
+
+      messaging.dropError = null;
+      await service.finishSignOut();
       expect(messaging.dropped, 1);
-      expect(db.writes.last, ('users/other/devices/phone', 'token-1'));
+      expect(db.writes.last, ('users/other/devices/phone', 'fresh-1'));
       await service.register('other');
       expect(messaging.dropped, 1);
     });

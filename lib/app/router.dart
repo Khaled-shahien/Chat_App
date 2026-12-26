@@ -9,6 +9,7 @@ import '../core/widgets/try_again.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
+import '../features/auth/presentation/sign_out.dart';
 import '../features/chat/presentation/chat_screen.dart';
 import '../features/chat/presentation/starred_screen.dart';
 import '../features/conversations/presentation/conversations_screen.dart';
@@ -248,7 +249,7 @@ class _SplashState extends ConsumerState<_Splash> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => ref.read(authRepositoryProvider).signOut(),
+                    onPressed: () => signOut(ref),
                     child: const Text('Sign out'),
                   ),
                   const SizedBox(height: 16),

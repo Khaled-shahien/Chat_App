@@ -150,6 +150,25 @@ class FakeChat {
     return id;
   }
 
+  /// Another admin changes the invite link of a group.
+  void setInviteCode(String id, String code) {
+    final c = conversations.value[id]!;
+    conversations.value = {
+      ...conversations.value,
+      id: Conversation(
+        id: id,
+        type: c.type,
+        memberIds: c.memberIds,
+        typingKey: c.typingKey,
+        name: c.name,
+        ownerId: c.ownerId,
+        permissions: c.permissions,
+        inviteCode: code,
+        lastActivityAt: c.lastActivityAt,
+      ),
+    };
+  }
+
   void _add(Conversation c, Map<String, String> roles) {
     messages.value = {...messages.value, c.id: const []};
     members.value = {
@@ -517,6 +536,7 @@ class _Push implements PushService {
 
   /// Signing out without a connection: the server never answers.
   bool hangs = false;
+  int unregistered = 0;
 
   @override
   Stream<String> get conversationTaps => taps.stream;
@@ -525,8 +545,13 @@ class _Push implements PushService {
   @override
   Future<void> register(String uid) async {}
   @override
-  Future<void> unregister() =>
-      hangs ? Completer<void>().future : Future.value();
+  Future<void> unregister() {
+    unregistered++;
+    return hangs ? Completer<void>().future : Future.value();
+  }
+
+  @override
+  Future<void> finishSignOut() async {}
   @override
   void setActiveConversation(String? conversationId) {}
   @override
