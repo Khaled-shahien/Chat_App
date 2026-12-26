@@ -78,6 +78,25 @@ void main() {
       expect(chat.messageRepo.edits, ['Meet at 6']);
       expect(typed(tester), 'A long draft');
     });
+
+    testWidgets('so does the message I was answering', (tester) async {
+      final chat = FakeChat();
+      final id = chat.addDirect('sara');
+      chat.receive(id, 'me', 'Meet at 5');
+      chat.receive(id, 'sara', 'Where?');
+      await pumpChatApp(tester, chat, location: Routes.conversation(id));
+
+      await tester.longPress(find.text('Where?'));
+      await settle(tester);
+      await tester.tap(find.text('Reply'));
+      await settle(tester);
+      expect(find.byTooltip('Cancel reply'), findsOneWidget);
+      await startEdit(tester, 'Meet at 5');
+      expect(find.byTooltip('Cancel reply'), findsNothing);
+      await tester.tap(find.byTooltip('Cancel edit'));
+      await settle(tester);
+      expect(find.byTooltip('Cancel reply'), findsOneWidget);
+    });
   });
 
   testWidgets(

@@ -58,7 +58,7 @@ class Attachment {
     durationMs: intOf(m['durationMs']),
     waveform: [
       for (final v in listOf(m['waveform']))
-        if (v is num) v.toInt().clamp(0, 100),
+        if (v is num && v.isFinite) v.toInt().clamp(0, 100),
     ],
   );
 

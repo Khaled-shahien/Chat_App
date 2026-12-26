@@ -76,6 +76,30 @@ void main() {
     expect(m.event!.target, isNull);
   });
 
+  test('numbers that are not numbers are left out everywhere', () {
+    for (final bad in [double.nan, double.infinity, -double.infinity]) {
+      final m = FirestoreMessageRepository.fromData('m1', {
+        'senderId': 'a',
+        'type': 'voice',
+        'attachments': [
+          {
+            'storagePath': 'c/m1/voice.m4a',
+            'mime': 'audio/mp4',
+            'size': bad,
+            'width': bad,
+            'height': bad,
+            'durationMs': bad,
+            'waveform': [10, bad, 20],
+          },
+        ],
+        'location': {'lat': bad, 'lng': 1, 'accuracy': bad},
+      });
+      expect(m.attachments.single.waveform, [10, 20], reason: '$bad');
+      expect(m.attachments.single.durationMs, isNull, reason: '$bad');
+      expect(m.location, isNull, reason: '$bad');
+    }
+  });
+
   test('a good message keeps every field', () {
     final at = DateTime.utc(2026, 12, 26, 10);
     final m = FirestoreMessageRepository.fromData('m1', {

@@ -70,6 +70,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   /// What I was writing when the edit began; it comes back when the edit ends.
   TextEditingValue _beforeEdit = TextEditingValue.empty;
+  ReplyRef? _replyBeforeEdit;
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
 
@@ -155,7 +156,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   void _startEdit(Message m) {
-    if (_editing == null) _beforeEdit = _input.value;
+    if (_editing == null) {
+      _beforeEdit = _input.value;
+      _replyBeforeEdit = _replyTo;
+    }
     setState(() {
       _editing = m;
       _replyTo = null;
@@ -170,7 +174,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   void _endEdit() {
     _input.value = _beforeEdit;
     _beforeEdit = TextEditingValue.empty;
-    setState(() => _editing = null);
+    setState(() {
+      _editing = null;
+      _replyTo = _replyBeforeEdit;
+      _replyBeforeEdit = null;
+    });
   }
 
   void _saveEdit() {
@@ -421,8 +429,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .read(conversationProvider(widget.conversationId))
         .value
         ?.lastMessage;
-    if (_replyTo?.messageId == m.id) setState(() => _replyTo = null);
     if (_editing?.id == m.id) _endEdit();
+    if (_replyTo?.messageId == m.id) setState(() => _replyTo = null);
     try {
       await ref
           .read(chatSenderProvider)
