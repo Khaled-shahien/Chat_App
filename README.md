@@ -39,7 +39,7 @@ chats are its example data. No real conversations are shown.
 
 | Chats | Direct chat | Group chat | Arabic |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/01-chats.png" width="200" alt="Chat list with unread counts, a pinned chat and a draft"> | <img src="docs/screenshots/02-direct-chat.png" width="200" alt="Direct chat with a quoted reply, a reaction, a photo and read ticks"> | <img src="docs/screenshots/03-group-chat.png" width="200" alt="Group chat with sender names, a shared location and the list for mentioning someone"> | <img src="docs/screenshots/04-arabic.png" width="200" alt="The same group chat in Arabic, laid out from right to left"> |
+| <img src="docs/screenshots/01-chats.png" width="200" alt="Chat list with unread counts, a pinned chat and a draft"> | <img src="docs/screenshots/02-direct-chat.png" width="200" alt="Direct chat with a quoted reply, a reaction, a photo and read ticks"> | <img src="docs/screenshots/03-group-chat.png" width="200" alt="Group chat with sender names, a shared location and two mentions"> | <img src="docs/screenshots/04-arabic.png" width="200" alt="The same group chat in Arabic, laid out from right to left"> |
 
 | Message actions | Group info | Dark theme | Settings |
 |:---:|:---:|:---:|:---:|
@@ -107,7 +107,7 @@ chats are its example data. No real conversations are shown.
 ### Security model
 
 - Every Firestore and Realtime Database write is checked by security rules
-  (100 emulator tests). Multi-document invariants use batched writes checked
+  (102 emulator tests). Multi-document invariants use batched writes checked
   with `getAfter` and `existsAfter`
 - Media sits in a private Supabase bucket. Clients get only short-lived signed
   URLs, and only after the Edge Function has checked their Firebase ID token
@@ -243,9 +243,9 @@ Never commit a service-account key; `.gitignore` blocks
 
 | Suite | Tests | Command |
 | --- | --- | --- |
-| App unit and widget tests | 268 | `flutter test` |
-| Firestore and RTDB security rules (emulators) | 100 | `cd tests/rules && npm ci && npm test` |
-| Edge Function policies | 11 | `cd supabase/functions && deno test -A _shared/policy.test.ts` |
+| App unit and widget tests | 309 | `flutter test` |
+| Firestore and RTDB security rules (emulators) | 102 | `cd tests/rules && npm ci && npm test` |
+| Edge Function policies | 12 | `cd supabase/functions && deno test -A _shared/policy.test.ts` |
 
 All of these pass, last verified on 2026-12-26. Each feature was also checked
 live on an Android emulator against the development project, with scripted
