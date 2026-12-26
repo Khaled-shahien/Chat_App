@@ -406,6 +406,7 @@ class _Messages implements MessageRepository {
   _Messages(this.c);
   final FakeChat c;
   final sent = <({String cid, String text, ReplyRef? replyTo})>[];
+  final mentions = <List<String>>[];
   final edits = <String>[];
 
   @override
@@ -429,9 +430,11 @@ class _Messages implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   }) async {
     if (c.writeError != null) throw c.writeError!;
     sent.add((cid: conversationId, text: text, replyTo: replyTo));
+    this.mentions.add(mentions);
     c.put(
       conversationId,
       Message(
@@ -440,6 +443,7 @@ class _Messages implements MessageRepository {
         type: MessageType.text,
         text: text,
         replyTo: replyTo,
+        mentions: mentions,
         createdAt: DateTime.now(),
       ),
     );

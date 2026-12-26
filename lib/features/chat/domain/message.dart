@@ -74,7 +74,11 @@ class Message {
     this.location,
     this.reactions = const {},
     this.event,
+    this.mentions = const [],
   });
+
+  /// Uids of the people named in [text].
+  final List<String> mentions;
 
   /// Set on group event lines (`type: system`).
   final SystemEvent? event;

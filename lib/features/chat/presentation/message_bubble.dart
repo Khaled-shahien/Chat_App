@@ -4,6 +4,7 @@ import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/document_message.dart';
 import 'location_message.dart';
 import '../../media/presentation/voice_message.dart';
+import '../domain/mentions.dart';
 import '../domain/message.dart';
 import 'outgoing_uploads.dart';
 import '../../../core/chat_colors.dart';
@@ -24,7 +25,15 @@ class MessageBubble extends StatelessWidget {
     this.onReplyTap,
     this.replyAuthor,
     this.leading,
+    this.mentionNames = const [],
+    this.myName,
   });
+
+  /// Names of the people this message mentions, to make them stand out in its text.
+  final List<String> mentionNames;
+
+  /// Mine among [mentionNames], if I am one of them.
+  final String? myName;
 
   /// Beside others' messages in groups: the sender's photo on the last message of a run,
   /// an equal gap on the others so bubbles line up.
@@ -154,8 +163,29 @@ class MessageBubble extends StatelessWidget {
                 padding: image == null
                     ? EdgeInsets.zero
                     : const EdgeInsets.fromLTRB(8, 6, 6, 0),
-                child: Text(
-                  deleted ? context.l10n.deletedMessage : text,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (deleted)
+                        TextSpan(text: context.l10n.deletedMessage)
+                      else
+                        for (final p in MentionPolicy.split(text, mentionNames))
+                          TextSpan(
+                            text: p.text,
+                            style: !p.mention
+                                ? null
+                                : TextStyle(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                    backgroundColor: p.text == '@$myName'
+                                        ? theme.colorScheme.primary.withValues(
+                                            alpha: 0.12,
+                                          )
+                                        : null,
+                                  ),
+                          ),
+                    ],
+                  ),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: deleted ? soft : fg,
                     fontStyle: deleted ? FontStyle.italic : null,

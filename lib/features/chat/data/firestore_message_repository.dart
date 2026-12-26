@@ -38,6 +38,7 @@ class FirestoreMessageRepository implements MessageRepository {
       ],
       location: SharedLocation.fromMap(data['location']),
       event: SystemEvent.fromMap(data['event']),
+      mentions: listOf(data['mentions']).whereType<String>().toList(),
       reactions: {
         for (final e in (mapOf(data['reactions']) ?? const {}).entries)
           if (e.key is String && e.value is String)
@@ -129,12 +130,13 @@ class FirestoreMessageRepository implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   }) => _send(
     conversationId: conversationId,
     senderId: senderId,
     messageId: messageId,
     type: 'text',
-    fields: {'text': text},
+    fields: {'text': text, if (mentions.isNotEmpty) 'mentions': mentions},
     preview: MessagePolicy.preview(text),
     replyTo: replyTo,
   );

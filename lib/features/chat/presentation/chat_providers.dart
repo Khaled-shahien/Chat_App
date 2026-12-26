@@ -208,6 +208,7 @@ class ChatSender {
     String conversationId,
     String raw, {
     ReplyRef? replyTo,
+    List<String> mentions = const [],
     void Function()? onRejected,
   }) {
     final text = MessagePolicy.normalizeText(raw);
@@ -225,6 +226,7 @@ class ChatSender {
             messageId: id,
             text: text,
             replyTo: replyTo,
+            mentions: mentions,
           )
           .then(
             (_) => notify.notify(conversationId: conversationId, messageId: id),

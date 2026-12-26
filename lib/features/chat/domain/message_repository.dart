@@ -30,6 +30,7 @@ abstract interface class MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   });
 
   /// Same as [sendText] for an already-uploaded image with an optional caption.

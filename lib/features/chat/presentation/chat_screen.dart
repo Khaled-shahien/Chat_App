@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +19,9 @@ import '../../conversations/presentation/conversation_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
+import '../domain/drafts.dart';
 import '../domain/forwarding.dart';
+import '../domain/mentions.dart';
 import '../domain/reactions.dart';
 import '../domain/starred.dart';
 import '../domain/hidden.dart';
@@ -27,6 +31,8 @@ import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/image_picking.dart';
 import '../../media/presentation/image_send_screen.dart';
 import 'chat_providers.dart';
+import 'composer.dart';
+import 'drafts_provider.dart';
 import 'forward_sheet.dart';
 import 'hidden_actions.dart';
 import 'message_info_sheet.dart';
@@ -75,6 +81,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
 
+  /// People I picked after an "@", by uid, with the name that went into the text.
+  final _picked = <String, String>{};
+
+  /// Keeps what I write when I leave; see [Drafts].
+  late final Drafts _drafts;
+
+  /// Far enough from the newest message to need a way back to it.
+  bool _away = false;
+
+  /// The newest message when I scrolled away: what came after it is new to me.
+  String? _newestWhenLeft;
+
   /// Group messages from blocked people that I chose to show on this visit.
   final _revealed = <String>{};
 
@@ -119,6 +137,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     _push.setActiveConversation(widget.conversationId);
+    _drafts = ref.read(draftsProvider.notifier);
+    // The drafts may still be loading when the app was opened right into this chat.
+    ref.listenManual(
+      draftsProvider.select((d) => d[widget.conversationId]),
+      (_, draft) => _restoreDraft(draft),
+      fireImmediately: true,
+    );
+  }
+
+  bool _draftRestored = false;
+
+  void _restoreDraft(Draft? draft) {
+    if (draft == null || _draftRestored) return;
+    _draftRestored = true;
+    if (_input.text.isNotEmpty || _editing != null) return;
+    _picked.addAll(draft.mentions);
+    _input.value = TextEditingValue(
+      text: draft.text,
+      selection: TextSelection.collapsed(offset: draft.text.length),
+    );
+  }
+
+  /// An edit is not a draft: what I was writing before it is.
+  Draft _draftToKeep() {
+    final text = _editing == null ? _input.text : _beforeEdit.text;
+    return Draft(
+      text: text,
+      mentions: {
+        for (final uid in MentionPolicy.stillIn(text, _picked))
+          uid: _picked[uid]!,
+      },
+    );
   }
 
   @override
@@ -126,6 +176,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.removeObserver(this);
     _push.setActiveConversation(null);
     _typing?.stop();
+    final keep = _draftToKeep();
+    // Providers must not change while the screen is being taken down.
+    scheduleMicrotask(() => _drafts.keep(widget.conversationId, keep));
     _input.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
@@ -140,6 +193,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
     if (state != AppLifecycleState.resumed) {
       _typing?.stop();
+      // The system may end the app from here on.
+      _drafts.keep(widget.conversationId, _draftToKeep());
     } else if (ref.read(chatMessagesProvider(widget.conversationId)).value
         case final messages?) {
       // What came while the app was in the background is on screen now.
@@ -154,6 +209,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           .read(chatMessagesProvider(widget.conversationId).notifier)
           .loadOlder();
     }
+    final away = _scroll.position.pixels > 400;
+    if (away == _away) return;
+    setState(() {
+      _away = away;
+      _newestWhenLeft = ref
+          .read(chatMessagesProvider(widget.conversationId))
+          .value
+          ?.firstOrNull
+          ?.id;
+    });
+  }
+
+  /// Messages from others that came after I scrolled away.
+  int _newSince(List<Message> messages, String me) => messages
+      .takeWhile((m) => m.id != _newestWhenLeft)
+      .where((m) => m.senderId != me && m.type != MessageType.system)
+      .length;
+
+  void _toNewest() {
+    if (!_scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(0);
+    // From far away a long ride through every message would only be in the way.
+    if (_scroll.offset > 3000) _scroll.jumpTo(1500);
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   void _startEdit(Message m) {
@@ -217,6 +300,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           widget.conversationId,
           _input.text,
           replyTo: _replyTo,
+          mentions: MentionPolicy.stillIn(_input.text, _picked),
           onRejected: () =>
               messenger.showSnackBar(SnackBar(content: Text(l.messageNotSent))),
         );
@@ -224,14 +308,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     HapticFeedback.lightImpact();
     _typing?.stop();
     _input.clear();
+    _picked.clear();
+    _drafts.keep(widget.conversationId, const Draft(text: ''));
     setState(() => _replyTo = null);
-    if (_scroll.hasClients) {
-      _scroll.animateTo(
-        0,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
-    }
+    _toNewest();
   }
 
   Future<void> _attach() async {
@@ -1003,206 +1083,246 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   : null,
             ),
           Expanded(
-            child: switch (messages) {
-              AsyncData(:final value) when value.isEmpty && uploads.isEmpty =>
-                Center(
-                  child: Text(
-                    context.l10n.noMessages,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                ),
-              AsyncData(:final value) => ListView.builder(
-                controller: _scroll,
-                reverse: true,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount: uploads.length + value.length,
-                itemBuilder: (context, index) {
-                  if (index < uploads.length) {
-                    final u = uploads[index];
-                    final notifier = ref.read(
-                      outgoingUploadsProvider(widget.conversationId).notifier,
-                    );
-                    return UploadBubble(
-                      upload: u,
-                      onRetry: () => notifier.retry(u.messageId),
-                      onCancel: () => notifier.cancel(u.messageId),
-                    );
-                  }
-                  final i = index - uploads.length;
-                  final m = value[i];
-                  final older = i + 1 < value.length ? value[i + 1] : null;
-                  final showDay =
-                      m.createdAt != null &&
-                      (older?.createdAt == null ||
-                          !isSameDay(older!.createdAt!, m.createdAt!));
-                  final mine = m.senderId == me;
-                  String? senderName;
-                  if ((conversation?.isGroup ?? false) &&
-                      !mine &&
-                      (older?.senderId != m.senderId ||
-                          older?.type == MessageType.system)) {
-                    senderName = ref.watch(displayNameProvider(m.senderId));
-                  }
-                  final isGroup = conversation?.isGroup ?? false;
-                  final blocked =
-                      ref.watch(blockedUidsProvider).value ?? const <String>{};
-                  if (m.type == MessageType.system) {
-                    final e = m.event;
-                    String nameOf(String uid) =>
-                        ref.watch(displayNameProvider(uid));
-                    return Column(
-                      children: [
-                        if (showDay)
-                          _DayChip(label: context.l10n.day(m.createdAt!)),
-                        SystemLine(
-                          key: Key('system_${m.id}'),
-                          text: e == null
-                              ? context.l10n.groupUpdated
-                              : context.l10n.event(
-                                  e,
-                                  actor: m.senderId,
-                                  actorName: nameOf(m.senderId),
-                                  me: me,
-                                  targetName: e.target == null
-                                      ? null
-                                      : nameOf(e.target!),
-                                ),
-                        ),
-                      ],
-                    );
-                  }
-                  if (!_revealed.contains(m.id) &&
-                      BlockPolicy.hides(
-                        isGroup: isGroup,
-                        senderId: m.senderId,
-                        me: me,
-                        blocked: blocked,
-                      )) {
-                    return Column(
-                      children: [
-                        if (showDay)
-                          _DayChip(label: context.l10n.day(m.createdAt!)),
-                        BlockedMessageBubble(
-                          key: Key('blocked_${m.id}'),
-                          onShow: () => setState(() => _revealed.add(m.id)),
-                        ),
-                      ],
-                    );
-                  }
-                  final reply = m.replyTo;
-                  final quoted = reply == null
-                      ? null
-                      : value.where((x) => x.id == reply.messageId).firstOrNull;
-                  // In a group, reactions from people I blocked are left out like their
-                  // messages; in a direct chat the block already stops new ones.
-                  final reactionGroups = m.deletedForEveryone
-                      ? const <ReactionGroup>[]
-                      : ReactionPolicy.summarize(
-                          m.reactions,
-                          me: me,
-                          hidden: blocked,
-                        );
-                  final row = Column(
-                    children: [
-                      if (showDay)
-                        _DayChip(label: context.l10n.day(m.createdAt!)),
-                      SwipeToReply(
-                        key: Key('swipe_${m.id}'),
-                        onReply: canSend && !m.deletedForEveryone
-                            ? () => _startReply(m)
-                            : null,
-                        child: GestureDetector(
-                          onLongPress: () => _onMessageLongPress(
-                            m,
-                            canReact: canSend,
-                            pins: canPin ? conversation.pinnedMessageIds : null,
-                            starred: removed ? null : starredIds.contains(m.id),
-                          ),
-                          child: MessageBubble(
-                            message: m,
-                            mine: mine,
-                            status: mine
-                                ? m.statusFor(
-                                    MessageInfo.audience(
-                                      m,
-                                      others,
-                                    ).map((o) => o.receipts),
-                                  )
-                                : null,
-                            senderName: senderName,
-                            onImageTap: () => _openImage(m),
-                            starred: starredIds.contains(m.id),
-                            leading: isGroup && !mine
-                                ? (MessageRuns.lastOfRun(value, i)
-                                      ? UserAvatar(
-                                          key: Key('senderPhoto_${m.id}'),
-                                          uid: m.senderId,
-                                          label: ref.watch(
-                                            displayNameProvider(m.senderId),
-                                          ),
-                                          radius: 16,
-                                        )
-                                      : const SizedBox(width: 32))
-                                : null,
-                            onReplyTap: reply == null
-                                ? null
-                                : () => _jumpTo(reply.messageId),
-                            replyAuthor: reply == null
-                                ? null
-                                : reply.senderId == me
-                                ? context.l10n.you
-                                : ref.watch(
-                                    displayNameProvider(reply.senderId),
-                                  ),
-                            replyPlaceholder: reply == null
-                                ? null
-                                : (quoted?.deletedForEveryone ?? false)
-                                ? context.l10n.deletedMessage
-                                : BlockPolicy.hides(
-                                    isGroup: isGroup,
-                                    senderId: reply.senderId,
-                                    me: me,
-                                    blocked: blocked,
-                                  )
-                                ? context.l10n.blockedMessage
-                                : null,
-                            replyText: quoted == null
-                                ? null
-                                : context.l10n.summary(quoted),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: switch (messages) {
+                    AsyncData(:final value)
+                        when value.isEmpty && uploads.isEmpty =>
+                      Center(
+                        child: Text(
+                          context.l10n.noMessages,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.outline,
                           ),
                         ),
                       ),
-                      if (reactionGroups.isNotEmpty)
-                        ReactionChips(
-                          key: Key('reactions_${m.id}'),
-                          groups: reactionGroups,
-                          mine: mine,
-                          onTap: () =>
-                              _showReactors(m, reactionGroups, canSend),
-                        ),
-                    ],
-                  );
-                  return AnimatedContainer(
-                    key: _rowKeys.putIfAbsent(m.id, GlobalKey.new),
-                    duration: const Duration(milliseconds: 300),
-                    color: _highlighted == m.id
-                        ? Theme.of(context).colorScheme.primary
-                              .withValues(alpha: 0.15)
-                        : Colors.transparent,
-                    child: row,
-                  );
-                },
-              ),
-              AsyncError(:final error) => TryAgain(
-                key: const Key('retryMessages'),
-                message: context.l10n.failure(error),
-                onPressed: () =>
-                    ref.invalidate(chatMessagesProvider(widget.conversationId)),
-              ),
-              _ => const Center(child: CircularProgressIndicator()),
-            },
+                    AsyncData(:final value) => ListView.builder(
+                      controller: _scroll,
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: uploads.length + value.length,
+                      itemBuilder: (context, index) {
+                        if (index < uploads.length) {
+                          final u = uploads[index];
+                          final notifier = ref.read(
+                            outgoingUploadsProvider(widget.conversationId)
+                                .notifier,
+                          );
+                          return UploadBubble(
+                            upload: u,
+                            onRetry: () => notifier.retry(u.messageId),
+                            onCancel: () => notifier.cancel(u.messageId),
+                          );
+                        }
+                        final i = index - uploads.length;
+                        final m = value[i];
+                        final older = i + 1 < value.length
+                            ? value[i + 1]
+                            : null;
+                        final showDay =
+                            m.createdAt != null &&
+                            (older?.createdAt == null ||
+                                !isSameDay(older!.createdAt!, m.createdAt!));
+                        final mine = m.senderId == me;
+                        String? senderName;
+                        if ((conversation?.isGroup ?? false) &&
+                            !mine &&
+                            (older?.senderId != m.senderId ||
+                                older?.type == MessageType.system)) {
+                          senderName = ref.watch(
+                            displayNameProvider(m.senderId),
+                          );
+                        }
+                        final isGroup = conversation?.isGroup ?? false;
+                        final blocked =
+                            ref.watch(blockedUidsProvider).value ??
+                            const <String>{};
+                        if (m.type == MessageType.system) {
+                          final e = m.event;
+                          String nameOf(String uid) =>
+                              ref.watch(displayNameProvider(uid));
+                          return Column(
+                            children: [
+                              if (showDay)
+                                _DayChip(label: context.l10n.day(m.createdAt!)),
+                              SystemLine(
+                                key: Key('system_${m.id}'),
+                                text: e == null
+                                    ? context.l10n.groupUpdated
+                                    : context.l10n.event(
+                                        e,
+                                        actor: m.senderId,
+                                        actorName: nameOf(m.senderId),
+                                        me: me,
+                                        targetName: e.target == null
+                                            ? null
+                                            : nameOf(e.target!),
+                                      ),
+                              ),
+                            ],
+                          );
+                        }
+                        if (!_revealed.contains(m.id) &&
+                            BlockPolicy.hides(
+                              isGroup: isGroup,
+                              senderId: m.senderId,
+                              me: me,
+                              blocked: blocked,
+                            )) {
+                          return Column(
+                            children: [
+                              if (showDay)
+                                _DayChip(label: context.l10n.day(m.createdAt!)),
+                              BlockedMessageBubble(
+                                key: Key('blocked_${m.id}'),
+                                onShow: () =>
+                                    setState(() => _revealed.add(m.id)),
+                              ),
+                            ],
+                          );
+                        }
+                        final reply = m.replyTo;
+                        final quoted = reply == null
+                            ? null
+                            : value
+                                  .where((x) => x.id == reply.messageId)
+                                  .firstOrNull;
+                        // In a group, reactions from people I blocked are left out like their
+                        // messages; in a direct chat the block already stops new ones.
+                        final reactionGroups = m.deletedForEveryone
+                            ? const <ReactionGroup>[]
+                            : ReactionPolicy.summarize(
+                                m.reactions,
+                                me: me,
+                                hidden: blocked,
+                              );
+                        final row = Column(
+                          children: [
+                            if (showDay)
+                              _DayChip(label: context.l10n.day(m.createdAt!)),
+                            SwipeToReply(
+                              key: Key('swipe_${m.id}'),
+                              onReply: canSend && !m.deletedForEveryone
+                                  ? () => _startReply(m)
+                                  : null,
+                              child: GestureDetector(
+                                onLongPress: () => _onMessageLongPress(
+                                  m,
+                                  canReact: canSend,
+                                  pins: canPin
+                                      ? conversation.pinnedMessageIds
+                                      : null,
+                                  starred: removed
+                                      ? null
+                                      : starredIds.contains(m.id),
+                                ),
+                                child: MessageBubble(
+                                  message: m,
+                                  mine: mine,
+                                  status: mine
+                                      ? m.statusFor(
+                                          MessageInfo.audience(
+                                            m,
+                                            others,
+                                          ).map((o) => o.receipts),
+                                        )
+                                      : null,
+                                  senderName: senderName,
+                                  onImageTap: () => _openImage(m),
+                                  starred: starredIds.contains(m.id),
+                                  leading: isGroup && !mine
+                                      ? (MessageRuns.lastOfRun(value, i)
+                                            ? UserAvatar(
+                                                key: Key('senderPhoto_${m.id}'),
+                                                uid: m.senderId,
+                                                label: ref.watch(
+                                                  displayNameProvider(
+                                                    m.senderId,
+                                                  ),
+                                                ),
+                                                radius: 16,
+                                              )
+                                            : const SizedBox(width: 32))
+                                      : null,
+                                  onReplyTap: reply == null
+                                      ? null
+                                      : () => _jumpTo(reply.messageId),
+                                  replyAuthor: reply == null
+                                      ? null
+                                      : reply.senderId == me
+                                      ? context.l10n.you
+                                      : ref.watch(
+                                          displayNameProvider(reply.senderId),
+                                        ),
+                                  replyPlaceholder: reply == null
+                                      ? null
+                                      : (quoted?.deletedForEveryone ?? false)
+                                      ? context.l10n.deletedMessage
+                                      : BlockPolicy.hides(
+                                          isGroup: isGroup,
+                                          senderId: reply.senderId,
+                                          me: me,
+                                          blocked: blocked,
+                                        )
+                                      ? context.l10n.blockedMessage
+                                      : null,
+                                  replyText: quoted == null
+                                      ? null
+                                      : context.l10n.summary(quoted),
+                                  mentionNames: [
+                                    if (isGroup)
+                                      for (final uid in m.mentions)
+                                        ref.watch(displayNameProvider(uid)),
+                                  ],
+                                  myName: m.mentions.contains(me)
+                                      ? ref.watch(displayNameProvider(me))
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            if (reactionGroups.isNotEmpty)
+                              ReactionChips(
+                                key: Key('reactions_${m.id}'),
+                                groups: reactionGroups,
+                                mine: mine,
+                                onTap: () =>
+                                    _showReactors(m, reactionGroups, canSend),
+                              ),
+                          ],
+                        );
+                        return AnimatedContainer(
+                          key: _rowKeys.putIfAbsent(m.id, GlobalKey.new),
+                          duration: const Duration(milliseconds: 300),
+                          color: _highlighted == m.id
+                              ? Theme.of(context).colorScheme.primary
+                                    .withValues(alpha: 0.15)
+                              : Colors.transparent,
+                          child: row,
+                        );
+                      },
+                    ),
+                    AsyncError(:final error) => TryAgain(
+                      key: const Key('retryMessages'),
+                      message: context.l10n.failure(error),
+                      onPressed: () => ref.invalidate(
+                        chatMessagesProvider(widget.conversationId),
+                      ),
+                    ),
+                    _ => const Center(child: CircularProgressIndicator()),
+                  },
+                ),
+                if (_away)
+                  PositionedDirectional(
+                    end: 12,
+                    bottom: 12,
+                    child: _ToNewest(
+                      count: _newSince(messages.value ?? const [], me),
+                      onPressed: _toNewest,
+                    ),
+                  ),
+              ],
+            ),
           ),
           if (canSend && _recording)
             VoiceRecordBar(
@@ -1216,7 +1336,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               },
             )
           else if (canSend)
-            _Composer(
+            MessageComposer(
               controller: _input,
               replyTo: _replyTo,
               onCancelReply: () => setState(() => _replyTo = null),
@@ -1227,6 +1347,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               onAttach: _attach,
               onMic: () => setState(() => _recording = true),
               onChanged: typingSender?.onTextChanged,
+              mentionable: isGroup
+                  ? [
+                      for (final m in members)
+                        if (m.uid != me && !blockedNow.contains(m.uid)) m.uid,
+                    ]
+                  : const [],
+              onMention: (uid, name) => _picked[uid] = name,
             )
           else if (iBlocked)
             _ClosedComposer(
@@ -1302,145 +1429,29 @@ class _DayChip extends StatelessWidget {
   );
 }
 
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.onSend,
-    required this.onCancelReply,
-    required this.onAttach,
-    required this.onMic,
-    required this.onCancelEdit,
-    this.onChanged,
-    this.replyTo,
-    this.editing,
-    this.focusNode,
-  });
+/// Back to the newest message, with how many came in the meantime.
+class _ToNewest extends StatelessWidget {
+  const _ToNewest({required this.count, required this.onPressed});
 
-  /// Set while the composer edits this message: the button saves instead of sending.
-  final Message? editing;
-  final VoidCallback onCancelEdit;
-  final FocusNode? focusNode;
-
-  final ValueChanged<String>? onChanged;
-
-  final VoidCallback onAttach;
-  final VoidCallback onMic;
-
-  final TextEditingController controller;
-  final VoidCallback onSend;
-  final VoidCallback onCancelReply;
-  final ReplyRef? replyTo;
+  final int count;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (editing != null)
-              ListTile(
-                key: const Key('editBanner'),
-                dense: true,
-                leading: Icon(Icons.edit_outlined, color: scheme.primary),
-                title: Text(context.l10n.editMessage),
-                subtitle: Text(
-                  MessagePolicy.preview(editing!.text ?? ''),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: IconButton(
-                  tooltip: context.l10n.cancelEdit,
-                  icon: const Icon(Icons.close),
-                  onPressed: onCancelEdit,
-                ),
-              )
-            else if (replyTo != null)
-              ListTile(
-                dense: true,
-                leading: Icon(Icons.reply, color: scheme.primary),
-                title: Text(
-                  replyTo!.preview,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: IconButton(
-                  tooltip: context.l10n.cancelReply,
-                  icon: const Icon(Icons.close),
-                  onPressed: onCancelReply,
-                ),
-              ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (editing == null)
-                  IconButton(
-                    key: const Key('attach'),
-                    tooltip: context.l10n.attach,
-                    onPressed: onAttach,
-                    icon: const Icon(Icons.attach_file),
-                  ),
-                Expanded(
-                  child: TextField(
-                    key: const Key('composer'),
-                    controller: controller,
-                    focusNode: focusNode,
-                    onChanged: onChanged,
-                    minLines: 1,
-                    maxLines: 6,
-                    maxLength: MessagePolicy.maxTextLength,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText: context.l10n.messageHint,
-                      counterText: '',
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ListenableBuilder(
-                  listenable: controller,
-                  // Empty composer: the button records a voice message instead.
-                  builder: (_, _) => editing != null
-                      ? IconButton.filled(
-                          key: const Key('saveEdit'),
-                          tooltip: context.l10n.saveEdit,
-                          onPressed: controller.text.trim().isEmpty
-                              ? null
-                              : onSend,
-                          icon: const Icon(Icons.check),
-                        )
-                      : controller.text.trim().isEmpty
-                      ? IconButton.filled(
-                          key: const Key('mic'),
-                          tooltip: context.l10n.recordVoice,
-                          onPressed: onMic,
-                          icon: const Icon(Icons.mic),
-                        )
-                      : IconButton.filled(
-                          key: const Key('send'),
-                          tooltip: context.l10n.send,
-                          onPressed: onSend,
-                          icon: const Icon(Icons.send),
-                        ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Badge.count(
+    count: count,
+    isLabelVisible: count > 0,
+    backgroundColor: Theme.of(context).colorScheme.primary,
+    textColor: Theme.of(context).colorScheme.onPrimary,
+    child: FloatingActionButton.small(
+      key: const Key('toNewest'),
+      heroTag: null,
+      tooltip: count > 0
+          ? context.l10n.newMessages(count)
+          : context.l10n.toNewest,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      foregroundColor: Theme.of(context).colorScheme.onSurface,
+      onPressed: onPressed,
+      child: const Icon(Icons.keyboard_arrow_down),
+    ),
+  );
 }

@@ -13,6 +13,7 @@ import '../../profile/presentation/profile_providers.dart';
 import '../../chat/domain/hidden.dart';
 import '../../chat/domain/message.dart';
 import '../../chat/presentation/chat_providers.dart';
+import '../../chat/presentation/drafts_provider.dart';
 import '../domain/conversation.dart';
 import 'conversation_providers.dart';
 import 'conversation_row.dart';
@@ -269,13 +270,16 @@ class ConversationTile extends ConsumerWidget {
             '…',
     ], group: c.isGroup);
 
+    final draft = ref.watch(draftsProvider.select((d) => d[c.id]));
+
     return ConversationRow(
       photo: c.isGroup
           ? GroupPhotoAvatar(label: title, photoPath: c.photoPath, radius: 26)
           : UserAvatar(uid: c.otherMember(me), label: title, radius: 26),
       title: title,
       time: l.listTime(c.lastActivityAt),
-      preview: typing ?? preview,
+      preview: typing ?? draft?.text.replaceAll('\n', ' ') ?? preview,
+      previewLead: typing == null && draft != null ? l.draftPrefix : null,
       previewColor: typing == null ? null : theme.colorScheme.primary,
       unread: unread,
       markedUnread: markedUnread,

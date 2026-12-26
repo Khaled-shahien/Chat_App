@@ -173,6 +173,7 @@ class FakeMessages implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   }) => throw UnimplementedError();
 
   @override
