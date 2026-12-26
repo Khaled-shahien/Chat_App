@@ -224,7 +224,7 @@ Never commit a service-account key; `.gitignore` blocks
 
 | Suite | Tests | Command |
 | --- | --- | --- |
-| App unit and widget tests | 260 | `flutter test` |
+| App unit and widget tests | 268 | `flutter test` |
 | Firestore and RTDB security rules (emulators) | 100 | `cd tests/rules && npm ci && npm test` |
 | Edge Function policies | 11 | `cd supabase/functions && deno test -A _shared/policy.test.ts` |
 
