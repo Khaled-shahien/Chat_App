@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="notification">#0E7C66</color>
+    <color name="ic_launcher_background">#0E7C66</color>
+    <!-- Same as the surface and primary colors in lib/app/theme.dart. -->
+    <color name="splash">#FBFDFB</color>
+    <color name="splash_mark">#0B7560</color>
 </resources>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth_providers.dart';
+import '../../../core/widgets/app_mark.dart';
 import '../../../l10n/l10n.dart';
 
 /// Email/password sign-in and sign-up on one screen.
@@ -84,11 +85,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.forum_rounded,
-                        size: 64,
-                        color: theme.colorScheme.primary,
-                      ),
+                      const Center(child: AppMark()),
                       const SizedBox(height: 16),
                       Text(
                         _signUp
@@ -101,12 +98,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       TextFormField(
                         key: const Key('email'),
                         controller: _email,
+                        // An address reads from left to right in every language.
+                        textDirection: TextDirection.ltr,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: context.l10n.email,
-                          border: const OutlineInputBorder(),
                         ),
                         validator: (v) => (v ?? '').contains('@')
                             ? null
@@ -116,6 +114,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       TextFormField(
                         key: const Key('password'),
                         controller: _password,
+                        textDirection: TextDirection.ltr,
                         obscureText: _obscure,
                         autofillHints: [
                           _signUp
@@ -125,7 +124,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         onFieldSubmitted: (_) => _submit(),
                         decoration: InputDecoration(
                           labelText: context.l10n.password,
-                          border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
                             tooltip: _obscure
                                 ? context.l10n.showPassword
@@ -155,21 +153,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       FilledButton(
                         key: const Key('submit'),
                         onPressed: _busy ? null : _submit,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: _busy
-                              ? const SizedBox.square(
-                                  dimension: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  _signUp
-                                      ? context.l10n.signUp
-                                      : context.l10n.signIn,
+                        child: _busy
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
                                 ),
-                        ),
+                              )
+                            : Text(
+                                _signUp
+                                    ? context.l10n.signUp
+                                    : context.l10n.signIn,
+                              ),
                       ),
                       const SizedBox(height: 8),
                       TextButton(

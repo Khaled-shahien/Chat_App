@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/widgets/app_mark.dart';
 import '../core/widgets/try_again.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_providers.dart';
@@ -238,7 +239,16 @@ class _SplashState extends ConsumerState<_Splash> {
     return Scaffold(
       body: SafeArea(
         child: error == null && !(_slow && signedIn)
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppMark(size: 84),
+                    SizedBox(height: 32),
+                    CircularProgressIndicator(),
+                  ],
+                ),
+              )
             : Column(
                 children: [
                   Expanded(
