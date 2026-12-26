@@ -1,4 +1,5 @@
 import 'package:chat/app/router.dart';
+import 'package:chat/features/chat/domain/message.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,6 +79,28 @@ void main() {
       expect(typed(tester), 'A long draft');
     });
   });
+
+  testWidgets(
+    'a quote shows what the original says, not what the reply claims',
+    (tester) async {
+      final chat = FakeChat();
+      final id = chat.addDirect('sara');
+      final mine = chat.receive(id, 'me', 'I will be late');
+      chat.receive(
+        id,
+        'sara',
+        'Really?',
+        replyTo: ReplyRef(
+          messageId: mine.id,
+          senderId: 'me',
+          preview: 'Words I never wrote',
+        ),
+      );
+      await pumpChatApp(tester, chat, location: Routes.conversation(id));
+      expect(find.text('Words I never wrote'), findsNothing);
+      expect(find.text('I will be late'), findsNWidgets(2));
+    },
+  );
 
   group('errors', () {
     testWidgets('a lost connection is not told as leaving the group', (

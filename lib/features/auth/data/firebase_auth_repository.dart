@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -38,15 +40,22 @@ class FirebaseAuthRepository implements AuthRepository {
         email: email.trim(),
         password: password,
       );
-      await _db.doc('users/${cred.user!.uid}').set({
-        'createdAt': FieldValue.serverTimestamp(),
-        'settings': {
-          'notificationPreview': 'full',
-          'readReceipts': true,
-          'sounds': true,
-          'haptics': true,
-        },
-      });
+      // The account exists from here on. Its settings all have defaults, so a lost connection
+      // now must not look like a failed sign-up: trying again would say "email already in use".
+      unawaited(
+        _db
+            .doc('users/${cred.user!.uid}')
+            .set({
+              'createdAt': FieldValue.serverTimestamp(),
+              'settings': {
+                'notificationPreview': 'full',
+                'readReceipts': true,
+                'sounds': true,
+                'haptics': true,
+              },
+            })
+            .catchError((Object _) {}),
+      );
     } catch (e) {
       throw AppFailure.from(e);
     }

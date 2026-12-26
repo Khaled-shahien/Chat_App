@@ -115,6 +115,10 @@ void main() {
 
     test('preview is one line and at most 120 chars', () {
       expect(MessagePolicy.preview('a\n\nb   c'), 'a b c');
+      // Never cut through an emoji: half of one is not a character.
+      final faces = MessagePolicy.preview('👨‍👩‍👧' * 40);
+      expect(faces.length, lessThanOrEqualTo(MessagePolicy.previewLength));
+      expect(faces, endsWith('👧…'));
       final p = MessagePolicy.preview('y' * 300);
       expect(p.length, 120);
       expect(p.endsWith('…'), isTrue);

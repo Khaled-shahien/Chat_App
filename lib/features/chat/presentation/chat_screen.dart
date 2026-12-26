@@ -1091,6 +1091,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     );
                   }
                   final reply = m.replyTo;
+                  final quoted = reply == null
+                      ? null
+                      : value.where((x) => x.id == reply.messageId).firstOrNull;
                   // In a group, reactions from people I blocked are left out like their
                   // messages; in a direct chat the block already stops new ones.
                   final reactionGroups = m.deletedForEveryone
@@ -1153,11 +1156,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   ),
                             replyPlaceholder: reply == null
                                 ? null
-                                : value.any(
-                                    (x) =>
-                                        x.id == reply.messageId &&
-                                        x.deletedForEveryone,
-                                  )
+                                : (quoted?.deletedForEveryone ?? false)
                                 ? MessagePolicy.deletedText
                                 : BlockPolicy.hides(
                                     isGroup: isGroup,
@@ -1167,6 +1166,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   )
                                 ? BlockPolicy.hiddenMessage
                                 : null,
+                            replyText: quoted == null
+                                ? null
+                                : MessagePolicy.summary(quoted),
                           ),
                         ),
                       ),
