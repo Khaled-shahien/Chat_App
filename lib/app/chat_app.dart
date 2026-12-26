@@ -50,6 +50,9 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(pushServiceProvider).finishSignOut());
+    }
     // Online only while the app is in front, like other messengers.
     unawaited(
       ref

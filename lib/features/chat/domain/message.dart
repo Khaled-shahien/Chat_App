@@ -1,3 +1,6 @@
+import 'package:characters/characters.dart';
+
+import '../../../core/doc_fields.dart';
 import '../../../core/time_format.dart';
 import 'attachment.dart';
 import 'shared_location.dart';
@@ -31,8 +34,8 @@ class SystemEvent {
     if (m is! Map || m['action'] is! String) return null;
     return SystemEvent(
       action: m['action'] as String,
-      target: m['target'] as String?,
-      name: m['name'] as String?,
+      target: textOf(m['target']),
+      name: textOf(m['name']),
     );
   }
 
@@ -208,9 +211,14 @@ abstract final class MessagePolicy {
 
   static String preview(String text) {
     final oneLine = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return oneLine.length <= previewLength
-        ? oneLine
-        : '${oneLine.substring(0, previewLength - 1)}…';
+    if (oneLine.length <= previewLength) return oneLine;
+    // Whole characters only: cutting through an emoji leaves a broken sign behind.
+    final cut = StringBuffer();
+    for (final c in oneLine.characters) {
+      if (cut.length + c.length > previewLength - 1) break;
+      cut.write(c);
+    }
+    return '$cut…';
   }
 }
 

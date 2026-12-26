@@ -5,18 +5,23 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend_config.dart';
+import '../../../core/local_backend.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../data/rtdb_presence_repository.dart';
 import '../domain/presence.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../domain/presence_repository.dart';
 
-final firebaseDatabaseProvider = Provider<FirebaseDatabase>(
-  (ref) => FirebaseDatabase.instanceFor(
+final firebaseDatabaseProvider = Provider<FirebaseDatabase>((ref) {
+  final db = FirebaseDatabase.instanceFor(
     app: Firebase.app(),
     databaseURL: BackendConfig.realtimeDatabaseUrl,
-  ),
-);
+  );
+  if (LocalBackend.enabled) {
+    db.useDatabaseEmulator(LocalBackend.host, LocalBackend.databasePort);
+  }
+  return db;
+});
 
 final presenceRepositoryProvider = Provider<PresenceRepository>(
   (ref) => RtdbPresenceRepository(ref.watch(firebaseDatabaseProvider)),

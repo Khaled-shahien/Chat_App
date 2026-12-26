@@ -7,6 +7,7 @@ import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/try_again.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/read_receipts.dart';
@@ -66,6 +67,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   /// The message whose text the composer is editing, if any.
   Message? _editing;
+
+  /// What I was writing when the edit began; it comes back when the edit ends.
+  TextEditingValue _beforeEdit = TextEditingValue.empty;
+  ReplyRef? _replyBeforeEdit;
   final _scroll = ScrollController();
   ReplyRef? _replyTo;
 
@@ -132,7 +137,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _push.setActiveConversation(
       state == AppLifecycleState.resumed ? widget.conversationId : null,
     );
-    if (state != AppLifecycleState.resumed) _typing?.stop();
+    if (state != AppLifecycleState.resumed) {
+      _typing?.stop();
+    } else if (ref.read(chatMessagesProvider(widget.conversationId)).value
+        case final messages?) {
+      // What came while the app was in the background is on screen now.
+      _markReadIfNeeded(messages);
+    }
   }
 
   void _onScroll() {
@@ -145,6 +156,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   }
 
   void _startEdit(Message m) {
+    if (_editing == null) {
+      _beforeEdit = _input.value;
+      _replyBeforeEdit = _replyTo;
+    }
     setState(() {
       _editing = m;
       _replyTo = null;
@@ -156,9 +171,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _inputFocus.requestFocus();
   }
 
-  void _cancelEdit() {
-    _input.clear();
-    setState(() => _editing = null);
+  void _endEdit() {
+    _input.value = _beforeEdit;
+    _beforeEdit = TextEditingValue.empty;
+    setState(() {
+      _editing = null;
+      _replyTo = _replyBeforeEdit;
+      _replyBeforeEdit = null;
+    });
   }
 
   void _saveEdit() {
@@ -185,7 +205,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         );
     if (saved) HapticFeedback.lightImpact();
     _typing?.stop();
-    _cancelEdit();
+    _endEdit();
   }
 
   void _send() {
@@ -361,7 +381,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     ),
   );
 
-  void _markReadIfNeeded(List<Message> messages, String me, bool isGroup) {
+  /// Only while the app is in front: a message that arrives behind a locked screen was not read,
+  /// and the sender must not be told that it was.
+  void _markReadIfNeeded(List<Message> messages) {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    final me = ref.read(currentUidProvider);
     final newest = messages.where((m) => !m.pending).firstOrNull;
     if (newest == null || newest.id == _lastMarkedId || newest.senderId == me) {
       return;
@@ -371,7 +396,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .read(chatSenderProvider)
         .markRead(
           widget.conversationId,
-          isGroup: isGroup,
+          isGroup: !Conversation.isDirectId(widget.conversationId),
           lastMessageId: newest.id,
         );
   }
@@ -404,8 +429,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .read(conversationProvider(widget.conversationId))
         .value
         ?.lastMessage;
+    if (_editing?.id == m.id) _endEdit();
     if (_replyTo?.messageId == m.id) setState(() => _replyTo = null);
-    if (_editing?.id == m.id) _cancelEdit();
     try {
       await ref
           .read(chatSenderProvider)
@@ -494,7 +519,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   /// Scrolls until [messageId]'s row is built, loading older pages when needed, then brings it
   /// into view and tints it for a moment. The list is reversed, so older means a larger offset.
   void _startReply(Message m) {
-    if (_editing != null) _cancelEdit();
+    if (_editing != null) _endEdit();
     setState(
       () => _replyTo = ReplyRef(
         messageId: m.id,
@@ -792,15 +817,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final myRole =
         members.where((m) => m.uid == me).firstOrNull?.groupRole ??
         GroupRole.none;
+    final error = conversationAsync.error;
     // Removed from a group (or never a member): reads are denied from then on.
     final removed =
-        conversationAsync.hasError ||
+        (error != null && AppFailure.from(error) is PermissionFailure) ||
         (conversation != null && !conversation.memberIds.contains(me));
+    // Anything else (a lost connection, a server problem) can be tried again.
+    final failed = error != null && !removed;
     final iBlocked =
         otherId != null &&
         (ref.watch(blockedUidsProvider).value?.contains(otherId) ?? false);
     final canSend =
         !removed &&
+        !failed &&
         !iBlocked &&
         (!isGroup || GroupPolicy.canSend(conversation!.permissions, myRole));
     final canPin =
@@ -862,11 +891,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
     ref.listen(chatMessagesProvider(widget.conversationId), (_, next) {
       if (next case AsyncData(:final value)) {
-        _markReadIfNeeded(
-          value,
-          me,
-          !Conversation.isDirectId(widget.conversationId),
-        );
+        _markReadIfNeeded(value);
       }
     });
 
@@ -1074,6 +1099,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     );
                   }
                   final reply = m.replyTo;
+                  final quoted = reply == null
+                      ? null
+                      : value.where((x) => x.id == reply.messageId).firstOrNull;
                   // In a group, reactions from people I blocked are left out like their
                   // messages; in a direct chat the block already stops new ones.
                   final reactionGroups = m.deletedForEveryone
@@ -1136,11 +1164,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   ),
                             replyPlaceholder: reply == null
                                 ? null
-                                : value.any(
-                                    (x) =>
-                                        x.id == reply.messageId &&
-                                        x.deletedForEveryone,
-                                  )
+                                : (quoted?.deletedForEveryone ?? false)
                                 ? MessagePolicy.deletedText
                                 : BlockPolicy.hides(
                                     isGroup: isGroup,
@@ -1150,6 +1174,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                                   )
                                 ? BlockPolicy.hiddenMessage
                                 : null,
+                            replyText: quoted == null
+                                ? null
+                                : MessagePolicy.summary(quoted),
                           ),
                         ),
                       ),
@@ -1174,8 +1201,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   );
                 },
               ),
-              AsyncError(:final error) => Center(
-                child: Text(describeFailure(error)),
+              AsyncError(:final error) => TryAgain(
+                key: const Key('retryMessages'),
+                message: describeFailure(error),
+                onPressed: () =>
+                    ref.invalidate(chatMessagesProvider(widget.conversationId)),
               ),
               _ => const Center(child: CircularProgressIndicator()),
             },
@@ -1197,7 +1227,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               replyTo: _replyTo,
               onCancelReply: () => setState(() => _replyTo = null),
               editing: _editing,
-              onCancelEdit: _cancelEdit,
+              onCancelEdit: _endEdit,
               focusNode: _inputFocus,
               onSend: _send,
               onAttach: _attach,
@@ -1214,12 +1244,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 child: const Text('Unblock'),
               ),
             )
-          else if (conversation != null || removed)
+          else if (failed)
             _ClosedComposer(
-              text: removed
-                  ? 'You are no longer a member of this group.'
-                  : 'Only admins can send messages.',
-            ),
+              text: describeFailure(error),
+              action: TextButton(
+                key: const Key('retryChat'),
+                onPressed: () =>
+                    ref.invalidate(conversationProvider(widget.conversationId)),
+                child: const Text('Try again'),
+              ),
+            )
+          else if (removed)
+            _ClosedComposer(
+              text: Conversation.isDirectId(widget.conversationId)
+                  ? 'This chat is not available.'
+                  : 'You are no longer a member of this group.',
+            )
+          else if (conversation != null)
+            const _ClosedComposer(text: 'Only admins can send messages.'),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/widgets/try_again.dart';
 import '../../media/presentation/group_photo.dart';
 import '../domain/profile.dart';
 import 'profile_photo.dart';
@@ -88,7 +89,10 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ],
         ),
-        AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+        AsyncError(:final error) => TryAgain(
+          message: describeFailure(error),
+          onPressed: () => ref.invalidate(profileOfUidProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

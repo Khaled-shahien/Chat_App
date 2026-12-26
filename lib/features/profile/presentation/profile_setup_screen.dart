@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../auth/presentation/sign_out.dart';
 import '../domain/profile.dart';
 import 'profile_providers.dart';
 
@@ -55,7 +56,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         title: const Text('Set up your profile'),
         actions: [
           TextButton(
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
+            onPressed: () => signOut(ref),
             child: const Text('Sign out'),
           ),
         ],

@@ -22,10 +22,11 @@ final myProfileProvider = Provider<AsyncValue<Profile?>>((ref) {
   if (uid == null) {
     return auth.isLoading ? const AsyncLoading() : const AsyncData(null);
   }
-  return ref.watch(_profileOfUidProvider(uid));
+  return ref.watch(profileOfUidProvider(uid));
 });
 
-final _profileOfUidProvider = StreamProvider.family<Profile?, String>(
+/// My profile by uid; a try-again button reloads it.
+final profileOfUidProvider = StreamProvider.family<Profile?, String>(
   (ref, uid) => ref.watch(profileRepositoryProvider).watch(uid),
 );
 

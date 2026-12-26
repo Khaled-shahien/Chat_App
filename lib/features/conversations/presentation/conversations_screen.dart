@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../domain/read_receipts.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/try_again.dart';
+import '../../auth/presentation/sign_out.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../../core/widgets/action_sheet.dart';
 import '../../media/presentation/group_photo.dart';
-import '../../media/presentation/media_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
-import '../../notifications/presentation/push_providers.dart';
 import '../../invites/domain/invite.dart';
 import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
@@ -76,82 +77,110 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   }
 
   Future<void> _signOut() async {
-    await ref.read(pushServiceProvider).unregister();
-    // While still signed in: the rules need auth to end my session and stamp last seen.
-    await ref.read(presenceRepositoryProvider).disconnect();
-    await ref.read(authRepositoryProvider).signOut();
-    await ref.read(mediaDiskCacheProvider).clear().catchError((Object _) {});
+    final ok = await confirmAction(
+      context,
+      title: 'Sign out?',
+      body: 'You will need your email and password to come back. Your chats stay in your account.',
+      action: 'Sign out',
+      actionKey: const Key('confirmSignOut'),
+    );
+    if (ok && mounted) await signOut(ref);
   }
 
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(conversationListProvider);
     final me = ref.watch(myProfileProvider).value;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_showArchived ? 'Archived' : 'Chats'),
-        leading: _showArchived
-            ? IconButton(
-                tooltip: 'Back',
-                icon: const BackButtonIcon(),
-                onPressed: () => setState(() => _showArchived = false),
-              )
-            : null,
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'More',
-            onSelected: (v) => switch (v) {
-              'signOut' => _signOut(),
-              'privacy' => context.push('/privacy'),
-              'starred' => context.push('/starred'),
-              'profile' => context.push('/profile'),
-              'join' => _joinWithLink(),
-              _ => null,
-            },
-            itemBuilder: (_) => [
-              if (me != null)
-                PopupMenuItem(enabled: false, child: Text('@${me.username}')),
-              const PopupMenuItem(value: 'profile', child: Text('Profile')),
-              const PopupMenuItem(
-                value: 'starred',
-                child: Text('Starred messages'),
-              ),
-              const PopupMenuItem(value: 'join', child: Text('Join with link')),
-              const PopupMenuItem(value: 'privacy', child: Text('Privacy')),
-              const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: _showArchived
-          ? null
-          : FloatingActionButton(
-              tooltip: 'New chat',
-              onPressed: () => context.push('/new-chat'),
-              child: const Icon(Icons.edit_outlined),
-            ),
-      body: switch (list) {
-        AsyncData(:final value) => _buildList(value),
-        AsyncError(:final error) => _Message(
-          icon: Icons.cloud_off,
-          text: describeFailure(error),
-          action: TextButton(
-            onPressed: () => ref.invalidate(myConversationsProvider),
-            child: const Text('Retry'),
-          ),
-        ),
-        _ => const Center(child: CircularProgressIndicator()),
+    return PopScope(
+      // Back from the archived chats goes to the chats, not out of the app.
+      canPop: !_showArchived,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _showArchived = false);
       },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_showArchived ? 'Archived' : 'Chats'),
+          leading: _showArchived
+              ? IconButton(
+                  tooltip: 'Back',
+                  icon: const BackButtonIcon(),
+                  onPressed: () => setState(() => _showArchived = false),
+                )
+              : null,
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              onSelected: (v) => switch (v) {
+                'signOut' => _signOut(),
+                'privacy' => context.push('/privacy'),
+                'starred' => context.push('/starred'),
+                'profile' => context.push('/profile'),
+                'join' => _joinWithLink(),
+                _ => null,
+              },
+              itemBuilder: (_) => [
+                if (me != null)
+                  PopupMenuItem(enabled: false, child: Text('@${me.username}')),
+                const PopupMenuItem(value: 'profile', child: Text('Profile')),
+                const PopupMenuItem(
+                  value: 'starred',
+                  child: Text('Starred messages'),
+                ),
+                const PopupMenuItem(
+                  value: 'join',
+                  child: Text('Join with link'),
+                ),
+                const PopupMenuItem(value: 'privacy', child: Text('Privacy')),
+                const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
+              ],
+            ),
+          ],
+        ),
+        floatingActionButton: _showArchived
+            ? null
+            : FloatingActionButton(
+                tooltip: 'New chat',
+                onPressed: () => context.push('/new-chat'),
+                child: const Icon(Icons.edit_outlined),
+              ),
+        body: switch (list) {
+          AsyncData(:final value) => _buildList(value),
+          AsyncError(:final error) => TryAgain(
+            message: describeFailure(error),
+            onPressed: () {
+              // Either of the two may be the one that failed.
+              ref.invalidate(myConversationsProvider);
+              ref.invalidate(myMemberStatesProvider);
+            },
+          ),
+          _ => const Center(child: CircularProgressIndicator()),
+        },
+      ),
     );
   }
+
+  void _loadMoreSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) ref.read(myConversationsProvider.notifier).loadMore();
+  });
 
   Widget _buildList(List<ConversationListItem> all) {
     final archivedCount = all.where((i) => i.archived).length;
     final items = all.where((i) => i.archived == _showArchived).toList();
+    // Everything loaded so far is on the other side of the archive: look further.
+    if (items.isEmpty) _loadMoreSoon();
     if (items.isEmpty && archivedCount == 0) {
-      return const _Message(
+      return _Message(
         icon: Icons.forum_outlined,
-        text: 'No chats yet.\nTap the pencil to find someone by username.',
+        text: 'No chats yet.\nFind someone by name or username to start one.',
+        action: Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: FilledButton.icon(
+            key: const Key('firstChat'),
+            onPressed: () => context.push('/new-chat'),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Start a chat'),
+          ),
+        ),
       );
     }
     return ListView.builder(
@@ -166,6 +195,10 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
             );
           }
           i -= 1;
+        }
+        if (i == items.length - 1) {
+          // The last row is on screen: get the next page, if there is one.
+          _loadMoreSoon();
         }
         return ConversationTile(item: items[i]);
       },
@@ -192,7 +225,9 @@ class ConversationTile extends ConsumerWidget {
                 conversationId: c.id,
                 lastActivityAt: c.lastActivityAt,
                 lastReadAt: ReadReceiptsPolicy.latest(
-                  item.state?.lastReadAt,
+                  // Someone new to a group has read nothing yet; what was written before they
+                  // came is history, not unread messages.
+                  item.state?.lastReadAt ?? item.state?.joinedAt,
                   ref.watch(privateReadsProvider).value?[c.id],
                 ),
               )),

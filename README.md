@@ -9,6 +9,7 @@ receipts, presence, typing indicators, media, voice notes and push
 notifications. It runs entirely on free tiers (Firebase Spark and Supabase
 Free), and the security rules enforce every write.
 
+[![Quality Checks](https://github.com/Khaled-shahien/Chat_App/actions/workflows/flutter-quality.yml/badge.svg?branch=main)](https://github.com/Khaled-shahien/Chat_App/actions/workflows/flutter-quality.yml)
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white)
 ![Riverpod](https://img.shields.io/badge/State-Riverpod%203-00B4AB?style=flat-square)
@@ -67,7 +68,8 @@ deleted. No real conversations are shown.
 - Add and remove members, promote, demote, hand over ownership and leave
 - Group photos, system lines for every membership change, and sender photos
   beside each run of messages
-- Invite links with a preview, which can be reset or turned off
+- Invite links with a preview, which can be reset or turned off, and are
+  replaced when a member is removed
 
 ### Presence, receipts and notifications
 
@@ -89,7 +91,7 @@ deleted. No real conversations are shown.
 ### Security model
 
 - Every Firestore and Realtime Database write is checked by security rules
-  (95 emulator tests). Multi-document invariants use batched writes checked
+  (100 emulator tests). Multi-document invariants use batched writes checked
   with `getAfter` and `existsAfter`
 - Media sits in a private Supabase bucket. Clients get only short-lived signed
   URLs, and only after the Edge Function has checked their Firebase ID token
@@ -156,6 +158,7 @@ supabase/
 ├── functions/      # media-url, notify, invite-preview (+ shared policies and tests)
 └── migrations/     # Tables for notification log and rate limits
 tests/rules/        # Firestore and RTDB rules tests, end-to-end scripts
+tests/local/        # The whole backend on this computer, with example data
 ```
 
 Each feature keeps its `domain/`, `data/` and `presentation/` layers apart.
@@ -185,6 +188,18 @@ client configuration in `lib/firebase_options_dev.dart` and
 `android/app/google-services.json` only identifies that project. It is not a
 secret: access is decided by the security rules.
 
+### Run it on your computer only
+
+[`tests/local`](tests/local/README.md) starts the Firebase emulators and the real
+Edge Functions with example people and chats, so nothing touches the shared
+project:
+
+```sh
+firebase emulators:start --only auth,firestore,database
+cd tests/local && deno run -A server.ts --seed
+flutter run --dart-define=LOCAL_BACKEND=10.0.2.2
+```
+
 ### Use your own backend
 
 [`docs/REALTIME_CHAT_DEPLOYMENT_GUIDE.md`](docs/REALTIME_CHAT_DEPLOYMENT_GUIDE.md)
@@ -209,11 +224,11 @@ Never commit a service-account key; `.gitignore` blocks
 
 | Suite | Tests | Command |
 | --- | --- | --- |
-| App unit and widget tests | 228 | `flutter test` |
-| Firestore and RTDB security rules (emulators) | 95 | `cd tests/rules && npm ci && npm test` |
-| Edge Function policies | 9 | `cd supabase/functions && deno test -A _shared/policy.test.ts` |
+| App unit and widget tests | 268 | `flutter test` |
+| Firestore and RTDB security rules (emulators) | 100 | `cd tests/rules && npm ci && npm test` |
+| Edge Function policies | 11 | `cd supabase/functions && deno test -A _shared/policy.test.ts` |
 
-All of these pass, last verified on 2026-12-16. Each feature was also checked
+All of these pass, last verified on 2026-12-26. Each feature was also checked
 live on an Android emulator against the development project, with scripted
 bot users on the other side (`tests/rules/bots.e2e.mjs`). Those checks are
 recorded in

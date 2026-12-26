@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/widgets/try_again.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../profile/presentation/profile_providers.dart';
 import 'safety_actions.dart';
@@ -41,7 +42,10 @@ class BlockedUsersScreen extends ConsumerWidget {
               ),
           ],
         ),
-        AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+        AsyncError(:final error) => TryAgain(
+          message: describeFailure(error),
+          onPressed: () => ref.invalidate(blockedUidsProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

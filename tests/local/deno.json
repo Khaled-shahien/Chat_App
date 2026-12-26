@@ -1,0 +1,16 @@
+{
+  "scopes": {
+    "../../supabase/functions/media-url/": {
+      "npm:@supabase/supabase-js@2.45.4": "./supabase.ts",
+      "../../supabase/functions/_shared/firebase.ts": "./firebase.ts"
+    },
+    "../../supabase/functions/notify/": {
+      "npm:@supabase/supabase-js@2.45.4": "./supabase.ts",
+      "../../supabase/functions/_shared/firebase.ts": "./firebase.ts"
+    },
+    "../../supabase/functions/invite-preview/": {
+      "npm:@supabase/supabase-js@2.45.4": "./supabase.ts",
+      "../../supabase/functions/_shared/firebase.ts": "./firebase.ts"
+    }
+  }
+}

@@ -31,7 +31,8 @@ _Phase 2 · Firestore unless marked RTDB or Drift._ Timestamps are server timest
 | lastSentAt | timestamp | rate-limit anchor, rule-checked |
 
 ### `users/{uid}/devices/{deviceId}` — owner + functions
-`fcmToken`, `platform`, `appVersion`, `locale`, `activeConversationId?`, `updatedAt`.
+`fcmToken`, `platform`, `appVersion`, `locale` (language of the notification text), `updatedAt`.
+`activeConversationId` is no longer used; the app writes null to clear what older versions left.
 
 ### `users/{uid}/blocked/{blockedUid}` — owner only
 `createdAt`. Functions mirror into `blocks/{pairId}` so rules can check either direction.

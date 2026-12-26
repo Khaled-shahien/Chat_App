@@ -17,7 +17,12 @@ class FirestoreSafetyRepository implements SafetyRepository {
       // The rules only allow reading blocks I made, so the query must say so.
       .where('blocker', isEqualTo: me)
       .snapshots()
-      .map((s) => {for (final d in s.docs) d.data()['blocked'] as String})
+      .map(
+        (s) => {
+          for (final d in s.docs)
+            if (d.data()['blocked'] case final String uid) uid,
+        },
+      )
       .handleError((Object e) => throw AppFailure.from(e));
 
   @override

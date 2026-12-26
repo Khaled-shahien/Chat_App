@@ -159,8 +159,9 @@ watermarks with the message timestamp. Users with read receipts disabled don't p
 - Payload: data message plus notification block, built according to the recipient's preview
   preference (`full` / `senderOnly` / `generic`). Android channels: `messages`, `groups`,
   `mentions`, `system`. `tag = conversationId` groups notifications.
-- Suppression: skip sender, muted conversations, and devices whose `activeConversationId`
-  (set while the chat screen is visible, cleared on pause) equals this conversation.
+- Suppression: skip the sender, muted conversations (a mention still gets through) and people
+  who blocked the sender. A push for the chat on screen is sent, and the app does not show it:
+  keeping that state on the server silenced a chat after a crash.
 - Deep link: `chatapp://conversation/{id}` handled by `go_router`; tap handlers for
   foreground, background and terminated states all route through one `NotificationRouter`.
 

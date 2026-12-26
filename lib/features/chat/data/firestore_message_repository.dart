@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/firestore_fields.dart';
 import '../domain/message.dart';
 import '../domain/message_repository.dart';
 import '../domain/search.dart';
@@ -9,36 +10,45 @@ class FirestoreMessageRepository implements MessageRepository {
 
   final FirebaseFirestore _db;
 
-  static Message fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
-    final data = d.data() ?? const {};
-    final reply = data['replyTo'] as Map<String, dynamic>?;
+  static Message fromDoc(DocumentSnapshot<Map<String, dynamic>> d) => fromData(
+    d.id,
+    d.data() ?? const {},
+    pending: d.metadata.hasPendingWrites,
+  );
+
+  static Message fromData(
+    String id,
+    Map<String, dynamic> data, {
+    bool pending = false,
+  }) {
+    final reply = mapOf(data['replyTo']);
     return Message(
-      id: d.id,
-      senderId: data['senderId'] as String? ?? '',
+      id: id,
+      senderId: textOf(data['senderId']) ?? '',
       type: MessageType.values.asNameMap()[data['type']] ?? MessageType.text,
-      text: data['text'] as String?,
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
-      editedAt: (data['editedAt'] as Timestamp?)?.toDate(),
-      deletedForEveryone: data['deletedForEveryone'] as bool? ?? false,
-      forwarded: data['forwarded'] as bool? ?? false,
-      pending: d.metadata.hasPendingWrites,
+      text: textOf(data['text']),
+      createdAt: timeOf(data['createdAt']),
+      editedAt: timeOf(data['editedAt']),
+      deletedForEveryone: flagOf(data['deletedForEveryone']),
+      forwarded: flagOf(data['forwarded']),
+      pending: pending,
       attachments: [
-        for (final a in data['attachments'] as List? ?? const [])
-          if (a is Map<String, dynamic>) Attachment.fromMap(a),
+        for (final a in listOf(data['attachments']))
+          if (a is Map) Attachment.fromMap(a),
       ],
       location: SharedLocation.fromMap(data['location']),
       event: SystemEvent.fromMap(data['event']),
       reactions: {
-        for (final e in (data['reactions'] as Map? ?? const {}).entries)
+        for (final e in (mapOf(data['reactions']) ?? const {}).entries)
           if (e.key is String && e.value is String)
             e.key as String: e.value as String,
       },
       replyTo: reply == null
           ? null
           : ReplyRef(
-              messageId: reply['messageId'] as String? ?? '',
-              senderId: reply['senderId'] as String? ?? '',
-              preview: reply['preview'] as String? ?? '',
+              messageId: textOf(reply['messageId']) ?? '',
+              senderId: textOf(reply['senderId']) ?? '',
+              preview: textOf(reply['preview']) ?? '',
             ),
     );
   }

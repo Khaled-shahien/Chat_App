@@ -64,3 +64,6 @@ tests/rules/.e2e-bots.json
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Files uploaded to the local backend
+tests/local/.files/

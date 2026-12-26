@@ -19,6 +19,7 @@ class MessageBubble extends StatelessWidget {
     this.senderName,
     this.onImageTap,
     this.replyPlaceholder,
+    this.replyText,
     this.starred = false,
     this.onReplyTap,
     this.replyAuthor,
@@ -43,6 +44,10 @@ class MessageBubble extends StatelessWidget {
   /// Shown instead of the quoted text, when the quoted message was deleted for everyone or
   /// is from someone I blocked.
   final String? replyPlaceholder;
+
+  /// What the quoted message says, when it is loaded. The preview inside a reply is written by
+  /// the person who replies, so it is only shown when the original is not at hand.
+  final String? replyText;
 
   final Message message;
   final bool mine;
@@ -137,6 +142,7 @@ class MessageBubble extends StatelessWidget {
             if (message.replyTo != null)
               _ReplyPreview(
                 reply: message.replyTo!,
+                text: replyText,
                 color: fg,
                 placeholder: replyPlaceholder,
                 author: replyAuthor,
@@ -347,11 +353,13 @@ class _ReplyPreview extends StatelessWidget {
     required this.reply,
     required this.color,
     this.placeholder,
+    this.text,
     this.author,
     this.onTap,
   });
 
   final ReplyRef reply;
+  final String? text;
   final Color color;
   final String? placeholder;
   final String? author;
@@ -388,7 +396,7 @@ class _ReplyPreview extends StatelessWidget {
               ),
             ),
           Text(
-            placeholder ?? reply.preview,
+            placeholder ?? text ?? reply.preview,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: placeholder != null

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/firestore_fields.dart';
 import '../domain/hidden.dart';
 
 class FirestoreHiddenRepository implements HiddenRepository {
@@ -36,9 +37,7 @@ class FirestoreHiddenRepository implements HiddenRepository {
       .map(
         (s) => {
           for (final d in s.docs)
-            if ((d.data()['clearedAt'] as Timestamp?)?.toDate()
-                case final DateTime t)
-              d.id: t,
+            if (timeOf(d.data()['clearedAt']) case final DateTime t) d.id: t,
         },
       );
 

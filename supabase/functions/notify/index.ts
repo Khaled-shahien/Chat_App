@@ -2,7 +2,7 @@
 // message write commits.
 //
 // POST /notify  Authorization: Bearer <Firebase ID token>
-//   { "conversationId", "messageId" }  ->  { "sent": n, "skipped": n }
+//   { "conversationId", "messageId" }  ->  { "sent": n, "skipped": n, "failed": n }
 //
 // Trust: the payload is rebuilt from Firestore server-side. The caller must be the
 // message's sender, the message must be recent, and each message is fanned out once.
@@ -18,7 +18,13 @@ import {
   sendFcm,
   verifyFirebaseIdToken,
 } from '../_shared/firebase.ts';
-import { buildContent, isMuted, type Preview } from '../_shared/notify_policy.ts';
+import {
+  buildContent,
+  forEachLimited,
+  isMuted,
+  langOf,
+  type Preview,
+} from '../_shared/notify_policy.ts';
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
@@ -27,6 +33,9 @@ const supabase = createClient(
 );
 
 const MAX_AGE_MS = 10 * 60 * 1000;
+
+/** Recipients handled at the same time: quick for a full group, gentle on the free plan. */
+const PARALLEL = 10;
 
 Deno.serve(handle(async (req) => {
   const uid = await verifyFirebaseIdToken(req);
@@ -62,9 +71,10 @@ Deno.serve(handle(async (req) => {
 
   let sent = 0;
   let skipped = 0;
+  let failedDevices = 0;
   const now = Date.now();
 
-  for (const recipient of recipients) {
+  const failed = await forEachLimited(recipients, PARALLEL, async (recipient) => {
     const [member, settingsDoc, devices, block] = await Promise.all([
       getDoc(`conversations/${conversationId}/members/${recipient}`),
       getDoc(`users/${recipient}`),
@@ -75,33 +85,35 @@ Deno.serve(handle(async (req) => {
     // (in a direct chat the rules already stop the message; this covers shared groups).
     if (block) {
       skipped++;
-      continue;
+      return;
     }
     // Mentions break through a mute, as users expect.
     if (isMuted(member, now) && !mentions.includes(recipient)) {
       skipped++;
-      continue;
+      return;
     }
     const settings = (settingsDoc?.settings ?? {}) as Record<string, unknown>;
     const preview = (['full', 'senderOnly', 'generic'].includes(String(settings.notificationPreview))
       ? settings.notificationPreview
       : 'full') as Preview;
-    const content = buildContent({
-      preview,
-      senderName,
-      groupName,
-      type: String(message.type ?? 'text'),
-      text: typeof message.text === 'string' ? message.text : undefined,
-    });
-
-    for (const [deviceId, device] of devices) {
-      if (device.activeConversationId === conversationId || typeof device.fcmToken !== 'string') {
+    // Each phone on its own: one that fails must not silence the person's other phones.
+    failedDevices += await forEachLimited(devices, PARALLEL, async ([deviceId, device]) => {
+      // `activeConversationId`, which older apps still write, is ignored on purpose: it stays
+      // set after a crash. The app itself does not show a push for the chat on screen.
+      if (typeof device.fcmToken !== 'string') {
         skipped++;
-        continue;
+        return;
       }
       const result = await sendFcm({
         token: device.fcmToken,
-        notification: content,
+        notification: buildContent({
+          preview,
+          senderName,
+          groupName,
+          type: String(message.type ?? 'text'),
+          text: typeof message.text === 'string' ? message.text : undefined,
+          lang: langOf(device.locale),
+        }),
         data: { type: 'message', conversationId, messageId },
         android: {
           priority: 'HIGH',
@@ -115,8 +127,9 @@ Deno.serve(handle(async (req) => {
       });
       if (result === 'ok') sent++;
       else if (result === 'unregistered') await deleteDoc(`users/${recipient}/devices/${deviceId}`);
-    }
-  }
+      else throw new Error(`FCM: ${result}`);
+    });
+  });
 
-  return json(200, { sent, skipped });
+  return json(200, { sent, skipped, failed: failed + failedDevices });
 }));

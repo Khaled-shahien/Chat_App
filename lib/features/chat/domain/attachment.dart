@@ -1,3 +1,5 @@
+import '../../../core/doc_fields.dart';
+
 /// Metadata of an uploaded file stored on the message (`attachments[]`). The bytes live in
 /// the private Supabase bucket under [storagePath] and are fetched through signed URLs.
 class Attachment {
@@ -46,17 +48,17 @@ class Attachment {
     waveform: waveform,
   );
 
-  factory Attachment.fromMap(Map<String, dynamic> m) => Attachment(
-    storagePath: m['storagePath'] as String? ?? '',
-    mime: m['mime'] as String? ?? 'application/octet-stream',
-    size: (m['size'] as num?)?.toInt() ?? 0,
-    width: (m['width'] as num?)?.toInt(),
-    height: (m['height'] as num?)?.toInt(),
-    name: m['name'] as String?,
-    durationMs: (m['durationMs'] as num?)?.toInt(),
+  factory Attachment.fromMap(Map<Object?, Object?> m) => Attachment(
+    storagePath: textOf(m['storagePath']) ?? '',
+    mime: textOf(m['mime']) ?? 'application/octet-stream',
+    size: intOf(m['size']) ?? 0,
+    width: intOf(m['width']),
+    height: intOf(m['height']),
+    name: textOf(m['name']),
+    durationMs: intOf(m['durationMs']),
     waveform: [
-      for (final v in (m['waveform'] as List?) ?? const [])
-        if (v is num) v.toInt().clamp(0, 100),
+      for (final v in listOf(m['waveform']))
+        if (v is num && v.isFinite) v.toInt().clamp(0, 100),
     ],
   );
 

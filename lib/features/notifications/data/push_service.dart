@@ -36,6 +36,9 @@ const _channels = [
 // API is kept deliberately.
 // ignore_for_file: deprecated_member_use
 
+/// White shape for the status bar; the launcher icon would show as a plain square.
+const _statusBarIcon = '@drawable/ic_stat_chat';
+
 /// Registers this device's FCM token, keeps it fresh, shows foreground pushes and routes
 /// taps to the right conversation.
 class PushService {
@@ -43,9 +46,11 @@ class PushService {
     this._db,
     this._messaging,
     this._local, {
+    bool enabled = true,
     @visibleForTesting bool? supported,
   }) : _supported =
-           supported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+           supported ??
+           (enabled && !kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
   final FirebaseFirestore _db;
   final FirebaseMessaging _messaging;
@@ -66,9 +71,10 @@ class PushService {
 
   Future<void> init() async {
     if (!_supported) return;
+    unawaited(finishSignOut());
     await _local.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(_statusBarIcon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -90,7 +96,16 @@ class PushService {
     _fgSub = FirebaseMessaging.onMessage.listen(_showForeground);
     _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_routeTap);
     final initial = await _messaging.getInitialMessage();
-    if (initial != null) _routeTap(initial);
+    if (initial != null) return _routeTap(initial);
+    // Notifications shown by the app itself (it was open) are not known to FCM: tapping one
+    // after the app was closed starts the app through the local plugin.
+    final launch = await _local.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      if (launch?.notificationResponse?.payload case final id?
+          when id.isNotEmpty) {
+        _taps.add(id);
+      }
+    }
   }
 
   /// Called after sign-in: asks permission (Android 13+/iOS) and stores the token.
@@ -103,7 +118,15 @@ class PushService {
     await _tokenSub?.cancel();
     // Listen first: a token that is not available yet arrives here later.
     _tokenSub = _messaging.onTokenRefresh.listen(_writeToken);
-    await _saveCurrentToken();
+    // Never save a token that the account before this one still has on the server.
+    if (await _dropStaleToken()) await _saveCurrentToken();
+  }
+
+  /// Ends a sign-out that could not reach the server: until its token is dropped, this phone
+  /// keeps getting the old account's messages. Called when the app starts and comes back.
+  Future<void> finishSignOut() async {
+    if (!_supported || !await _tokenIsStale()) return;
+    if (await _dropStaleToken() && _uid != null) await _saveCurrentToken();
   }
 
   /// FCM cannot always give a token (no network, no Play services). The user
@@ -119,6 +142,9 @@ class PushService {
   }
 
   /// Called before sign-out so this device stops receiving the user's pushes.
+  ///
+  /// The token itself is dropped too: when the server cannot be reached, the device entry of
+  /// the old account stays, and its pushes would reach whoever signs in here next.
   Future<void> unregister() async {
     await _tokenSub?.cancel();
     _tokenSub = null;
@@ -126,20 +152,42 @@ class PushService {
     final deviceId = _deviceId;
     _uid = null;
     if (uid == null || deviceId == null) return;
-    await _db
-        .doc('users/$uid/devices/$deviceId')
-        .delete()
-        .catchError((Object _) {});
+    final prefs = await SharedPreferences.getInstance();
+    // Kept until the token is really gone, so the next sign-in finishes the job.
+    await prefs.setBool(_staleTokenKey, true);
+    await Future.wait([
+      _db
+          .doc('users/$uid/devices/$deviceId')
+          .delete()
+          .catchError((Object _) {}),
+      _dropStaleToken(),
+    ]);
   }
 
-  /// Suppresses server pushes for the conversation on screen (null when none).
-  Future<void> setActiveConversation(String? conversationId) async {
-    _activeConversationId = conversationId;
-    final uid = _uid;
-    final deviceId = _deviceId;
-    if (uid == null || deviceId == null) return;
-    await _saveCurrentToken();
+  static const _staleTokenKey = 'push_token_of_signed_out_account';
+
+  Future<bool> _tokenIsStale() async =>
+      (await SharedPreferences.getInstance()).getBool(_staleTokenKey) ?? false;
+
+  /// True when no token of a signed-out account is left on this device.
+  Future<bool> _dropStaleToken() async {
+    if (!await _tokenIsStale()) return true;
+    try {
+      await _messaging.deleteToken();
+      await (await SharedPreferences.getInstance()).remove(_staleTokenKey);
+      return true;
+    } catch (_) {
+      // Offline or no Play services: tried again by [finishSignOut].
+      return false;
+    }
   }
+
+  /// The chat on screen (null when none): its pushes are not shown while the app is in front.
+  ///
+  /// This stays on the device. It used to be written to the server, which then skipped the push;
+  /// after a crash or a lost connection it stayed set, and the chat had no notifications at all.
+  void setActiveConversation(String? conversationId) =>
+      _activeConversationId = conversationId;
 
   Future<void> _writeToken(String token) async {
     final uid = _uid;
@@ -150,7 +198,10 @@ class PushService {
         .set({
           'fcmToken': token,
           'platform': Platform.isAndroid ? 'android' : 'ios',
-          'activeConversationId': _activeConversationId,
+          // The server says its own words ("Photo", "New message") in this language.
+          'locale': PlatformDispatcher.instance.locale.toLanguageTag(),
+          // Clears what older versions of the app may have left there.
+          'activeConversationId': null,
           'updatedAt': FieldValue.serverTimestamp(),
         })
         .catchError((Object _) {});
