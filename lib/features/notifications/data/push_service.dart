@@ -36,6 +36,9 @@ const _channels = [
 // API is kept deliberately.
 // ignore_for_file: deprecated_member_use
 
+/// White shape for the status bar; the launcher icon would show as a plain square.
+const _statusBarIcon = '@drawable/ic_stat_chat';
+
 /// Registers this device's FCM token, keeps it fresh, shows foreground pushes and routes
 /// taps to the right conversation.
 class PushService {
@@ -43,9 +46,11 @@ class PushService {
     this._db,
     this._messaging,
     this._local, {
+    bool enabled = true,
     @visibleForTesting bool? supported,
   }) : _supported =
-           supported ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+           supported ??
+           (enabled && !kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
   final FirebaseFirestore _db;
   final FirebaseMessaging _messaging;
@@ -68,7 +73,7 @@ class PushService {
     if (!_supported) return;
     await _local.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(_statusBarIcon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -90,7 +95,16 @@ class PushService {
     _fgSub = FirebaseMessaging.onMessage.listen(_showForeground);
     _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_routeTap);
     final initial = await _messaging.getInitialMessage();
-    if (initial != null) _routeTap(initial);
+    if (initial != null) return _routeTap(initial);
+    // Notifications shown by the app itself (it was open) are not known to FCM: tapping one
+    // after the app was closed starts the app through the local plugin.
+    final launch = await _local.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      if (launch?.notificationResponse?.payload case final id?
+          when id.isNotEmpty) {
+        _taps.add(id);
+      }
+    }
   }
 
   /// Called after sign-in: asks permission (Android 13+/iOS) and stores the token.
