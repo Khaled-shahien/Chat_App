@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/widgets/try_again.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/read_receipts.dart';
 import '../../conversations/presentation/conversation_providers.dart';
@@ -87,7 +88,10 @@ class PrivacyScreen extends ConsumerWidget {
             ),
           ],
         ),
-        AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+        AsyncError(:final error) => TryAgain(
+          message: describeFailure(error),
+          onPressed: () => ref.invalidate(myPrivacyProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

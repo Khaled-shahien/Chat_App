@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/try_again.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
@@ -98,8 +99,12 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                     },
                   );
                 }(),
-                AsyncError() => const Center(
-                  child: Text('Could not load your chats.'),
+                AsyncError() => TryAgain(
+                  message: 'Could not load your chats.',
+                  onPressed: () {
+                    ref.invalidate(myConversationsProvider);
+                    ref.invalidate(myMemberStatesProvider);
+                  },
                 ),
                 _ => const Center(child: CircularProgressIndicator()),
               },

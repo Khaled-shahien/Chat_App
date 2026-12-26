@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/widgets/try_again.dart';
 import '../../../core/time_format.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
@@ -40,7 +41,10 @@ class StarredScreen extends ConsumerWidget {
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (_, i) => StarredTile(star: value[i]),
         ),
-        AsyncError(:final error) => Center(child: Text(describeFailure(error))),
+        AsyncError(:final error) => TryAgain(
+          message: describeFailure(error),
+          onPressed: () => ref.invalidate(myStarsProvider),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );

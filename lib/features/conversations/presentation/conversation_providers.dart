@@ -30,11 +30,33 @@ final privateReadsProvider = StreamProvider<Map<String, DateTime>>(
       .watchPrivateReads(ref.watch(currentUidProvider)),
 );
 
-final myConversationsProvider = StreamProvider<List<Conversation>>(
-  (ref) => ref
+/// My chats, newest activity first, with a window that grows as I scroll.
+class MyConversations extends StreamNotifier<List<Conversation>> {
+  static const pageSize = 50;
+  int _limit = pageSize;
+  bool _exhausted = false;
+
+  @override
+  Stream<List<Conversation>> build() => ref
       .watch(conversationRepositoryProvider)
-      .watchMine(ref.watch(currentUidProvider)),
-);
+      .watchMine(ref.watch(currentUidProvider), limit: _limit)
+      .map((list) {
+        _exhausted = list.length < _limit;
+        return list;
+      });
+
+  /// Extends the window by one page. Called when the end of the list is on screen.
+  void loadMore() {
+    if (_exhausted || state.isLoading) return;
+    _limit += pageSize;
+    ref.invalidateSelf();
+  }
+}
+
+final myConversationsProvider =
+    StreamNotifierProvider<MyConversations, List<Conversation>>(
+      MyConversations.new,
+    );
 
 final myMemberStatesProvider = StreamProvider<Map<String, MemberState>>(
   (ref) => ref

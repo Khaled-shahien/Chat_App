@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/failure.dart';
+import '../core/widgets/try_again.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
@@ -62,7 +66,8 @@ String? redirectFor({
 }) => decideRedirect(
   authLoading: auth.isLoading,
   signedIn: auth.value != null,
-  profileLoading: profile.isLoading && !profile.hasValue,
+  // A profile that failed to load is not a missing one: the start screen offers to try again.
+  profileLoading: !profile.hasValue,
   hasProfile: profile.value != null,
   location: location,
   pending: pending,
@@ -188,10 +193,68 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class _Splash extends StatelessWidget {
+/// The start screen: a spinner while the account loads, and a way on when it does not.
+class _Splash extends ConsumerStatefulWidget {
   const _Splash();
 
   @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+  ConsumerState<_Splash> createState() => _SplashState();
+}
+
+class _SplashState extends ConsumerState<_Splash> {
+  static const _patience = Duration(seconds: 8);
+
+  late final Timer _timer = Timer(
+    _patience,
+    () => setState(() => _slow = true),
+  );
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  void _retry() {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid != null) ref.invalidate(profileOfUidProvider(uid));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ref.watch(myProfileProvider);
+    final signedIn = ref.watch(authStateProvider).value != null;
+    final error = profile.hasValue ? null : profile.error;
+    return Scaffold(
+      body: SafeArea(
+        child: error == null && !(_slow && signedIn)
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Expanded(
+                    child: TryAgain(
+                      key: const Key('startRetry'),
+                      message: error == null
+                          ? 'Your account is taking long to load. Check your connection.'
+                          : describeFailure(error),
+                      onPressed: _retry,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.read(authRepositoryProvider).signOut(),
+                    child: const Text('Sign out'),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+      ),
+    );
+  }
 }

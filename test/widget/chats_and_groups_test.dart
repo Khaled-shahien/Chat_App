@@ -1,0 +1,179 @@
+import 'package:chat/app/router.dart';
+import 'package:chat/features/auth/presentation/sign_out.dart';
+import 'package:chat/features/conversations/domain/conversation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/fake_chat.dart';
+
+void main() {
+  group('chat list', () {
+    testWidgets('more than fifty chats are reached by scrolling', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      for (var i = 0; i < 70; i++) {
+        chat.addGroup(
+          id: 'g$i',
+          name: 'Group $i',
+          ago: Duration(minutes: i),
+        );
+      }
+      await pumpChatApp(tester, chat);
+      expect(chat.conversationRepo.limits, [50]);
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -700));
+        await settle(tester);
+      }
+      expect(chat.conversationRepo.limits, [50, 100]);
+      expect(find.text('Group 69'), findsOneWidget);
+    });
+
+    testWidgets('an empty list offers the first chat', (tester) async {
+      final chat = FakeChat();
+      await pumpChatApp(tester, chat);
+      await tester.tap(find.byKey(const Key('firstChat')));
+      await settle(tester);
+      expect(find.byKey(const Key('firstChat')), findsNothing);
+    });
+
+    testWidgets('Back leaves the archived chats, not the app', (tester) async {
+      final chat = FakeChat();
+      final id = chat.addGroup();
+      chat.members.value = {
+        id: [
+          MemberState(
+            conversationId: id,
+            uid: 'me',
+            role: 'owner',
+            archived: true,
+          ),
+        ],
+      };
+      await pumpChatApp(tester, chat);
+      await tester.tap(find.text('Archived (1)'));
+      await settle(tester);
+      expect(find.text('Weekend trip'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Chats'), findsOneWidget);
+      expect(find.text('Archived (1)'), findsOneWidget);
+    });
+  });
+
+  group('signing out', () {
+    Future<void> choose(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await settle(tester);
+      await tester.tap(find.text('Sign out'));
+      await settle(tester);
+    }
+
+    testWidgets('asks first', (tester) async {
+      final chat = FakeChat();
+      await pumpChatApp(tester, chat);
+      await choose(tester);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(chat.calls, isEmpty);
+    });
+
+    testWidgets('works when the server does not answer', (tester) async {
+      final chat = FakeChat();
+      chat.push.hangs = true;
+      await pumpChatApp(tester, chat);
+      await choose(tester);
+      await tester.tap(find.byKey(const Key('confirmSignOut')));
+      await settle(tester);
+      expect(chat.calls, ['presence off']);
+      await tester.pump(signOutStepLimit);
+      await settle(tester);
+      expect(chat.calls, ['presence off', 'signOut']);
+      expect(find.byKey(const Key('email')), findsOneWidget);
+    });
+  });
+
+  group('group', () {
+    Future<void> remove(WidgetTester tester, String name) async {
+      await tester.scrollUntilVisible(
+        find.text(name),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text(name));
+      await settle(tester);
+      await tester.tap(find.text('Remove from group'));
+      await settle(tester);
+      await tester.tap(find.text('Remove'));
+      await settle(tester);
+    }
+
+    testWidgets('removing someone also replaces the invite link', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      final id = chat.addGroup(inviteCode: 'OLDCODE');
+      await pumpChatApp(
+        tester,
+        chat,
+        location: '${Routes.conversation(id)}/info',
+      );
+      await remove(tester, 'Sara Ali');
+      expect(chat.calls.first, 'remove sara');
+      expect(chat.calls.last, startsWith('invite OLDCODE -> '));
+      expect(chat.calls.last, isNot(endsWith('null')));
+    });
+
+    testWidgets('without a link only the member is removed', (tester) async {
+      final chat = FakeChat();
+      final id = chat.addGroup();
+      await pumpChatApp(
+        tester,
+        chat,
+        location: '${Routes.conversation(id)}/info',
+      );
+      await remove(tester, 'Sara Ali');
+      expect(chat.calls, ['remove sara']);
+    });
+
+    testWidgets('a connection problem is not told as leaving the group', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      final id = chat.addGroup();
+      await pumpChatApp(
+        tester,
+        chat,
+        location: '${Routes.conversation(id)}/info',
+      );
+      chat.conversations.fail(
+        FirebaseException(plugin: 'cloud_firestore', code: 'internal'),
+      );
+      await settle(tester);
+      expect(find.textContaining('no longer a member'), findsNothing);
+      chat.conversations.value = chat.conversations.value;
+      await tester.tap(find.text('Try again'));
+      await settle(tester);
+      expect(find.text('Weekend trip'), findsWidgets);
+    });
+
+    testWidgets('a half-made group is not lost by Back', (tester) async {
+      final chat = FakeChat();
+      await pumpChatApp(tester, chat, location: '/new-group');
+      await tester.enterText(find.byType(TextFormField).first, 'Trip');
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Leave without creating the group?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(find.text('Trip'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      await tester.tap(find.text('Leave'));
+      await settle(tester);
+      expect(find.text('Trip'), findsNothing);
+    });
+  });
+}

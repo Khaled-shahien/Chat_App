@@ -24,8 +24,20 @@ class FirestoreProfileRepository implements ProfileRepository {
   );
 
   @override
-  Stream<Profile?> watch(String uid) =>
-      _db.doc('profiles/$uid').snapshots().map(_fromDoc);
+  Stream<Profile?> watch(String uid) => _db
+      .doc('profiles/$uid')
+      // Metadata changes too: they tell when "not on this phone" becomes "not on the server".
+      .snapshots(includeMetadataChanges: true)
+      .where(
+        (d) => isAnswer(exists: d.exists, fromCache: d.metadata.isFromCache),
+      )
+      .map(_fromDoc);
+
+  /// Without a connection Firestore answers "no such document" for a profile it never
+  /// downloaded. Taken as an answer, it sent people with an account to profile setup and called
+  /// their friends deleted accounts. Only the server knows that a profile is missing.
+  static bool isAnswer({required bool exists, required bool fromCache}) =>
+      exists || !fromCache;
 
   @override
   Future<Profile?> get(String uid) async =>

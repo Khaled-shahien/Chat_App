@@ -100,6 +100,8 @@ class PushService {
     final settings = await _messaging.requestPermission();
     if (settings.authorizationStatus == AuthorizationStatus.denied) return;
     _deviceId ??= await _loadDeviceId();
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_staleTokenKey) ?? false) await _dropToken(prefs);
     await _tokenSub?.cancel();
     // Listen first: a token that is not available yet arrives here later.
     _tokenSub = _messaging.onTokenRefresh.listen(_writeToken);
@@ -119,6 +121,9 @@ class PushService {
   }
 
   /// Called before sign-out so this device stops receiving the user's pushes.
+  ///
+  /// The token itself is dropped too: when the server cannot be reached, the device entry of
+  /// the old account stays, and its pushes would reach whoever signs in here next.
   Future<void> unregister() async {
     await _tokenSub?.cancel();
     _tokenSub = null;
@@ -126,20 +131,35 @@ class PushService {
     final deviceId = _deviceId;
     _uid = null;
     if (uid == null || deviceId == null) return;
-    await _db
-        .doc('users/$uid/devices/$deviceId')
-        .delete()
-        .catchError((Object _) {});
+    final prefs = await SharedPreferences.getInstance();
+    // Kept until the token is really gone, so the next sign-in finishes the job.
+    await prefs.setBool(_staleTokenKey, true);
+    await Future.wait([
+      _db
+          .doc('users/$uid/devices/$deviceId')
+          .delete()
+          .catchError((Object _) {}),
+      _dropToken(prefs),
+    ]);
   }
 
-  /// Suppresses server pushes for the conversation on screen (null when none).
-  Future<void> setActiveConversation(String? conversationId) async {
-    _activeConversationId = conversationId;
-    final uid = _uid;
-    final deviceId = _deviceId;
-    if (uid == null || deviceId == null) return;
-    await _saveCurrentToken();
+  static const _staleTokenKey = 'push_token_of_signed_out_account';
+
+  Future<void> _dropToken(SharedPreferences prefs) async {
+    try {
+      await _messaging.deleteToken();
+      await prefs.remove(_staleTokenKey);
+    } catch (_) {
+      // Offline or no Play services: tried again by the next [register].
+    }
   }
+
+  /// The chat on screen (null when none): its pushes are not shown while the app is in front.
+  ///
+  /// This stays on the device. It used to be written to the server, which then skipped the push;
+  /// after a crash or a lost connection it stayed set, and the chat had no notifications at all.
+  void setActiveConversation(String? conversationId) =>
+      _activeConversationId = conversationId;
 
   Future<void> _writeToken(String token) async {
     final uid = _uid;
@@ -150,7 +170,8 @@ class PushService {
         .set({
           'fcmToken': token,
           'platform': Platform.isAndroid ? 'android' : 'ios',
-          'activeConversationId': _activeConversationId,
+          // Clears what older versions of the app may have left there.
+          'activeConversationId': null,
           'updatedAt': FieldValue.serverTimestamp(),
         })
         .catchError((Object _) {});

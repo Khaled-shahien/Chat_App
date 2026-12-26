@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/failure.dart';
 import '../../../core/widgets/action_sheet.dart';
+import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/try_again.dart';
+import '../../invites/presentation/invite_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
@@ -30,6 +33,18 @@ class GroupInfoScreen extends ConsumerWidget {
         members: m,
         me: me,
       ),
+      (AsyncError(:final error), _) || (_, AsyncError(:final error))
+          when AppFailure.from(error) is! PermissionFailure =>
+        Scaffold(
+          appBar: AppBar(),
+          body: TryAgain(
+            message: describeFailure(error),
+            onPressed: () {
+              ref.invalidate(conversationProvider(conversationId));
+              ref.invalidate(conversationMembersProvider(conversationId));
+            },
+          ),
+        ),
       (AsyncError(), _) ||
       (_, AsyncError()) ||
       (AsyncData(value: null), _) => Scaffold(
@@ -59,31 +74,6 @@ Future<bool> _run(BuildContext context, Future<void> Function() action) async {
     return false;
   }
 }
-
-Future<bool> _confirm(
-  BuildContext context, {
-  required String title,
-  required String body,
-  required String action,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    ) ??
-    false;
 
 class _GroupInfoBody extends ConsumerWidget {
   const _GroupInfoBody({
@@ -275,7 +265,7 @@ class _GroupInfoBody extends ConsumerWidget {
       );
       return;
     }
-    final ok = await _confirm(
+    final ok = await confirmAction(
       context,
       title: 'Leave "${conversation.name ?? 'group'}"?',
       body: 'You will stop receiving messages from this group.',
@@ -366,6 +356,8 @@ class _MemberTile extends ConsumerWidget {
     final repo = ref.read(conversationRepositoryProvider);
     final target = member.groupRole;
     final cid = conversation.id;
+    final oldCode = conversation.inviteCode;
+    final newCode = ref.read(inviteCodeGeneratorProvider);
     showActionSheet<void>(
       context: context,
       children: (sheet) {
@@ -423,7 +415,7 @@ class _MemberTile extends ConsumerWidget {
               title: const Text('Make group owner'),
               onTap: () async {
                 close();
-                final ok = await _confirm(
+                final ok = await confirmAction(
                   context,
                   title: 'Make $name the owner?',
                   body: 'You will become an admin. Only the new owner can undo this.',
@@ -449,16 +441,29 @@ class _MemberTile extends ConsumerWidget {
               ),
               onTap: () async {
                 close();
-                final ok = await _confirm(
+                final ok = await confirmAction(
                   context,
                   title: 'Remove $name?',
-                  body: '$name will no longer see new messages in this group.',
+                  body: oldCode == null
+                      ? '$name will no longer see new messages in this group.'
+                      : '$name will no longer see new messages in this group. The invite link '
+                            'is replaced, so the old one cannot be used to come back.',
                   action: 'Remove',
                 );
                 if (ok && context.mounted) {
                   await _run(
                     context,
-                    () => repo.removeMember(cid, me: me, uid: member.uid),
+                    // Queued together, so neither waits for the other's answer.
+                    () => Future.wait([
+                      repo.removeMember(cid, me: me, uid: member.uid),
+                      if (oldCode != null)
+                        repo.setInviteCode(
+                          cid,
+                          me: me,
+                          code: newCode(),
+                          previous: oldCode,
+                        ),
+                    ]),
                   );
                 }
               },

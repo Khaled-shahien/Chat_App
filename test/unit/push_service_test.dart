@@ -17,8 +17,20 @@ class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
   final List<(String, Object?)> writes;
 
   @override
-  Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async =>
-      writes.add((path, data['fcmToken']));
+  Future<void> set(Map<String, dynamic> data, [SetOptions? options]) async {
+    writes.add((path, data['fcmToken']));
+    last = data;
+  }
+
+  /// Like the real one without a connection: it never answers.
+  @override
+  Future<void> delete() {
+    writes.add((path, 'deleted'));
+    return offline ? Completer<void>().future : Future.value();
+  }
+
+  static bool offline = false;
+  static Map<String, dynamic>? last;
 }
 
 class _Firestore extends Fake implements FirebaseFirestore {
@@ -37,6 +49,14 @@ class _Settings extends Fake implements NotificationSettings {
 class _Messaging extends Fake implements FirebaseMessaging {
   final refresh = StreamController<String>.broadcast(sync: true);
   String? token;
+  int dropped = 0;
+  Object? dropError;
+
+  @override
+  Future<void> deleteToken() async {
+    if (dropError != null) throw dropError!;
+    dropped++;
+  }
 
   @override
   Stream<String> get onTokenRefresh => refresh.stream;
@@ -75,6 +95,8 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({'device_id': 'phone'});
+    _Doc.offline = false;
+    _Doc.last = null;
     db = _Firestore();
     messaging = _Messaging();
     service = PushService(db, messaging, _Local(), supported: true);
@@ -95,9 +117,49 @@ void main() {
     expect(db.writes, [('users/me/devices/phone', 'token-2')]);
   });
 
-  test('opening a chat works without a token', () async {
+  test('the chat on screen stays on this device', () async {
+    messaging.token = 'token-1';
     await service.register('me');
-    await service.setActiveConversation('chat');
-    expect(db.writes, isEmpty);
+    service.setActiveConversation('chat');
+    await pumpEventQueue();
+    // Written once, at sign-in. A chat id on the server would silence that chat after a crash.
+    expect(db.writes, hasLength(1));
+    expect(_Doc.last, containsPair('activeConversationId', null));
+  });
+
+  group('signing out', () {
+    test('removes this device and its token', () async {
+      messaging.token = 'token-1';
+      await service.register('me');
+      await service.unregister();
+      expect(db.writes.last, ('users/me/devices/phone', 'deleted'));
+      expect(messaging.dropped, 1);
+    });
+
+    test('without a connection still drops the token', () async {
+      messaging.token = 'token-1';
+      await service.register('me');
+      _Doc.offline = true;
+      unawaited(service.unregister());
+      await pumpEventQueue();
+      expect(messaging.dropped, 1);
+    });
+
+    test('a token that could not be dropped is dropped before the next account '
+        'signs in', () async {
+      messaging
+        ..token = 'token-1'
+        ..dropError = Exception('offline');
+      await service.register('me');
+      await service.unregister();
+      expect(messaging.dropped, 0);
+
+      messaging.dropError = null;
+      await service.register('other');
+      expect(messaging.dropped, 1);
+      expect(db.writes.last, ('users/other/devices/phone', 'token-1'));
+      await service.register('other');
+      expect(messaging.dropped, 1);
+    });
   });
 }
