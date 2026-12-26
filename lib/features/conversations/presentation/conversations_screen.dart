@@ -159,9 +159,15 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     );
   }
 
+  void _loadMoreSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) ref.read(myConversationsProvider.notifier).loadMore();
+  });
+
   Widget _buildList(List<ConversationListItem> all) {
     final archivedCount = all.where((i) => i.archived).length;
     final items = all.where((i) => i.archived == _showArchived).toList();
+    // Everything loaded so far is on the other side of the archive: look further.
+    if (items.isEmpty) _loadMoreSoon();
     if (items.isEmpty && archivedCount == 0) {
       return _Message(
         icon: Icons.forum_outlined,
@@ -192,9 +198,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         }
         if (i == items.length - 1) {
           // The last row is on screen: get the next page, if there is one.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) ref.read(myConversationsProvider.notifier).loadMore();
-          });
+          _loadMoreSoon();
         }
         return ConversationTile(item: items[i]);
       },

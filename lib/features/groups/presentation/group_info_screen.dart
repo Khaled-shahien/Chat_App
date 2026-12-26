@@ -356,8 +356,10 @@ class _MemberTile extends ConsumerWidget {
     final repo = ref.read(conversationRepositoryProvider);
     final target = member.groupRole;
     final cid = conversation.id;
-    final oldCode = conversation.inviteCode;
     final newCode = ref.read(inviteCodeGeneratorProvider);
+    // Read again when it is used: another admin may have changed the link meanwhile.
+    String? inviteCode() =>
+        (ref.read(conversationProvider(cid)).value ?? conversation).inviteCode;
     showActionSheet<void>(
       context: context,
       children: (sheet) {
@@ -444,13 +446,14 @@ class _MemberTile extends ConsumerWidget {
                 final ok = await confirmAction(
                   context,
                   title: 'Remove $name?',
-                  body: oldCode == null
+                  body: inviteCode() == null
                       ? '$name will no longer see new messages in this group.'
                       : '$name will no longer see new messages in this group. The invite link '
                             'is replaced, so the old one cannot be used to come back.',
                   action: 'Remove',
                 );
                 if (ok && context.mounted) {
+                  final oldCode = inviteCode();
                   await _run(
                     context,
                     // Queued together, so neither waits for the other's answer.

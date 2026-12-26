@@ -1,6 +1,7 @@
 import 'package:chat/app/router.dart';
 import 'package:chat/features/auth/presentation/sign_out.dart';
 import 'package:chat/features/conversations/domain/conversation.dart';
+import 'package:chat/features/conversations/presentation/conversation_providers.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,39 @@ void main() {
       await tester.tap(find.byKey(const Key('firstChat')));
       await settle(tester);
       expect(find.byKey(const Key('firstChat')), findsNothing);
+    });
+
+    testWidgets('chats behind a full page of archived ones are found', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      for (var i = 0; i < MyConversations.pageSize; i++) {
+        chat.addGroup(
+          id: 'old$i',
+          name: 'Old $i',
+          ago: Duration(minutes: i),
+        );
+      }
+      chat.addGroup(
+        id: 'last',
+        name: 'Still here',
+        ago: const Duration(days: 9),
+      );
+      chat.members.value = {
+        for (final e in chat.members.value.entries)
+          e.key: [
+            for (final m in e.value)
+              MemberState(
+                conversationId: m.conversationId,
+                uid: m.uid,
+                role: m.role,
+                archived: e.key != 'last',
+              ),
+          ],
+      };
+      await pumpChatApp(tester, chat);
+      await settle(tester);
+      expect(find.text('Still here'), findsOneWidget);
     });
 
     testWidgets('Back leaves the archived chats, not the app', (tester) async {
@@ -150,6 +184,31 @@ void main() {
       expect(chat.calls.first, 'remove sara');
       expect(chat.calls.last, startsWith('invite OLDCODE -> '));
       expect(chat.calls.last, isNot(endsWith('null')));
+    });
+
+    testWidgets('a link that another admin changed meanwhile is the one '
+        'replaced', (tester) async {
+      final chat = FakeChat();
+      final id = chat.addGroup(inviteCode: 'OLDCODE');
+      await pumpChatApp(
+        tester,
+        chat,
+        location: '${Routes.conversation(id)}/info',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Sara Ali'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Sara Ali'));
+      await settle(tester);
+      await tester.tap(find.text('Remove from group'));
+      await settle(tester);
+      chat.setInviteCode(id, 'NEWCODE');
+      await settle(tester);
+      await tester.tap(find.text('Remove'));
+      await settle(tester);
+      expect(chat.calls.last, startsWith('invite NEWCODE -> '));
     });
 
     testWidgets('without a link only the member is removed', (tester) async {
