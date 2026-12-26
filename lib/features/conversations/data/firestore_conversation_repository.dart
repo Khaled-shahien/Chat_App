@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/firestore_fields.dart';
 import '../domain/conversation.dart';
 import '../domain/conversation_repository.dart';
 
@@ -14,59 +15,61 @@ class FirestoreConversationRepository implements ConversationRepository {
   final FirebaseFirestore _db;
   final Random _random;
 
-  static DateTime? _time(Object? v) => v is Timestamp ? v.toDate() : null;
+  static Conversation _fromDoc(DocumentSnapshot<Map<String, dynamic>> d) =>
+      fromData(d.id, d.data() ?? const {});
 
-  static Conversation _fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
-    final data = d.data() ?? const {};
-    final last = data['lastMessage'] as Map<String, dynamic>?;
+  static Conversation fromData(String id, Map<String, dynamic> data) {
+    final last = mapOf(data['lastMessage']);
     return Conversation(
-      id: d.id,
+      id: id,
       type: data['type'] == 'group'
           ? ConversationType.group
           : ConversationType.direct,
-      memberIds: List<String>.from(data['memberIds'] as List? ?? const []),
-      typingKey: data['typingKey'] as String? ?? '',
-      name: data['name'] as String?,
-      description: data['description'] as String?,
-      permissions: GroupPermissions.fromMap(
-        data['permissions'] as Map<String, dynamic>?,
-      ),
-      photoUrl: data['photoUrl'] as String?,
-      photoPath: data['photoPath'] as String?,
-      inviteCode: data['inviteCode'] as String?,
-      ownerId: data['ownerId'] as String?,
-      lastActivityAt: _time(data['lastActivityAt']),
-      pinnedMessageIds: [
-        for (final id in data['pinnedMessageIds'] as List? ?? const [])
-          if (id is String) id,
-      ],
+      memberIds: textsOf(data['memberIds']),
+      typingKey: textOf(data['typingKey']) ?? '',
+      name: textOf(data['name']),
+      description: textOf(data['description']),
+      permissions: GroupPermissions.fromMap(mapOf(data['permissions'])),
+      photoPath: textOf(data['photoPath']),
+      inviteCode: textOf(data['inviteCode']),
+      ownerId: textOf(data['ownerId']),
+      lastActivityAt: timeOf(data['lastActivityAt']),
+      pinnedMessageIds: textsOf(data['pinnedMessageIds']),
       lastMessage: last == null
           ? null
           : LastMessage(
-              id: last['id'] as String? ?? '',
-              senderId: last['senderId'] as String? ?? '',
-              type: last['type'] as String? ?? 'text',
-              preview: last['preview'] as String? ?? '',
-              createdAt: _time(last['createdAt']),
+              id: textOf(last['id']) ?? '',
+              senderId: textOf(last['senderId']) ?? '',
+              type: textOf(last['type']) ?? 'text',
+              preview: textOf(last['preview']) ?? '',
+              createdAt: timeOf(last['createdAt']),
             ),
     );
   }
 
-  static MemberState _memberFromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
-    final data = d.data() ?? const {};
-    return MemberState(
-      conversationId: d.reference.parent.parent!.id,
-      uid: data['uid'] as String? ?? d.id,
-      role: data['role'] as String? ?? 'member',
-      lastReadAt: _time(data['lastReadAt']),
-      lastDeliveredAt: _time(data['lastDeliveredAt']),
-      joinedAt: _time(data['joinedAt']),
-      pinned: data['pinned'] as bool? ?? false,
-      archived: data['archived'] as bool? ?? false,
-      markedUnread: data['markedUnread'] as bool? ?? false,
-      mutedUntil: _time(data['mutedUntil']),
-    );
-  }
+  static MemberState _memberFromDoc(DocumentSnapshot<Map<String, dynamic>> d) =>
+      memberFromData(
+        d.id,
+        d.data() ?? const {},
+        conversationId: d.reference.parent.parent!.id,
+      );
+
+  static MemberState memberFromData(
+    String id,
+    Map<String, dynamic> data, {
+    required String conversationId,
+  }) => MemberState(
+    conversationId: conversationId,
+    uid: textOf(data['uid']) ?? id,
+    role: textOf(data['role']) ?? 'member',
+    lastReadAt: timeOf(data['lastReadAt']),
+    lastDeliveredAt: timeOf(data['lastDeliveredAt']),
+    joinedAt: timeOf(data['joinedAt']),
+    pinned: flagOf(data['pinned']),
+    archived: flagOf(data['archived']),
+    markedUnread: flagOf(data['markedUnread']),
+    mutedUntil: timeOf(data['mutedUntil']),
+  );
 
   @override
   Stream<List<Conversation>> watchMine(String uid, {int limit = 50}) => _db

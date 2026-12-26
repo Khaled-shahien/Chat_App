@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/failure.dart';
+import '../../../core/doc_fields.dart';
 import '../domain/profile.dart';
 import '../domain/profile_repository.dart';
 
@@ -11,16 +12,16 @@ class FirestoreProfileRepository implements ProfileRepository {
 
   static Profile? _fromDoc(DocumentSnapshot<Map<String, dynamic>> d) {
     final data = d.data();
-    if (data == null) return null;
-    return Profile(
-      uid: d.id,
-      displayName: data['displayName'] as String? ?? '',
-      username: data['username'] as String? ?? '',
-      photoUrl: data['photoUrl'] as String?,
-      photoPath: data['photoPath'] as String?,
-      bio: data['bio'] as String?,
-    );
+    return data == null ? null : fromData(d.id, data);
   }
+
+  static Profile fromData(String uid, Map<String, dynamic> data) => Profile(
+    uid: uid,
+    displayName: textOf(data['displayName']) ?? '',
+    username: textOf(data['username']) ?? '',
+    photoPath: textOf(data['photoPath']),
+    bio: textOf(data['bio']),
+  );
 
   @override
   Stream<Profile?> watch(String uid) =>

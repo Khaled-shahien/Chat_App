@@ -35,11 +35,12 @@ class GroupPermissions {
       v == 'all' ? Audience.all : Audience.admins;
 
   /// Missing keys default to admins-only, matching the rules' `groupAllows`.
-  factory GroupPermissions.fromMap(Map<String, dynamic>? m) => GroupPermissions(
-    send: _parse(m?['send']),
-    addMembers: _parse(m?['addMembers']),
-    editInfo: _parse(m?['editInfo']),
-  );
+  factory GroupPermissions.fromMap(Map<Object?, Object?>? m) =>
+      GroupPermissions(
+        send: _parse(m?['send']),
+        addMembers: _parse(m?['addMembers']),
+        editInfo: _parse(m?['editInfo']),
+      );
 
   Map<String, String> toMap() => {
     'send': send.name,
@@ -134,7 +135,6 @@ class Conversation {
     required this.typingKey,
     this.name,
     this.description,
-    this.photoUrl,
     this.photoPath,
     this.inviteCode,
     this.ownerId,
@@ -154,7 +154,6 @@ class Conversation {
   final String? name;
   final String? description;
   final GroupPermissions permissions;
-  final String? photoUrl;
 
   /// Group photo in private storage (`cid/photo/<uuid>.<ext>`), shown via a signed URL.
   final String? photoPath;

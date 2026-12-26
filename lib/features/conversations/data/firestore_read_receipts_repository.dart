@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/firestore_fields.dart';
 import '../domain/read_receipts.dart';
 
 class FirestoreReadReceiptsRepository implements ReadReceiptsRepository {
@@ -11,7 +12,7 @@ class FirestoreReadReceiptsRepository implements ReadReceiptsRepository {
   Stream<bool> watchEnabled(String uid) => _db
       .doc('users/$uid')
       .snapshots()
-      .map((s) => (s.data()?['settings'] as Map?)?['readReceipts'] != false);
+      .map((s) => mapOf(s.data()?['settings'])?['readReceipts'] != false);
 
   @override
   Future<void> setEnabled(String uid, bool enabled) async {

@@ -45,6 +45,7 @@ service cloud.firestore {
     }
 
     function onlyChanges(keys) { return data().diff(resource.data).affectedKeys().hasOnly(keys); }
+    function isTimeOrNull(t) { return t == null || t is timestamp; }
     function isTypingKey(k) { return k is string && k.matches('^[A-Za-z0-9_-]{22,64}$'); }
     function validPermissions(p) {
       return p is map && p.keys().hasOnly(['send', 'addMembers', 'editInfo'])
@@ -136,6 +137,8 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/usernames/$(data().usernameLower))
         && getAfter(/databases/$(database)/documents/usernames/$(data().usernameLower)).data.uid == userId
         && (!('bio' in data()) || (data().bio is string && data().bio.size() <= 140))
+        // Not used by the app any more; kept so that an old profile can still be saved.
+        && (!('photoUrl' in data()) || (data().photoUrl is string && data().photoUrl.size() <= 500))
         && data().updatedAt == request.time;
       // Only the owner, e.g. when deleting their account; others then see "Deleted account".
       allow delete: if isSelf(userId);
@@ -228,7 +231,8 @@ service cloud.firestore {
           && data().memberIds == [uid()]
           && data().ownerId == uid()
           && data().name is string && data().name.size() > 0 && data().name.size() <= 80
-          && (!('description' in data()) || data().description.size() <= 500)
+          && (!('description' in data())
+              || (data().description is string && data().description.size() <= 500))
           && validPermissions(data().permissions)
           && getAfter(memberPath(cid, uid())).data.role == 'owner';
       }
@@ -277,6 +281,7 @@ service cloud.firestore {
           && data().lastMessage.keys().hasOnly(['id', 'senderId', 'type', 'preview', 'createdAt'])
           && data().lastMessage.senderId == uid()
           && data().lastMessage.createdAt == request.time
+          && data().lastMessage.type in ['text', 'image', 'voice', 'file', 'location']
           && data().lastMessage.preview is string
           && data().lastMessage.preview.size() <= 120
           && !exists(msgPath(cid, data().lastMessage.id))
@@ -318,7 +323,8 @@ service cloud.firestore {
               || (data().photoPath is string
                   && data().photoPath.matches(cid + '/photo/[A-Za-z0-9-]+[.](jpg|png|webp)')))
           && data().name is string && data().name.size() > 0 && data().name.size() <= 80
-          && (!('description' in data()) || data().description.size() <= 500);
+          && (!('description' in data())
+              || (data().description is string && data().description.size() <= 500));
       }
 
       // Pinned messages: up to 3 ids, newest first, no duplicates. Anyone who may edit group info
@@ -423,7 +429,14 @@ service cloud.firestore {
           && (!('lastReadAt' in data()) || data().lastReadAt == request.time
               || data().lastReadAt == resource.data.get('lastReadAt', null))
           && (!('lastDeliveredAt' in data()) || data().lastDeliveredAt == request.time
-              || data().lastDeliveredAt == resource.data.get('lastDeliveredAt', null));
+              || data().lastDeliveredAt == resource.data.get('lastDeliveredAt', null))
+          // Every member reads this document, so a value of another type would reach them all.
+          && isTimeOrNull(data().get('mutedUntil', null))
+          && isTimeOrNull(data().get('hiddenBefore', null))
+          && data().get('pinned', false) is bool
+          && data().get('archived', false) is bool
+          && data().get('markedUnread', false) is bool
+          && data().get('lastReadMessageId', '') is string;
 
         // Role changes by admins (never to or from owner here), or as part of a transfer.
         allow update: if isAdmin(cid)
@@ -445,6 +458,39 @@ service cloud.firestore {
         allow delete: if isMember(cid)
           && !(memberId in convAfter(cid).data.memberIds)
           && (memberId == uid() || isAdmin(cid));
+      }
+
+      // The file of a photo, voice note or document: one per message, under the message's own
+      // folder (`cid/messageId/<name>`), where media-url puts it.
+      function validAttachments(messageId, files) {
+        return files is list && files.size() == 1 && validAttachment(messageId, files[0]);
+      }
+
+      function validAttachment(messageId, a) {
+        return a is map
+          && a.keys().hasAll(['storagePath', 'mime', 'size'])
+          && a.keys().hasOnly(['storagePath', 'mime', 'size', 'width', 'height', 'name',
+                               'durationMs', 'waveform'])
+          && a.storagePath is string
+          && a.storagePath.matches(cid + '/' + messageId + '/[^/]{1,200}')
+          && a.mime is string && a.mime.size() <= 100
+          && a.size is number
+          && a.get('width', 0) is number
+          && a.get('height', 0) is number
+          && a.get('durationMs', 0) is number
+          && a.get('name', '') is string && a.get('name', '').size() <= 255
+          && a.get('waveform', []) is list && a.get('waveform', []).size() <= 200;
+      }
+
+      // A quote names a real message of this chat and its real author. The quoted words cannot
+      // be compared here (they are shortened); the app shows the original when it has it.
+      function validReply(r) {
+        return r is map
+          && r.keys().hasAll(['messageId', 'senderId', 'preview'])
+          && r.keys().hasOnly(['messageId', 'senderId', 'preview'])
+          && r.messageId is string
+          && r.preview is string && r.preview.size() <= 120
+          && get(msgPath(cid, r.messageId)).data.senderId == r.senderId;
       }
 
       // A shared point: coordinates in range, optional accuracy in metres, nothing else.
@@ -550,8 +596,10 @@ service cloud.firestore {
                 'mentions', 'searchTokens', 'createdAt', 'clientCreatedAt'])
           && validTokens(data())
           && (!('text' in data()) || (data().text is string && data().text.size() <= 4000))
-          && (!('attachments' in data())
-              || (data().attachments is list && data().attachments.size() <= 10))
+          && (data().type in ['image', 'voice', 'file']) == ('attachments' in data())
+          && (!('attachments' in data()) || validAttachments(messageId, data().attachments))
+          && (!('replyTo' in data()) || validReply(data().replyTo))
+          && (!('clientCreatedAt' in data()) || data().clientCreatedAt is timestamp)
           && (!('mentions' in data()) || (data().mentions is list && data().mentions.size() <= 50))
           && (!('forwarded' in data()) || data().forwarded == true)
           && (data().type == 'location') == ('location' in data())

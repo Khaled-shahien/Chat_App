@@ -4,7 +4,6 @@ class Profile {
     required this.uid,
     required this.displayName,
     required this.username,
-    this.photoUrl,
     this.photoPath,
     this.bio,
   });
@@ -12,7 +11,6 @@ class Profile {
   final String uid;
   final String displayName;
   final String username;
-  final String? photoUrl;
 
   /// Storage path of the profile photo (`profiles/<uid>/<uuid>.<ext>`), shown via a signed URL.
   final String? photoPath;

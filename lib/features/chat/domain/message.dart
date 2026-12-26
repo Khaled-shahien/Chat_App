@@ -1,3 +1,4 @@
+import '../../../core/doc_fields.dart';
 import '../../../core/time_format.dart';
 import 'attachment.dart';
 import 'shared_location.dart';
@@ -31,8 +32,8 @@ class SystemEvent {
     if (m is! Map || m['action'] is! String) return null;
     return SystemEvent(
       action: m['action'] as String,
-      target: m['target'] as String?,
-      name: m['name'] as String?,
+      target: textOf(m['target']),
+      name: textOf(m['name']),
     );
   }
 

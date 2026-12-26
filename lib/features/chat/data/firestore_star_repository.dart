@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/firestore_fields.dart';
 import '../domain/starred.dart';
 
 class FirestoreStarRepository implements StarRepository {
@@ -20,9 +21,9 @@ class FirestoreStarRepository implements StarRepository {
             (s) => [
               for (final d in s.docs)
                 StarredRef(
-                  conversationId: d.data()['conversationId'] as String? ?? '',
-                  messageId: d.data()['messageId'] as String? ?? '',
-                  starredAt: (d.data()['starredAt'] as Timestamp?)?.toDate(),
+                  conversationId: textOf(d.data()['conversationId']) ?? '',
+                  messageId: textOf(d.data()['messageId']) ?? '',
+                  starredAt: timeOf(d.data()['starredAt']),
                 ),
             ],
           );

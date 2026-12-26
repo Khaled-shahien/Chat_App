@@ -234,6 +234,84 @@ describe('conversation and message access', () => {
   });
 });
 
+// Other members' apps read these fields, so a value of another type would reach all of them.
+describe('the shape of what others will read', () => {
+  beforeEach(async () => {
+    await seedDirectChat();
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/first`), {
+      senderId: BOB, type: 'text', text: 'hello', createdAt: Timestamp.now(),
+    }));
+  });
+  const at = (id) => doc(db(ALICE), `conversations/${CID}/messages/${id}`);
+  const file = (id, extra = {}) => ({
+    storagePath: `${CID}/${id}/photo.jpg`, mime: 'image/jpeg', size: 1200, ...extra,
+  });
+  const image = (attachments) => ({ senderId: ALICE, type: 'image', attachments, createdAt: serverTimestamp() });
+
+  it('a photo, a voice note and a document as the app sends them', async () => {
+    await assertSucceeds(setDoc(at('p1'), { ...image([file('p1', { width: 800, height: 600 })]), text: 'Look' }));
+    await assertSucceeds(setDoc(at('v1'), {
+      ...image([{ ...file('v1'), mime: 'audio/mp4', durationMs: 1500, waveform: [1, 50, 100] }]), type: 'voice',
+    }));
+    await assertSucceeds(setDoc(at('d1'), {
+      ...image([{ ...file('d1'), mime: 'application/pdf', name: 'Report.pdf' }]), type: 'file',
+    }));
+  });
+
+  it('a file must be well formed and sit under its own message', async () => {
+    await assertFails(setDoc(at('x1'), image(['photo.jpg'])));
+    await assertFails(setDoc(at('x2'), image([file('x2', { size: 'big' })])));
+    await assertFails(setDoc(at('x3'), image([file('x3', { name: ['a'] })])));
+    await assertFails(setDoc(at('x4'), image([file('x4', { url: 'https://example.com/pixel.gif' })])));
+    await assertFails(setDoc(at('x5'), image([file('first')])));
+    await assertFails(setDoc(at('x6'), image([{ ...file('x6'), storagePath: `other/x6/photo.jpg` }])));
+    await assertFails(setDoc(at('x7'), image([])));
+    await assertFails(setDoc(at('x8'), { senderId: ALICE, type: 'image', createdAt: serverTimestamp() }));
+    await assertFails(setDoc(at('x9'), { ...textMessage(ALICE), attachments: [file('x9')] }));
+  });
+
+  it('a quote names a real message of this chat and its real author', async () => {
+    const quote = (replyTo) => ({ ...textMessage(ALICE), replyTo });
+    await assertSucceeds(setDoc(at('r1'), quote({ messageId: 'first', senderId: BOB, preview: 'hello' })));
+    await assertFails(setDoc(at('r2'), quote({ messageId: 'first', senderId: ALICE, preview: 'hello' })));
+    await assertFails(setDoc(at('r3'), quote({ messageId: 'never', senderId: BOB, preview: 'I agree' })));
+    await assertFails(setDoc(at('r4'), quote('hello')));
+    await assertFails(setDoc(at('r5'), quote({ messageId: 'first', senderId: BOB, preview: 5 })));
+    await assertFails(setDoc(at('r6'), quote({ messageId: 'first', senderId: BOB, preview: 'x'.repeat(121) })));
+    await assertFails(setDoc(at('r7'), quote({ messageId: 'first', senderId: BOB, preview: 'hello', extra: 1 })));
+  });
+
+  it('member state keeps its types', async () => {
+    const mine = doc(db(ALICE), `conversations/${CID}/members/${ALICE}`);
+    await assertSucceeds(updateDoc(mine, { mutedUntil: Timestamp.fromDate(new Date('9999-01-01')), archived: true }));
+    await assertSucceeds(updateDoc(mine, { mutedUntil: null, pinned: false, markedUnread: true }));
+    await assertSucceeds(updateDoc(mine, { mutedUntil: deleteField() }));
+    await assertFails(updateDoc(mine, { mutedUntil: 'forever' }));
+    await assertFails(updateDoc(mine, { pinned: 'yes' }));
+    await assertFails(updateDoc(mine, { archived: 1 }));
+    await assertFails(updateDoc(mine, { markedUnread: {} }));
+  });
+
+  it('the list preview has a known type, and a group description is text', async () => {
+    const f = db(ALICE);
+    const send = (id, type) => {
+      const batch = writeBatch(f);
+      batch.set(doc(f, `conversations/${CID}/messages/${id}`), textMessage(ALICE));
+      batch.update(doc(f, 'conversations', CID), {
+        lastActivityAt: serverTimestamp(),
+        lastMessage: { id, senderId: ALICE, type, preview: 'hello', createdAt: serverTimestamp() },
+      });
+      return batch.commit();
+    };
+    await assertFails(send('t1', ['text']));
+    await assertFails(send('t2', 'video'));
+    await assertSucceeds(send('t3', 'text'));
+    await seedGroup();
+    await assertFails(updateDoc(doc(f, 'conversations', GID), { description: ['a'] }));
+    await assertSucceeds(updateDoc(doc(f, 'conversations', GID), { description: 'Summer plans' }));
+  });
+});
+
 describe('conversation summary (last message preview)', () => {
   beforeEach(seedDirectChat);
 
