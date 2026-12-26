@@ -472,7 +472,12 @@ service cloud.firestore {
           && a.keys().hasOnly(['storagePath', 'mime', 'size', 'width', 'height', 'name',
                                'durationMs', 'waveform'])
           && a.storagePath is string
-          && a.storagePath.matches(cid + '/' + messageId + '/[^/]{1,200}')
+          // Compared part by part: an id used as a pattern could match other folders.
+          && a.storagePath.split('/').size() == 3
+          && a.storagePath.split('/')[0] == cid
+          && a.storagePath.split('/')[1] == messageId
+          && a.storagePath.split('/')[2].size() > 0
+          && a.storagePath.split('/')[2].size() <= 200
           && a.mime is string && a.mime.size() <= 100
           && a.size is number
           && a.get('width', 0) is number

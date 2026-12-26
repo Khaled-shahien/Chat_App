@@ -265,6 +265,11 @@ describe('the shape of what others will read', () => {
     await assertFails(setDoc(at('x4'), image([file('x4', { url: 'https://example.com/pixel.gif' })])));
     await assertFails(setDoc(at('x5'), image([file('first')])));
     await assertFails(setDoc(at('x6'), image([{ ...file('x6'), storagePath: `other/x6/photo.jpg` }])));
+    // An id with signs of a pattern in it still means only its own folder.
+    await assertFails(setDoc(at('a|.*'), image([{ ...file('x'), storagePath: 'other/x/photo.jpg' }])));
+    await assertFails(setDoc(at('.*'), image([file('first')])));
+    await assertFails(setDoc(at('x6b'), image([{ ...file('x6b'), storagePath: `${CID}/x6b/` }])));
+    await assertFails(setDoc(at('x6c'), image([{ ...file('x6c'), storagePath: `${CID}/x6c/a/b.jpg` }])));
     await assertFails(setDoc(at('x7'), image([])));
     await assertFails(setDoc(at('x8'), { senderId: ALICE, type: 'image', createdAt: serverTimestamp() }));
     await assertFails(setDoc(at('x9'), { ...textMessage(ALICE), attachments: [file('x9')] }));

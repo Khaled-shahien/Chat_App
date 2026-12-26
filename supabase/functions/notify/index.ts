@@ -71,6 +71,7 @@ Deno.serve(handle(async (req) => {
 
   let sent = 0;
   let skipped = 0;
+  let failedDevices = 0;
   const now = Date.now();
 
   const failed = await forEachLimited(recipients, PARALLEL, async (recipient) => {
@@ -95,12 +96,13 @@ Deno.serve(handle(async (req) => {
     const preview = (['full', 'senderOnly', 'generic'].includes(String(settings.notificationPreview))
       ? settings.notificationPreview
       : 'full') as Preview;
-    for (const [deviceId, device] of devices) {
+    // Each phone on its own: one that fails must not silence the person's other phones.
+    failedDevices += await forEachLimited(devices, PARALLEL, async ([deviceId, device]) => {
       // `activeConversationId`, which older apps still write, is ignored on purpose: it stays
       // set after a crash. The app itself does not show a push for the chat on screen.
       if (typeof device.fcmToken !== 'string') {
         skipped++;
-        continue;
+        return;
       }
       const result = await sendFcm({
         token: device.fcmToken,
@@ -125,8 +127,9 @@ Deno.serve(handle(async (req) => {
       });
       if (result === 'ok') sent++;
       else if (result === 'unregistered') await deleteDoc(`users/${recipient}/devices/${deviceId}`);
-    }
+      else throw new Error(`FCM: ${result}`);
+    });
   });
 
-  return json(200, { sent, skipped, failed });
+  return json(200, { sent, skipped, failed: failed + failedDevices });
 }));
