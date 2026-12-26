@@ -63,7 +63,10 @@ class MessageInfoSheet extends ConsumerWidget {
           for (final p in people)
             ListTile(
               key: Key('info_${r.name}_${p.uid}'),
-              contentPadding: const EdgeInsets.only(left: 72, right: 16),
+              contentPadding: const EdgeInsetsDirectional.only(
+                start: 72,
+                end: 16,
+              ),
               leading: UserAvatar(
                 uid: p.uid,
                 label: ref.watch(displayNameProvider(p.uid)),
@@ -112,7 +115,7 @@ class MessageInfoSheet extends ConsumerWidget {
               child: Text(
                 context.l10n.deliveredNote,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../l10n/l10n.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -38,16 +39,15 @@ class SettingsScreen extends ConsumerWidget {
                 me.displayName,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              // A username is always written from left to right.
-              subtitle: Text('\u2066@${me.username}\u2069'),
+              subtitle: Text(usernameTag(me.username)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/profile'),
             ),
-          _Section(l.look),
+          SectionTitle(l.look),
           _Choice<ThemeMode>(
             key: const Key('settingsTheme'),
             icon: Icons.brightness_6_outlined,
-            title: l.look,
+            title: l.theme,
             value: settings.theme,
             options: {
               ThemeMode.system: l.themeSystem,
@@ -69,7 +69,7 @@ class SettingsScreen extends ConsumerWidget {
             },
             onChanged: (v) => change(settings.copyWith(language: v)),
           ),
-          _Section(l.notifications),
+          SectionTitle(l.notifications),
           _Choice<NotificationPreview>(
             key: const Key('settingsPreview'),
             icon: Icons.notifications_outlined,
@@ -92,7 +92,7 @@ class SettingsScreen extends ConsumerWidget {
               }
             },
           ),
-          _Section(l.account),
+          SectionTitle(l.account),
           ListTile(
             key: const Key('settingsPrivacy'),
             leading: const Icon(Icons.lock_outline),
@@ -116,28 +116,6 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 4),
-      child: Semantics(
-        header: true,
-        child: Text(
-          title,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.primary,
-          ),
-        ),
       ),
     );
   }

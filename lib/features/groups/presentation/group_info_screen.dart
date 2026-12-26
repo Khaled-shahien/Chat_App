@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/section_title.dart';
 import '../../../core/failure.dart';
 import '../../../core/widgets/action_sheet.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -145,7 +146,7 @@ class _GroupInfoBody extends ConsumerWidget {
             '${context.l10n.membersCount(c.memberIds.length)}',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.outline,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           if ((c.description ?? '').isNotEmpty)
@@ -158,7 +159,7 @@ class _GroupInfoBody extends ConsumerWidget {
           MuteTile(conversationId: c.id),
           ClearChatTile(conversationId: c.id),
           const Divider(),
-          _SectionTitle(context.l10n.membersCount(c.memberIds.length)),
+          SectionTitle(context.l10n.membersCount(c.memberIds.length)),
           if (GroupPolicy.canAddMembers(perms, myRole) &&
               c.memberIds.length < GroupPolicy.maxMembers)
             ListTile(
@@ -187,7 +188,7 @@ class _GroupInfoBody extends ConsumerWidget {
             _MemberTile(conversation: c, member: m, me: me, myRole: myRole),
           if (GroupPolicy.canEditPermissions(myRole)) ...[
             const Divider(),
-            _SectionTitle(context.l10n.groupPermissions),
+            SectionTitle(context.l10n.groupPermissions),
             _PermissionSwitch(
               title: context.l10n.permissionSend,
               value: perms.send == Audience.all,
@@ -267,7 +268,9 @@ class _GroupInfoBody extends ConsumerWidget {
     }
     final ok = await confirmAction(
       context,
-      title: context.l10n.leaveGroupTitle(conversation.name ?? 'group'),
+      title: context.l10n.leaveGroupTitle(
+        conversation.name ?? context.l10n.groupFallback,
+      ),
       body: context.l10n.leaveGroupBody,
       action: context.l10n.leave,
     );
@@ -281,22 +284,6 @@ class _GroupInfoBody extends ConsumerWidget {
       context.go('/conversations');
     }
   }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall
-          ?.copyWith(color: Theme.of(context).colorScheme.primary),
-    ),
-  );
 }
 
 class _PermissionSwitch extends StatelessWidget {
@@ -341,7 +328,7 @@ class _MemberTile extends ConsumerWidget {
     return ListTile(
       leading: UserAvatar(uid: member.uid, label: name),
       title: Text(isMe ? context.l10n.nameYou(name) : name),
-      subtitle: profile == null ? null : Text('@${profile.username}'),
+      subtitle: profile == null ? null : Text(usernameTag(profile.username)),
       trailing: role.isAdmin
           ? Chip(
               label: Text(

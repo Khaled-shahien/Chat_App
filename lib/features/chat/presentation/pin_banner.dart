@@ -97,7 +97,7 @@ class PinnedBanner extends StatelessWidget {
                     child: Icon(
                       Icons.push_pin_outlined,
                       size: 20,
-                      color: scheme.outline,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
               ],

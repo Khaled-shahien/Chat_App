@@ -59,9 +59,9 @@ class ContactInfoScreen extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
                 Text(
-                  '@${profile.username}',
+                  usernameTag(profile.username),
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   textAlign: TextAlign.center,
                 ),

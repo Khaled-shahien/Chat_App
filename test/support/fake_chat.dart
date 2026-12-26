@@ -26,6 +26,7 @@ import 'package:chat/features/profile/presentation/profile_providers.dart';
 import 'package:chat/features/safety/domain/safety.dart';
 import 'package:chat/features/safety/domain/safety_repository.dart';
 import 'package:chat/features/safety/presentation/safety_providers.dart';
+import 'package:chat/features/settings/data/settings_store.dart';
 import 'package:chat/features/settings/domain/app_settings.dart';
 import 'package:chat/features/settings/presentation/settings_providers.dart';
 import 'package:chat/l10n/l10n.dart';
@@ -251,10 +252,15 @@ Future<ProviderContainer> pumpChatApp(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(saved);
+  // Before the first frame, as in `bootstrap`.
+  final settings = await SettingsStore.load();
   await tester.pumpWidget(
     ProviderScope(
       retry: appRetry,
-      overrides: [...chat.overrides],
+      overrides: [
+        ...chat.overrides,
+        savedSettingsProvider.overrideWithValue(settings),
+      ],
       child: const ChatApp(),
     ),
   );
@@ -379,6 +385,12 @@ class _Conversations implements ConversationRepository {
     String uid, {
     String? lastMessageId,
   }) async => reads.add('$conversationId/$lastMessageId');
+  @override
+  Future<String> openDirect({required String me, required String other}) async {
+    if (c.writeError != null) throw c.writeError!;
+    return c.addDirect(other);
+  }
+
   @override
   Future<void> markDelivered(String conversationId, String uid) async {}
   @override

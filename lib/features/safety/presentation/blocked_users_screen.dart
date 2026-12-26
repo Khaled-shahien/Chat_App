@@ -30,7 +30,7 @@ class BlockedUsersScreen extends ConsumerWidget {
                   return ListTile(
                     leading: Avatar(label: name),
                     title: Text(name),
-                    subtitle: p == null ? null : Text('@${p.username}'),
+                    subtitle: p == null ? null : Text(usernameTag(p.username)),
                     trailing: TextButton(
                       key: Key('unblock_$uid'),
                       onPressed: () =>

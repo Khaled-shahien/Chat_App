@@ -8,6 +8,8 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
+import '../../../core/widgets/search_field.dart';
+import '../../../core/widgets/section_title.dart';
 import 'conversation_providers.dart';
 import '../../../l10n/l10n.dart';
 
@@ -63,18 +65,27 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     }
   }
 
+  Widget _person(Profile p) => ListTile(
+    key: Key('person_${p.uid}'),
+    leading: UserAvatar.of(p),
+    title: Text(p.displayName),
+    subtitle: Text(usernameTag(p.username)),
+    onTap: () => _open(p),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final known = ref.watch(knownPeopleProvider);
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          key: const Key('userSearch'),
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: context.l10n.searchPeopleHint,
-            border: InputBorder.none,
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 16),
+          child: SearchField(
+            key: const Key('userSearch'),
+            hint: context.l10n.searchPeopleHint,
+            onChanged: _onChanged,
           ),
-          onChanged: _onChanged,
         ),
         bottom: _opening
             ? const PreferredSize(
@@ -98,7 +109,13 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                   title: Text(context.l10n.newGroup),
                   onTap: () => context.pushReplacement('/new-group'),
                 ),
-                _Hint(text: context.l10n.typeToFind),
+                if (known.isEmpty)
+                  _Hint(text: context.l10n.typeToFind)
+                else
+                  SectionTitle(context.l10n.peopleYouKnow),
+                for (final uid in known)
+                  if (ref.watch(profileProvider(uid)).value case final p?)
+                    _person(p),
               ],
             )
           : FutureBuilder<List<Profile>>(
@@ -116,12 +133,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                 }
                 return ListView.builder(
                   itemCount: people.length,
-                  itemBuilder: (_, i) => ListTile(
-                    leading: UserAvatar.of(people[i]),
-                    title: Text(people[i].displayName),
-                    subtitle: Text('@${people[i].username}'),
-                    onTap: () => _open(people[i]),
-                  ),
+                  itemBuilder: (_, i) => _person(people[i]),
                 );
               },
             ),
@@ -141,7 +153,7 @@ class _Hint extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: TextStyle(color: Theme.of(context).colorScheme.outline),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
     ),
   );

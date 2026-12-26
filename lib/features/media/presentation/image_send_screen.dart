@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../chat/domain/message.dart';
 import '../../chat/presentation/outgoing_uploads.dart';
+import '../../../core/written_text.dart';
 import '../../../l10n/l10n.dart';
 
 /// Preview of the picked images with an optional caption. Pops with the caption ('' for
@@ -62,24 +63,32 @@ class _ImageSendScreenState extends State<ImageSendScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      key: const Key('captionField'),
-                      controller: _caption,
-                      maxLength: MessagePolicy.maxTextLength,
-                      minLines: 1,
-                      maxLines: 4,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: n == 1
-                            ? context.l10n.addCaption
-                            : context.l10n.captionFirst,
-                        hintStyle: const TextStyle(color: Colors.white60),
-                        counterText: '',
-                        filled: true,
-                        fillColor: Colors.white12,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide.none,
+                    child: ListenableBuilder(
+                      listenable: _caption,
+                      builder: (context, _) => TextField(
+                        key: const Key('captionField'),
+                        textDirection: writtenDirection(_caption.text),
+                        controller: _caption,
+                        maxLength: MessagePolicy.maxTextLength,
+                        minLines: 1,
+                        maxLines: 4,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: InputDecoration(
+                          hintText: n == 1
+                              ? context.l10n.addCaption
+                              : context.l10n.captionFirst,
+                          hintStyle: const TextStyle(color: Colors.white60),
+                          counterText: '',
+                          filled: true,
+                          fillColor: Colors.white12,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
                         ),
                       ),
                     ),

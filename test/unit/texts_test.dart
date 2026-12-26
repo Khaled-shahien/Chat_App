@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:chat/core/written_text.dart';
 import 'package:chat/features/chat/domain/message.dart';
 import 'package:chat/features/conversations/domain/mute.dart';
 import 'package:chat/features/presence/domain/presence.dart';
@@ -64,10 +65,13 @@ void main() {
       ar.storedPreview(MessageType.text, 'This message was deleted'),
       ar.deletedMessage,
     );
-    // What a person wrote stays as it is.
-    expect(ar.storedPreview(MessageType.text, 'Photo'), 'Photo');
-    expect(ar.storedPreview(MessageType.image, 'At the beach'), 'At the beach');
-    expect(ar.storedPreview(null, 'From a newer app'), 'From a newer app');
+    // What a person wrote stays as it is, in its own direction.
+    expect(ar.storedPreview(MessageType.text, 'Photo'), ltr('Photo'));
+    expect(
+      ar.storedPreview(MessageType.image, 'At the beach'),
+      ltr('At the beach'),
+    );
+    expect(ar.storedPreview(null, 'From a newer app'), ltr('From a newer app'));
   });
 
   test('group events in Arabic name everybody', () {

@@ -7,6 +7,8 @@ import '../../media/presentation/voice_message.dart';
 import '../domain/mentions.dart';
 import '../domain/message.dart';
 import 'outgoing_uploads.dart';
+import '../../../core/widgets/icons.dart';
+import '../../../core/written_text.dart';
 import '../../../core/chat_colors.dart';
 import '../../../l10n/l10n.dart';
 
@@ -133,7 +135,7 @@ class MessageBubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.shortcut, size: 14, color: soft),
+                    Icon(forwardIcon, size: 14, color: soft),
                     const SizedBox(width: 4),
                     Text(
                       context.l10n.forwarded,
@@ -186,6 +188,7 @@ class MessageBubble extends StatelessWidget {
                           ),
                     ],
                   ),
+                  textDirection: deleted ? null : writtenDirection(text),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: deleted ? soft : fg,
                     fontStyle: deleted ? FontStyle.italic : null,
@@ -312,7 +315,10 @@ class UploadBubble extends StatelessWidget {
               if (caption.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 6, 6, 2),
-                  child: Text(caption),
+                  child: Text(
+                    caption,
+                    textDirection: writtenDirection(caption),
+                  ),
                 ),
               if (upload.error != null)
                 Padding(
@@ -449,12 +455,12 @@ class BlockedMessageBubble extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.block, size: 16, color: scheme.outline),
+            Icon(Icons.block, size: 16, color: scheme.onSurfaceVariant),
             const SizedBox(width: 6),
             Text(
               context.l10n.blockedMessage,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.outline,
+                color: scheme.onSurfaceVariant,
                 fontStyle: FontStyle.italic,
               ),
             ),

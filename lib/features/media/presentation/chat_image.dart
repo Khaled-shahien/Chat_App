@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../chat/domain/message.dart';
 import '../../chat/presentation/outgoing_uploads.dart';
 import 'media_providers.dart';
+import '../../../core/written_text.dart';
 import '../../../l10n/l10n.dart';
 
 const _maxBubbleImageHeight = 320.0;
@@ -205,6 +206,7 @@ class ImageViewerScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   caption!,
+                  textDirection: writtenDirection(caption!),
                   style: const TextStyle(color: Colors.white),
                 ),
               ),

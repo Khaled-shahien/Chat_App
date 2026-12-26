@@ -618,6 +618,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get typeToFind => 'أو اكتب حرفين على الأقل للبحث عن شخص.';
 
   @override
+  String get peopleYouKnow => 'أشخاص تعرفهم';
+
+  @override
   String get typeTwoCharacters => 'اكتب حرفين على الأقل.';
 
   @override
@@ -1410,7 +1413,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get look => 'المظهر';
 
   @override
-  String get themeSystem => 'مثل الهاتف';
+  String get theme => 'الوضع';
+
+  @override
+  String get themeSystem => 'حسب إعداد الهاتف';
 
   @override
   String get themeLight => 'فاتح';

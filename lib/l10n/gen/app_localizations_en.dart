@@ -621,6 +621,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get typeToFind => 'Or type at least 2 characters to find someone.';
 
   @override
+  String get peopleYouKnow => 'People you know';
+
+  @override
   String get typeTwoCharacters => 'Type at least 2 characters.';
 
   @override
@@ -1393,7 +1396,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get look => 'Look';
+  String get look => 'Appearance';
+
+  @override
+  String get theme => 'Theme';
 
   @override
   String get themeSystem => 'Same as the phone';

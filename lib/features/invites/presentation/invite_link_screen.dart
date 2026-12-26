@@ -108,7 +108,7 @@ class _InviteLinkScreenState extends ConsumerState<InviteLinkScreen> {
                         try {
                           await ref.read(shareTextProvider)(
                             context.l10n.inviteMessage(
-                              conv.name ?? 'our group',
+                              conv.name ?? context.l10n.groupFallback,
                               InviteLinks.linkFor(code),
                             ),
                             subject: context.l10n.groupInvite,

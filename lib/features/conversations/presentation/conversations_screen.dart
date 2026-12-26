@@ -278,7 +278,11 @@ class ConversationTile extends ConsumerWidget {
           : UserAvatar(uid: c.otherMember(me), label: title, radius: 26),
       title: title,
       time: l.listTime(c.lastActivityAt),
-      preview: typing ?? draft?.text.replaceAll('\n', ' ') ?? preview,
+      preview:
+          typing ??
+          (draft == null
+              ? preview
+              : l.written(draft.text.replaceAll('\n', ' '))),
       previewLead: typing == null && draft != null ? l.draftPrefix : null,
       previewColor: typing == null ? null : theme.colorScheme.primary,
       unread: unread,
@@ -359,7 +363,7 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.outline;
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),

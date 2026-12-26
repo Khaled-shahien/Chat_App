@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../core/failure.dart';
 import '../core/text_problem.dart';
 import '../core/time_format.dart';
+import '../core/written_text.dart';
 import '../features/chat/domain/message.dart';
 import '../features/conversations/domain/conversation.dart';
 import '../features/conversations/domain/mute.dart';
@@ -199,8 +200,11 @@ extension AppTexts on AppLocalizations {
     MessageType.file when preview == MediaPolicy.documentPreview(null) =>
       '📄 $document',
     MessageType.location => '📍 $location',
-    _ => preview,
+    _ => written(preview),
   };
+
+  /// What a person wrote, inside a line of the app.
+  String written(String text) => inline(text, rtl: localeName == 'ar');
 
   /// `±12 m`, `±1.5 km`
   String accuracy(double metres) => metres < 1000

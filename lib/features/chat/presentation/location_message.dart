@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/device_location_source.dart';
 import '../domain/location_source.dart';
 import '../domain/shared_location.dart';
+import '../../../core/written_text.dart';
 import '../../../l10n/l10n.dart';
 
 final locationSourceProvider = Provider<LocationSource>(
@@ -69,7 +70,10 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
           children: [
             Text(context.l10n.sendLocationQuestion),
             const SizedBox(height: 12),
-            Text(LocationPolicy.coordinates(location), style: text.titleMedium),
+            Text(
+              ltr(LocationPolicy.coordinates(location)),
+              style: text.titleMedium,
+            ),
             if (acc != null)
               Text(
                 context.l10n.accurateTo(context.l10n.accuracy(acc)),
@@ -216,7 +220,7 @@ class LocationBody extends ConsumerWidget {
                       ),
                     ),
                     Text(
-                      coords,
+                      ltr(coords),
                       style: text.labelSmall?.copyWith(
                         color: color.withValues(alpha: 0.8),
                       ),

@@ -133,6 +133,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         pending: held,
       ),
     ),
+    // A link the app does not know: the chat list, not a page in English about routes.
+    onException: (_, _, router) => router.go(Routes.conversations),
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const _Splash()),
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),

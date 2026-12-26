@@ -1220,6 +1220,12 @@ abstract class AppLocalizations {
   /// **'Or type at least 2 characters to find someone.'**
   String get typeToFind;
 
+  /// No description provided for @peopleYouKnow.
+  ///
+  /// In en, this message translates to:
+  /// **'People you know'**
+  String get peopleYouKnow;
+
   /// No description provided for @typeTwoCharacters.
   ///
   /// In en, this message translates to:
@@ -2399,8 +2405,14 @@ abstract class AppLocalizations {
   /// No description provided for @look.
   ///
   /// In en, this message translates to:
-  /// **'Look'**
+  /// **'Appearance'**
   String get look;
+
+  /// No description provided for @theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get theme;
 
   /// No description provided for @themeSystem.
   ///

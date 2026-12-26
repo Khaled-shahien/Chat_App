@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/icons.dart';
 import '../../../core/chat_colors.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
@@ -726,7 +727,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         if (ForwardPolicy.canForward(m))
           ListTile(
             key: const Key('forwardMessage'),
-            leading: const Icon(Icons.shortcut),
+            leading: const Icon(forwardIcon),
             title: Text(sheet.l10n.forward),
             onTap: () {
               Navigator.pop(sheet);
@@ -1016,40 +1017,48 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   '/conversation/${widget.conversationId}/contact',
                 )
               : null,
-          child: Row(
-            children: [
-              isGroup
-                  ? GroupPhotoAvatar(
-                      label: title,
-                      photoPath: conversation?.photoPath,
-                      radius: 18,
-                    )
-                  : otherId == null
-                  ? Avatar(label: title, radius: 18)
-                  : UserAvatar(uid: otherId, label: title, radius: 18),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, overflow: TextOverflow.ellipsis),
-                    if (subtitle != null)
-                      Text(
-                        subtitle,
-                        key: const Key('chatSubtitle'),
-                        style: typingLabel != null
-                            ? Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontStyle: FontStyle.italic,
-                              )
-                            : Theme.of(context).textTheme.labelSmall,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: Row(
+              children: [
+                isGroup
+                    ? GroupPhotoAvatar(
+                        label: title,
+                        photoPath: conversation?.photoPath,
+                        radius: 18,
+                      )
+                    : otherId == null
+                    ? Avatar(label: title, radius: 18)
+                    : UserAvatar(uid: otherId, label: title, radius: 18),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title, overflow: TextOverflow.ellipsis),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          key: const Key('chatSubtitle'),
+                          style: typingLabel != null
+                              ? Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      fontStyle: FontStyle.italic,
+                                    )
+                              : Theme.of(context).textTheme.labelSmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1093,7 +1102,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         child: Text(
                           context.l10n.noMessages,
                           style: TextStyle(
-                            color: Theme.of(context).colorScheme.outline,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -1339,6 +1350,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             MessageComposer(
               controller: _input,
               replyTo: _replyTo,
+              replyText: switch (messages.value
+                  ?.where((m) => m.id == _replyTo?.messageId)
+                  .firstOrNull) {
+                final m? => context.l10n.summary(m),
+                null => null,
+              },
               onCancelReply: () => setState(() => _replyTo = null),
               editing: _editing,
               onCancelEdit: _endEdit,

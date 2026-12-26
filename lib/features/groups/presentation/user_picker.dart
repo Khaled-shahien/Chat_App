@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/section_title.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../conversations/presentation/conversation_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
@@ -71,9 +73,27 @@ class _UserPickerState extends ConsumerState<UserPicker> {
     widget.onChanged(next);
   }
 
+  Widget _person(Profile p) {
+    final already = widget.exclude.contains(p.uid);
+    return CheckboxListTile(
+      key: Key('pick_${p.uid}'),
+      value: already || widget.selected.containsKey(p.uid),
+      onChanged: already ? null : (_) => _toggle(p),
+      secondary: UserAvatar.of(p),
+      title: Text(p.displayName),
+      subtitle: Text(
+        already ? context.l10n.alreadyInGroup : usernameTag(p.username),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final outline = Theme.of(context).colorScheme.outline;
+    final known = [
+      for (final uid in ref.watch(knownPeopleProvider))
+        if (!widget.exclude.contains(uid)) uid,
+    ];
+    final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
     return Column(
       children: [
         if (widget.selected.isNotEmpty)
@@ -105,7 +125,6 @@ class _UserPickerState extends ConsumerState<UserPicker> {
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: context.l10n.searchPeopleHint,
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: _onChanged,
@@ -113,12 +132,22 @@ class _UserPickerState extends ConsumerState<UserPicker> {
         ),
         Expanded(
           child: _results == null
-              ? Center(
-                  child: Text(
-                    context.l10n.typeTwoCharacters,
-                    style: TextStyle(color: outline),
-                  ),
-                )
+              ? known.isEmpty
+                    ? Center(
+                        child: Text(
+                          context.l10n.typeTwoCharacters,
+                          style: TextStyle(color: quiet),
+                        ),
+                      )
+                    : ListView(
+                        children: [
+                          SectionTitle(context.l10n.peopleYouKnow),
+                          for (final uid in known)
+                            if (ref.watch(profileProvider(uid)).value
+                                case final p?)
+                              _person(p),
+                        ],
+                      )
               : FutureBuilder<List<Profile>>(
                   future: _results,
                   builder: (context, snap) {
@@ -135,27 +164,13 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                       return Center(
                         child: Text(
                           context.l10n.nobodyFoundFor(_query),
-                          style: TextStyle(color: outline),
+                          style: TextStyle(color: quiet),
                         ),
                       );
                     }
                     return ListView.builder(
                       itemCount: people.length,
-                      itemBuilder: (_, i) {
-                        final p = people[i];
-                        final already = widget.exclude.contains(p.uid);
-                        return CheckboxListTile(
-                          value: already || widget.selected.containsKey(p.uid),
-                          onChanged: already ? null : (_) => _toggle(p),
-                          secondary: UserAvatar.of(p),
-                          title: Text(p.displayName),
-                          subtitle: Text(
-                            already
-                                ? context.l10n.alreadyInGroup
-                                : '@${p.username}',
-                          ),
-                        );
-                      },
+                      itemBuilder: (_, i) => _person(people[i]),
                     );
                   },
                 ),

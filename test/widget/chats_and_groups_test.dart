@@ -9,6 +9,62 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fake_chat.dart';
 
 void main() {
+  group('people I know', () {
+    testWidgets('are offered for a new chat, the most recent first', (
+      tester,
+    ) async {
+      final chat = FakeChat()..blocked.value = {'layla'};
+      chat.addGroup(roles: {'me': 'owner', 'sara': 'member', 'omar': 'member'});
+      chat.addDirect('layla');
+      await pumpChatApp(tester, chat, location: Routes.newChat);
+      expect(find.text('People you know'), findsOne);
+      expect(find.byKey(const Key('person_sara')), findsOne);
+      expect(find.byKey(const Key('person_me')), findsNothing);
+      expect(find.byKey(const Key('person_layla')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('person_sara')));
+      await settle(tester);
+      expect(
+        chat.conversations.value.values
+            .where((c) => !c.isGroup)
+            .map((c) => c.memberIds),
+        contains(unorderedEquals(['me', 'sara'])),
+      );
+      expect(find.byKey(const Key('composer')), findsOne);
+    });
+
+    testWidgets('can be picked for a group without a search', (tester) async {
+      final chat = FakeChat()..addDirect('sara');
+      await pumpChatApp(tester, chat, location: Routes.newGroup);
+      await tester.tap(find.byKey(const Key('pick_sara')));
+      await settle(tester);
+      expect(find.byType(InputChip), findsOne);
+      expect(
+        tester
+            .widget<CheckboxListTile>(find.byKey(const Key('pick_sara')))
+            .value,
+        isTrue,
+      );
+    });
+
+    testWidgets('someone without chats is asked to search', (tester) async {
+      await pumpChatApp(tester, FakeChat(), location: Routes.newChat);
+      expect(find.text('People you know'), findsNothing);
+      expect(find.textContaining('type at least 2 characters'), findsOne);
+    });
+  });
+
+  testWidgets('a link the app does not know opens the chat list', (
+    tester,
+  ) async {
+    final chat = FakeChat()..addDirect('sara');
+    final app = await pumpChatApp(tester, chat);
+    app.read(routerProvider).go('/no-such-page/1');
+    await settle(tester);
+    expect(find.text('Chats'), findsOne);
+    expect(find.text('Sara Ali'), findsOne);
+  });
+
   group('chat list', () {
     testWidgets('more than fifty chats are reached by scrolling', (
       tester,

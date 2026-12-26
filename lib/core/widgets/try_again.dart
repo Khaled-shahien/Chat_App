@@ -19,7 +19,7 @@ class TryAgain extends StatelessWidget {
           Icon(
             Icons.cloud_off_outlined,
             size: 40,
-            color: Theme.of(context).colorScheme.outline,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),

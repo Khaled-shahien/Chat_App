@@ -305,6 +305,7 @@
   "tapToUnmute": "Tap to unmute",
   "newGroup": "New group",
   "typeToFind": "Or type at least 2 characters to find someone.",
+  "peopleYouKnow": "People you know",
   "typeTwoCharacters": "Type at least 2 characters.",
   "couldNotAdd": "Could not add: {names}",
   "@couldNotAdd": {
@@ -995,7 +996,8 @@
   },
   "alreadyMemberOpen": "You're already in this group · Open",
   "settings": "Settings",
-  "look": "Look",
+  "look": "Appearance",
+  "theme": "Theme",
   "themeSystem": "Same as the phone",
   "themeLight": "Light",
   "themeDark": "Dark",

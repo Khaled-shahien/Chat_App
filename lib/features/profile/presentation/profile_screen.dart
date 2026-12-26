@@ -70,7 +70,9 @@ class ProfileScreen extends ConsumerWidget {
               subtitle: Text(
                 value.bio ?? context.l10n.aboutHint,
                 style: value.bio == null
-                    ? TextStyle(color: Theme.of(context).colorScheme.outline)
+                    ? TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      )
                     : null,
               ),
               trailing: const Icon(Icons.edit_outlined),
@@ -79,7 +81,7 @@ class ProfileScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.alternate_email),
               title: Text(context.l10n.username),
-              subtitle: Text('@${value.username}'),
+              subtitle: Text(usernameTag(value.username)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

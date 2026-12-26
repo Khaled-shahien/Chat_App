@@ -75,7 +75,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 maxLength: 60,
                 decoration: InputDecoration(
                   labelText: context.l10n.displayName,
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) => (v ?? '').trim().isEmpty
                     ? context.l10n.enterYourName
@@ -90,7 +89,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 decoration: InputDecoration(
                   labelText: context.l10n.username,
                   prefixText: '@',
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) => context.l10n.usernameProblem(v ?? ''),
               ),

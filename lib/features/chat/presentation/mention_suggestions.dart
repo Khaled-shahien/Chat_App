@@ -57,7 +57,7 @@ class MentionSuggestions extends ConsumerWidget {
                 minTileHeight: 48,
                 leading: UserAvatar.of(p, radius: 16),
                 title: Text(p.displayName),
-                subtitle: Text('\u2066@${p.username}\u2069'),
+                subtitle: Text(usernameTag(p.username)),
                 onTap: () => onPick(p.uid, p.displayName),
               );
             },

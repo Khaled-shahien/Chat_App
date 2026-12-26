@@ -1,3 +1,4 @@
+import 'package:chat/core/written_text.dart';
 import 'package:chat/features/chat/domain/location_source.dart';
 import 'package:chat/features/chat/domain/shared_location.dart';
 import 'package:chat/features/chat/presentation/location_message.dart';
@@ -133,7 +134,7 @@ void main() {
       final result = await pumpSheet(tester, source);
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.text('30.04442, 31.23571'), findsOneWidget);
+      expect(find.text(ltr('30.04442, 31.23571')), findsOneWidget);
       expect(find.text('Accurate to ±12 m'), findsOneWidget);
       expect(
         find.textContaining('Everyone in this chat will see'),
@@ -226,7 +227,7 @@ void main() {
 
     testWidgets('shows the point and opens it in maps', (tester) async {
       final launched = await pumpBody(tester);
-      expect(find.text('30.04442, 31.23571'), findsOneWidget);
+      expect(find.text(ltr('30.04442, 31.23571')), findsOneWidget);
       expect(find.text('±12 m · Open in maps'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Location 30.04442, 31.23571. Open in maps'),

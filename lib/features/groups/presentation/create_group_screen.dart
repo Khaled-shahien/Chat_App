@@ -107,7 +107,6 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                   decoration: InputDecoration(
                     labelText: context.l10n.groupName,
                     prefixIcon: const Icon(Icons.group_outlined),
-                    border: const OutlineInputBorder(),
                   ),
                   validator: context.l10n.groupNameProblem,
                   // Rebuilds, so that Back knows there is something to lose.

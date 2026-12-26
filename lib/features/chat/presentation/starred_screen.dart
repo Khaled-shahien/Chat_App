@@ -100,7 +100,7 @@ class StarredTile extends ConsumerWidget {
         style: unavailable
             ? TextStyle(
                 fontStyle: FontStyle.italic,
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               )
             : null,
       ),

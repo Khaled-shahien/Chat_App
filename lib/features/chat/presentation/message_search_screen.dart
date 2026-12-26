@@ -10,6 +10,7 @@ import '../../safety/presentation/safety_providers.dart';
 import '../domain/message.dart';
 import '../domain/search.dart';
 import 'chat_providers.dart';
+import '../../../core/widgets/search_field.dart';
 import '../../../l10n/l10n.dart';
 
 /// Searches one chat. Pops with the id of the message the user picked.
@@ -155,15 +156,13 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: TextField(
+        actionsPadding: const EdgeInsetsDirectional.only(end: 16),
+        actions: const [SizedBox.shrink()],
+        title: SearchField(
           key: const Key('searchField'),
           controller: _query,
           autofocus: true,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: context.l10n.searchMessages,
-            border: InputBorder.none,
-          ),
+          hint: context.l10n.searchMessages,
           onChanged: _onChanged,
           onSubmitted: (v) {
             _debounce?.cancel();
