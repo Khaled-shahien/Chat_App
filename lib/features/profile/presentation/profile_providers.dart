@@ -5,6 +5,7 @@ import '../../auth/presentation/auth_providers.dart';
 import '../data/firestore_profile_repository.dart';
 import '../domain/profile.dart';
 import '../domain/profile_repository.dart';
+import '../../settings/presentation/settings_providers.dart';
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => FirestoreProfileRepository(ref.watch(firestoreProvider)),
@@ -35,13 +36,11 @@ final profileProvider = StreamProvider.autoDispose.family<Profile?, String>(
   (ref, uid) => ref.watch(profileRepositoryProvider).watch(uid),
 );
 
-/// Shown for someone whose profile is gone (a deleted account).
-const deletedAccountName = 'Deleted account';
-
-/// A person's shown name: '…' while loading, [deletedAccountName] once known to be missing.
+/// A person's shown name: '…' while loading, "Deleted account" once known to be missing.
 final displayNameProvider = Provider.autoDispose.family<String, String>(
   (ref, uid) => switch (ref.watch(profileProvider(uid))) {
-    AsyncData(:final value) => value?.displayName ?? deletedAccountName,
+    AsyncData(:final value) =>
+      value?.displayName ?? ref.watch(textsProvider).deletedAccount,
     _ => '…',
   },
 );

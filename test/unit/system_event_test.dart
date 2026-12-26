@@ -1,17 +1,22 @@
 import 'package:chat/features/chat/domain/message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 void main() {
   String line(
     String action, {
     String actor = 'a',
     String? target,
     String? name,
-  }) => SystemEvent(
-    action: action,
-    target: target,
-    name: name,
-  ).describe(actor: actor, actorName: 'Sara', me: 'me', targetName: 'Omar');
+    AppLocalizations? texts,
+  }) => (texts ?? en).event(
+    SystemEvent(action: action, target: target, name: name),
+    actor: actor,
+    actorName: 'Sara',
+    me: 'me',
+    targetName: 'Omar',
+  );
 
   test('describes each event from my point of view', () {
     expect(line('add', target: 'o'), 'Sara added Omar');

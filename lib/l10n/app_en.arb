@@ -1,0 +1,1040 @@
+{
+  "@@locale": "en",
+  "cancel": "Cancel",
+  "ok": "OK",
+  "save": "Save",
+  "tryAgain": "Try again",
+  "retry": "Retry",
+  "back": "Back",
+  "more": "More",
+  "send": "Send",
+  "delete": "Delete",
+  "groupFallback": "Group",
+  "you": "You",
+  "somethingWrong": "Something went wrong. Please try again.",
+  "nobodyFoundFor": "No one found for \"{query}\".",
+  "@nobodyFoundFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchPeopleHint": "Search by username or name",
+  "slowStart": "Your account is taking long to load. Check your connection.",
+  "signOut": "Sign out",
+  "enterEmailFirst": "Enter your email first.",
+  "resetEmailSent": "Password reset email sent.",
+  "createAccountTitle": "Create your account",
+  "welcomeBack": "Welcome back",
+  "email": "Email",
+  "enterValidEmail": "Enter a valid email.",
+  "password": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "passwordTooShort": "At least 6 characters.",
+  "forgotPassword": "Forgot password?",
+  "signUp": "Sign up",
+  "signIn": "Sign in",
+  "haveAccount": "Already have an account? Sign in",
+  "newHere": "New here? Create an account",
+  "setUpProfile": "Set up your profile",
+  "setUpProfileBody": "Others find you by your username. Your email stays private.",
+  "displayName": "Display name",
+  "enterYourName": "Enter your name.",
+  "username": "Username",
+  "continueAction": "Continue",
+  "editTooLate": "This message can no longer be edited.",
+  "messageNotSent": "This message could not be sent.",
+  "gallery": "Gallery",
+  "camera": "Camera",
+  "document": "Document",
+  "documentHint": "PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB",
+  "location": "Location",
+  "locationHint": "Send where you are now, once",
+  "couldNotOpenPhotos": "Could not open photos.",
+  "couldNotOpenFiles": "Could not open files.",
+  "fileTypeRefused": "{name}: this file type cannot be sent.",
+  "@fileTypeRefused": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileTooLarge": "{name} is larger than 50 MB.",
+  "@fileTooLarge": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceTooLarge": "Voice message is larger than 10 MB.",
+  "deleteForEveryoneTitle": "Delete for everyone?",
+  "deleteForEveryoneBody": "The message and any photo, voice note or file in it are removed for everyone in this chat. Notifications already shown on their devices may still display it.",
+  "deleteTooLate": "This message can no longer be deleted for everyone.",
+  "deleteFailed": "Could not delete the message. Try again.",
+  "reactionFailed": "Your reaction could not be added.",
+  "forwarding": "Forwarding…",
+  "forwardNotDelivered": "A forwarded message could not be delivered.",
+  "forwardFailed": "Could not forward. Check your connection and try again.",
+  "messageNotFound": "Could not find that message.",
+  "pinsFailed": "Pins could not be changed.",
+  "pinReplacedOldest": "Pinned. The oldest pin was removed.",
+  "reply": "Reply",
+  "copy": "Copy",
+  "forward": "Forward",
+  "star": "Star",
+  "unstar": "Unstar",
+  "starFailed": "Could not change the star.",
+  "pin": "Pin",
+  "unpin": "Unpin",
+  "edit": "Edit",
+  "deleteForEveryone": "Delete for everyone",
+  "messageInfoAction": "Info",
+  "deleteForMe": "Delete for me",
+  "report": "Report",
+  "searchMessages": "Search messages",
+  "block": "Block",
+  "unblock": "Unblock",
+  "noMessages": "No messages yet. Say hello 👋",
+  "groupUpdated": "Group updated",
+  "youBlocked": "You blocked {name}.",
+  "@youBlocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatUnavailable": "This chat is not available.",
+  "notMember": "You are no longer a member of this group.",
+  "onlyAdminsSend": "Only admins can send messages.",
+  "editMessage": "Edit message",
+  "cancelEdit": "Cancel edit",
+  "cancelReply": "Cancel reply",
+  "attach": "Attach",
+  "messageHint": "Message",
+  "saveEdit": "Save edit",
+  "recordVoice": "Record voice message",
+  "forwardTo": "Forward to",
+  "forwardLimitReached": "You can pick up to {count} chats.",
+  "@forwardLimitReached": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forwardLimit": "Pick up to {count} chats.",
+  "@forwardLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noForwardTargets": "No chats to forward to.",
+  "chatsNotLoaded": "Could not load your chats.",
+  "sendToCount": "Send to {count}",
+  "@sendToCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteForMeTitle": "Delete for me?",
+  "deleteForMeBody": "It disappears from this chat for you only. Others still see it.",
+  "clearChat": "Clear chat",
+  "clearChatTitle": "Clear this chat?",
+  "clearChatBody": "All messages so far disappear for you only. Others still see them.",
+  "clear": "Clear",
+  "chatCleared": "Chat cleared.",
+  "findingLocation": "Finding your location…",
+  "sendLocationQuestion": "Send your current location to this chat?",
+  "accurateTo": "Accurate to {distance}",
+  "@accurateTo": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "sendLocationNote": "Everyone in this chat will see this exact point. It is sent once and is not updated.",
+  "locationOff": "Location is turned off on this device.",
+  "openSettings": "Open settings",
+  "locationNeeded": "Allow location access to share where you are.",
+  "locationBlocked": "Location access is turned off for this app. You can allow it in the app settings.",
+  "appSettings": "App settings",
+  "locationFailed": "Could not find your location. Move to an open area and try again.",
+  "shareLocation": "Share location",
+  "locationLabel": "Location {coordinates}. Open in maps",
+  "@locationLabel": {
+    "placeholders": {
+      "coordinates": {
+        "type": "String"
+      }
+    }
+  },
+  "noMapsApp": "No app on this device can open maps.",
+  "openInMaps": "Open in maps",
+  "forwarded": "Forwarded",
+  "starred": "Starred",
+  "notSent": "Not sent",
+  "statusSending": "Sending",
+  "statusSent": "Sent",
+  "statusDelivered": "Delivered",
+  "statusRead": "Read",
+  "show": "Show",
+  "messageInfo": "Message info",
+  "readBy": "Read by",
+  "deliveredTo": "Delivered to",
+  "notDelivered": "Not delivered yet",
+  "deliveredNote": "Delivered means it reached their app while the app was open.",
+  "searchHelp": "{count, plural, other{Search by whole words or the start of words, at least {count} letters.}}",
+  "@searchHelp": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noMessagesFound": "No messages found.",
+  "pinnedMessage": "Pinned message",
+  "pinnedMessageOf": "Pinned message {index} of {count}",
+  "@pinnedMessageOf": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinnedLabel": "{title}: {preview}. Go to message",
+  "@pinnedLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "preview": {
+        "type": "String"
+      }
+    }
+  },
+  "removeReaction": "Remove reaction {emoji}",
+  "@removeReaction": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "reactWith": "React with {emoji}",
+  "@reactWith": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "moreReactions": "More reactions",
+  "typeOneEmoji": "Type one emoji.",
+  "reactWithAny": "React with any emoji",
+  "openEmojiKeyboard": "Open the emoji keyboard",
+  "react": "React",
+  "tapToRemove": "Tap to remove",
+  "starredMessages": "Starred messages",
+  "noStarred": "No starred messages. Long-press a message and choose Star to find it here later.",
+  "messageUnavailable": "This message is no longer available.",
+  "allowMicrophone": "Allow microphone access to record voice messages.",
+  "recordingFailed": "Could not start recording.",
+  "recordingTooShort": "Recording too short.",
+  "recordingNotSaved": "Could not save the recording.",
+  "discardRecording": "Discard recording",
+  "recording": "Recording",
+  "sendVoice": "Send voice message",
+  "savingRecording": "Saving recording",
+  "voiceMessageLabel": "Voice message, {duration}",
+  "@voiceMessageLabel": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "play": "Play",
+  "pause": "Pause",
+  "couldNotPlay": "Could not play",
+  "retryUpload": "Retry upload",
+  "uploading": "Uploading",
+  "discard": "Discard",
+  "notInviteLink": "That is not an invite link.",
+  "signOutTitle": "Sign out?",
+  "signOutBody": "You will need your email and password to come back. Your chats stay in your account.",
+  "archived": "Archived",
+  "chats": "Chats",
+  "profile": "Profile",
+  "joinWithLink": "Join with link",
+  "privacy": "Privacy",
+  "newChat": "New chat",
+  "noChats": "No chats yet.\nFind someone by name or username to start one.",
+  "startChat": "Start a chat",
+  "archivedCount": "Archived ({count})",
+  "@archivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupCreated": "Group created",
+  "sayHello": "Say hello 👋",
+  "unmute": "Unmute",
+  "muteMore": "Mute notifications…",
+  "markUnread": "Mark as unread",
+  "archive": "Archive",
+  "unarchive": "Unarchive",
+  "pasteInviteLink": "Paste the invite link",
+  "open": "Open",
+  "muteNotifications": "Mute notifications",
+  "muteMentionNote": "You will still be notified when someone mentions you.",
+  "tapToUnmute": "Tap to unmute",
+  "newGroup": "New group",
+  "typeToFind": "Or type at least 2 characters to find someone.",
+  "peopleYouKnow": "People you know",
+  "typeTwoCharacters": "Type at least 2 characters.",
+  "couldNotAdd": "Could not add: {names}",
+  "@couldNotAdd": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "addMembers": "Add members",
+  "add": "Add",
+  "addCount": "Add ({count})",
+  "@addCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "leaveCreateTitle": "Leave without creating the group?",
+  "leaveCreateBody": "The name and the people you chose are not saved.",
+  "leave": "Leave",
+  "create": "Create",
+  "groupName": "Group name",
+  "addMembersCount": "Add members ({count})",
+  "@addMembersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupInfo": "Group info",
+  "editGroupInfo": "Edit group info",
+  "inviteViaLink": "Invite via link",
+  "groupPermissions": "Group permissions",
+  "permissionSend": "Members can send messages",
+  "permissionAdd": "Members can add members",
+  "permissionEdit": "Members can edit group info",
+  "leaveGroup": "Leave group",
+  "transferFirst": "Transfer ownership first",
+  "transferFirstBody": "You own this group. Make another member the owner from the members list, then leave.",
+  "onlyMemberBody": "You own this group and are its only member. Add someone and make them the owner to leave.",
+  "leaveGroupBody": "You will stop receiving messages from this group.",
+  "everyone": "Everyone",
+  "adminsOnly": "Admins only",
+  "nameYou": "{name} (You)",
+  "@nameYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "owner": "Owner",
+  "admin": "Admin",
+  "messageName": "Message {name}",
+  "@messageName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makeAdmin": "Make group admin",
+  "dismissAdmin": "Dismiss as admin",
+  "makeOwner": "Make group owner",
+  "makeOwnerTitle": "Make {name} the owner?",
+  "@makeOwnerTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "makeOwnerBody": "You will become an admin. Only the new owner can undo this.",
+  "makeOwnerAction": "Make owner",
+  "removeFromGroup": "Remove from group",
+  "removeTitle": "Remove {name}?",
+  "@removeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBody": "{name} will no longer see new messages in this group.",
+  "@removeBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeBodyLink": "{name} will no longer see new messages in this group. The invite link is replaced, so the old one cannot be used to come back.",
+  "@removeBodyLink": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remove": "Remove",
+  "descriptionOptional": "Description (optional)",
+  "choosePhoto": "Choose photo",
+  "removePhoto": "Remove photo",
+  "changeGroupPhoto": "Change group photo",
+  "youCanAddUpTo": "{count, plural, =1{You can add 1 person.} other{You can add up to {count} people.}}",
+  "@youCanAddUpTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "removeName": "Remove {name}",
+  "@removeName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyInGroup": "Already in the group",
+  "inviteNotAllowed": "Only people who may add members can share the link.",
+  "inviteWarning": "Anyone signed in to Chat who has this link can join this group. Share it only with people you trust.",
+  "createInviteLink": "Create invite link",
+  "shareLink": "Share link",
+  "groupInvite": "Group invite",
+  "copyLink": "Copy link",
+  "linkCopied": "Link copied",
+  "resetLink": "Reset link",
+  "resetLinkNote": "The current link stops working.",
+  "resetLinkTitle": "Reset invite link?",
+  "resetLinkBody": "People will no longer be able to join with the current link.",
+  "reset": "Reset",
+  "turnOffLink": "Turn off link",
+  "turnOffLinkTitle": "Turn off invite link?",
+  "turnOffLinkBody": "Nobody will be able to join with it.",
+  "turnOff": "Turn off",
+  "inviteNotValid": "This invite link is not valid.",
+  "joining": "Joining…",
+  "joinGroup": "Join group",
+  "photoOf": "{name} photo",
+  "@photoOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "photo": "Photo",
+  "reloadPhoto": "Reload photo",
+  "couldNotOpenFile": "Could not open the file.",
+  "downloadFailed": "Could not download the file. Check your connection and try again.",
+  "downloading": "Downloading",
+  "sendPhoto": "Send photo",
+  "photoOfCount": "Photo {index} of {count}",
+  "@photoOfCount": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addCaption": "Add a caption",
+  "captionFirst": "Caption (first photo)",
+  "showOnline": "Show when I'm online",
+  "showLastSeen": "Show my last seen",
+  "nobody": "Nobody",
+  "blockedTitle": "Blocked",
+  "privacyNote": "When hidden, other people cannot read this at all; the server rules refuse it. Typing indicators are shown only to members of the same chat.",
+  "readReceipts": "Read receipts",
+  "readReceiptsNote": "If turned off, people in direct chats won't see when you read their messages, and you won't see when they read yours. Group chats always send read receipts.",
+  "noBlocked": "You have not blocked anyone.",
+  "contactInfo": "Contact info",
+  "accountDeleted": "This account was deleted.",
+  "deletedAccount": "Deleted account",
+  "about": "About",
+  "yourName": "Your name",
+  "name": "Name",
+  "aboutHint": "Add a few words about yourself",
+  "photoVisibility": "Your photo is visible to signed-in users, except people you blocked or who blocked you.",
+  "changeProfilePhoto": "Change profile photo",
+  "unblockName": "Unblock {name}",
+  "@unblockName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockName": "Block {name}",
+  "@blockName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportName": "Report {name}",
+  "@reportName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockTitle": "Block {name}?",
+  "@blockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "blockBody": "Neither of you will be able to send messages in your direct chat, and they cannot start a new chat with you or add you to groups. In groups you share, their messages are collapsed for you and you get no notifications from them. They are not told.",
+  "nameBlocked": "{name} is blocked.",
+  "@nameBlocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameUnblocked": "{name} is unblocked.",
+  "@nameUnblocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportMessage": "Report message",
+  "reportedAndBlocked": "Reported and blocked {name}.",
+  "@reportedAndBlocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportThanks": "Thanks, your report was sent.",
+  "detailsOptional": "Details (optional)",
+  "alsoBlock": "Also block this person",
+  "sendReport": "Send report",
+  "blockedMessage": "Message from someone you blocked",
+  "reasonSpam": "Spam",
+  "reasonHarassment": "Harassment or bullying",
+  "reasonInappropriate": "Inappropriate content",
+  "reasonImpersonation": "Pretending to be someone else",
+  "reasonOther": "Something else",
+  "invalidEmail": "Invalid email address.",
+  "wrongCredentials": "Wrong email or password.",
+  "emailInUse": "This email is already registered.",
+  "weakPassword": "Password is too weak (at least 6 characters).",
+  "tooManyAttempts": "Too many attempts. Try again later.",
+  "noConnection": "No connection. Check your internet.",
+  "usernameTaken": "That username is taken.",
+  "notAllowed": "You are not allowed to do that.",
+  "inviteExpired": "This invite link is not valid any more.",
+  "mediaTooLarge": "That file is too large.",
+  "mediaUnsupported": "That file type is not supported.",
+  "mediaRateLimited": "Too many uploads. Wait a minute.",
+  "mediaGone": "That file is no longer available.",
+  "uploadFailed": "Upload failed. Check your connection.",
+  "atLeastCharacters": "At least {count} characters.",
+  "@atLeastCharacters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atMostCharacters": "At most {count} characters.",
+  "@atMostCharacters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "usernameCharacters": "Use English letters, digits and _ only.",
+  "enterName": "Enter a name.",
+  "enterGroupName": "Enter a group name.",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "online": "online",
+  "lastSeenToday": "last seen today at {time}",
+  "@lastSeenToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lastSeenYesterday": "last seen yesterday at {time}",
+  "@lastSeenYesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lastSeenDay": "last seen {day} at {time}",
+  "@lastSeenDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lastSeenDate": "last seen {date}",
+  "@lastSeenDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "typing": "typing…",
+  "nameTyping": "{name} is typing…",
+  "@nameTyping": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "namesTyping": "{first} and {second} are typing…",
+  "@namesTyping": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "manyTyping": "{count, plural, other{{count} people are typing…}}",
+  "@manyTyping": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "muteEightHours": "8 hours",
+  "muteOneWeek": "1 week",
+  "muteAlways": "Always",
+  "muted": "Muted",
+  "mutedUntil": "Muted until {time}",
+  "@mutedUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "edited": "edited",
+  "tapForGroupInfo": "tap for group info",
+  "youPrefix": "You:",
+  "someone": "someone",
+  "eventYouAdded": "You added {target}",
+  "@eventYouAdded": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventAdded": "{actor} added {target}",
+  "@eventAdded": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventAddedYou": "{actor} added you",
+  "@eventAddedYou": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouJoined": "You joined via invite link",
+  "eventJoined": "{actor} joined via invite link",
+  "@eventJoined": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouLeft": "You left",
+  "eventLeft": "{actor} left",
+  "@eventLeft": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouRemoved": "You removed {target}",
+  "@eventYouRemoved": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRemoved": "{actor} removed {target}",
+  "@eventRemoved": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRemovedYou": "{actor} removed you",
+  "@eventRemovedYou": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouPromoted": "You made {target} an admin",
+  "@eventYouPromoted": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventPromoted": "{actor} made {target} an admin",
+  "@eventPromoted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventPromotedYou": "{actor} made you an admin",
+  "@eventPromotedYou": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouDemoted": "You removed {target} as admin",
+  "@eventYouDemoted": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDemoted": "{actor} removed {target} as admin",
+  "@eventDemoted": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventDemotedYou": "{actor} removed you as admin",
+  "@eventDemotedYou": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouOwner": "You made {target} the group owner",
+  "@eventYouOwner": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventOwner": "{actor} made {target} the group owner",
+  "@eventOwner": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "eventOwnerYou": "{actor} made you the group owner",
+  "@eventOwnerYou": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouRenamed": "You changed the group name to \"{name}\"",
+  "@eventYouRenamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventRenamed": "{actor} changed the group name to \"{name}\"",
+  "@eventRenamed": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouPhoto": "You changed the group photo",
+  "eventPhoto": "{actor} changed the group photo",
+  "@eventPhoto": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouPhotoRemoved": "You removed the group photo",
+  "eventPhotoRemoved": "{actor} removed the group photo",
+  "@eventPhotoRemoved": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYouUpdated": "You updated the group",
+  "eventUpdated": "{actor} updated the group",
+  "@eventUpdated": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "deletedMessage": "This message was deleted",
+  "voiceMessage": "Voice message",
+  "fileLabel": "FILE",
+  "documentLabel": "Document {name}, {size}",
+  "@documentLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "membersCount": "{count, plural, =1{1 member} other{{count} members}}",
+  "@membersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@peopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSkipped": "{count, plural, =1{1 file was skipped: unsupported type.} other{{count} files were skipped: unsupported type.}}",
+  "@filesSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "photosTooLarge": "{count, plural, =1{1 photo larger than 15 MB was not sent.} other{{count} photos larger than 15 MB were not sent.}}",
+  "@photosTooLarge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forwardedTo": "{count, plural, =1{Forwarded} other{Forwarded to {count} chats}}",
+  "@forwardedTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forwardPartly": "Could not forward to {failed} of {total} chats.",
+  "@forwardPartly": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "reactionsLabel": "{count, plural, =1{1 reaction} other{{count} reactions}}: {list}. Show who reacted",
+  "@reactionsLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveGroupTitle": "Leave \"{name}\"?",
+  "@leaveGroupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteMessage": "Join \"{name}\" on Chat: {link}",
+  "@inviteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "noAppFor": "No app on this device can open {type} files.",
+  "@noAppFor": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "accuracyMetres": "±{distance} m",
+  "@accuracyMetres": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "accuracyKilometres": "±{distance} km",
+  "@accuracyKilometres": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyMemberOpen": "You're already in this group · Open",
+  "settings": "Settings",
+  "look": "Appearance",
+  "theme": "Theme",
+  "themeSystem": "Same as the phone",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "language": "Language",
+  "languageSystem": "Same as the phone",
+  "notifications": "Notifications",
+  "notificationContent": "What notifications show",
+  "previewFull": "Name and message",
+  "previewSenderOnly": "Name only",
+  "previewGeneric": "Only that there is a new message",
+  "notificationContentNote": "Also applies to the lock screen. Kept in your account, so it is the same on all your phones.",
+  "account": "Account",
+  "channelMessages": "Messages",
+  "channelMessagesNote": "New messages in private chats",
+  "channelGroups": "Group messages",
+  "channelGroupsNote": "New messages in groups",
+  "channelMentions": "Mentions",
+  "channelMentionsNote": "When someone mentions you",
+  "unreadCount": "{count, plural, =1{1 unread message} other{{count} unread messages}}",
+  "@unreadCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unreadMarked": "Marked as unread",
+  "pinnedChat": "Pinned",
+  "draftPrefix": "Draft:",
+  "toNewest": "Go to the newest message",
+  "newMessages": "{count, plural, =1{1 new message} other{{count} new messages}}",
+  "@newMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mentionPeople": "People to mention"
+}

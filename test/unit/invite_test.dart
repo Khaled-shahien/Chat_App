@@ -4,6 +4,8 @@ import 'package:chat/features/chat/domain/message.dart';
 import 'package:chat/features/invites/domain/invite.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 void main() {
   const code = 'Abcdefghij0123456789xy';
 
@@ -36,11 +38,11 @@ void main() {
   test('join line wording', () {
     const e = SystemEvent(action: 'join');
     expect(
-      e.describe(actor: 'me', actorName: 'Me', me: 'me'),
+      en.event(e, actor: 'me', actorName: 'Me', me: 'me'),
       'You joined via invite link',
     );
     expect(
-      e.describe(actor: 's', actorName: 'Sara Ali', me: 'me'),
+      en.event(e, actor: 's', actorName: 'Sara Ali', me: 'me'),
       'Sara Ali joined via invite link',
     );
   });

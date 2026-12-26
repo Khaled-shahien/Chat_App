@@ -1,3 +1,5 @@
+import '../../../core/text_problem.dart';
+
 enum ConversationType { direct, group }
 
 /// List preview of the latest message, written by its sender.
@@ -119,10 +121,10 @@ abstract final class GroupPolicy {
   static bool canLeave(GroupRole me) =>
       me == GroupRole.admin || me == GroupRole.member;
 
-  static String? validateName(String? v) {
+  static TextProblem? validateName(String? v) {
     final s = (v ?? '').trim();
-    if (s.isEmpty) return 'Enter a group name.';
-    if (s.length > maxNameLength) return 'At most $maxNameLength characters.';
+    if (s.isEmpty) return TextProblem.empty;
+    if (s.length > maxNameLength) return TextProblem.tooLong;
     return null;
   }
 }

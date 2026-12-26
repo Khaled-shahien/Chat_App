@@ -1,11 +1,11 @@
 {
-    "name": "chat",
-    "short_name": "chat",
+    "name": "Chat",
+    "short_name": "Chat",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FBFDFB",
+    "theme_color": "#0E7C66",
+    "description": "Private and group chats.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

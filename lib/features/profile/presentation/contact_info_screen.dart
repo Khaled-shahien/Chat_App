@@ -10,6 +10,7 @@ import '../../safety/presentation/safety_providers.dart';
 import '../domain/profile.dart';
 import 'profile_photo.dart';
 import 'profile_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// The other person of a direct chat: photo, name, username, bio, and block / report.
 class ContactInfoScreen extends ConsumerWidget {
@@ -32,11 +33,11 @@ class ContactInfoScreen extends ConsumerWidget {
         (ref.watch(blockedUidsProvider).value?.contains(otherId) ?? false);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Contact info')),
+      appBar: AppBar(title: Text(context.l10n.contactInfo)),
       body: deleted
-          ? const Center(
-              key: Key('contactDeleted'),
-              child: Text('This account was deleted.'),
+          ? Center(
+              key: const Key('contactDeleted'),
+              child: Text(context.l10n.accountDeleted),
             )
           : otherId == null || profile == null
           ? const Center(child: CircularProgressIndicator())
@@ -58,9 +59,9 @@ class ContactInfoScreen extends ConsumerWidget {
                   textAlign: TextAlign.center,
                 ),
                 Text(
-                  '@${profile.username}',
+                  usernameTag(profile.username),
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -68,7 +69,7 @@ class ContactInfoScreen extends ConsumerWidget {
                 if (profile.bio != null)
                   ListTile(
                     leading: const Icon(Icons.info_outline),
-                    title: const Text('About'),
+                    title: Text(context.l10n.about),
                     subtitle: Text(profile.bio!, key: const Key('contactBio')),
                   ),
                 MuteTile(conversationId: conversationId),
@@ -79,8 +80,8 @@ class ContactInfoScreen extends ConsumerWidget {
                   leading: Icon(Icons.block, color: theme.colorScheme.error),
                   title: Text(
                     iBlocked
-                        ? 'Unblock ${profile.displayName}'
-                        : 'Block ${profile.displayName}',
+                        ? context.l10n.unblockName(profile.displayName)
+                        : context.l10n.blockName(profile.displayName),
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                   onTap: () => iBlocked
@@ -104,7 +105,7 @@ class ContactInfoScreen extends ConsumerWidget {
                     color: theme.colorScheme.error,
                   ),
                   title: Text(
-                    'Report ${profile.displayName}',
+                    context.l10n.reportName(profile.displayName),
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                   onTap: () => showReportSheet(

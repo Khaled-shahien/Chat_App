@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Asks before something that cannot be undone, or that loses work. True only when confirmed.
 Future<bool> confirmAction(
   BuildContext context, {
@@ -16,7 +18,7 @@ Future<bool> confirmAction(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d, false),
-            child: const Text('Cancel'),
+            child: Text(d.l10n.cancel),
           ),
           FilledButton(
             key: actionKey,

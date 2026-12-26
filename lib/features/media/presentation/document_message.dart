@@ -6,10 +6,14 @@ import '../../chat/presentation/outgoing_uploads.dart';
 import '../data/device_document_files.dart';
 import '../domain/document_files.dart';
 import 'media_providers.dart';
+import '../../../l10n/l10n.dart';
 
 final documentFilesProvider = Provider<DocumentFiles>(
   (ref) => DeviceDocumentFiles(),
 );
+
+/// Why a document could not be shown.
+enum DocumentProblem { noApp, cannotOpen, downloadFailed }
 
 /// Download progress of one document; null when not downloading.
 class DocumentOpening extends Notifier<double?> {
@@ -21,8 +25,8 @@ class DocumentOpening extends Notifier<double?> {
   double? build() => null;
 
   /// Downloads once (then reuses the local copy) and hands the file to another app.
-  /// Returns a message for the user when it could not be opened, else null.
-  Future<String?> open(Attachment a) async {
+  /// Returns why it could not be opened, else null.
+  Future<DocumentProblem?> open(Attachment a) async {
     if (state != null) return null; // already downloading
     final files = ref.read(documentFilesProvider);
     final name = a.name ?? 'file';
@@ -45,13 +49,12 @@ class DocumentOpening extends Notifier<double?> {
       if (ref.mounted) state = null;
       return switch (await files.open(path, a.mime)) {
         OpenOutcome.opened => null,
-        OpenOutcome.noApp =>
-          'No app on this device can open ${MediaPolicy.documentLabel(name)} files.',
-        OpenOutcome.failed => 'Could not open the file.',
+        OpenOutcome.noApp => DocumentProblem.noApp,
+        OpenOutcome.failed => DocumentProblem.cannotOpen,
       };
     } catch (_) {
       if (ref.mounted) state = null;
-      return 'Could not download the file. Check your connection and try again.';
+      return DocumentProblem.downloadFailed;
     }
   }
 }
@@ -85,18 +88,29 @@ class DocumentBody extends ConsumerWidget {
               value: progress > 0 ? progress : null,
               strokeWidth: 2.5,
               color: color,
-              semanticsLabel: 'Downloading',
+              semanticsLabel: context.l10n.downloading,
               semanticsValue: '${(progress * 100).round()}%',
             ),
       onTap: () async {
         final messenger = ScaffoldMessenger.of(context);
+        final l = context.l10n;
         final problem = await ref
             .read(documentOpeningProvider(path).notifier)
             .open(attachment);
         if (problem != null) {
           messenger
             ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(problem)));
+            ..showSnackBar(
+              SnackBar(
+                content: Text(switch (problem) {
+                  DocumentProblem.noApp => l.noAppFor(
+                    l.documentType(attachment.name),
+                  ),
+                  DocumentProblem.cannotOpen => l.couldNotOpenFile,
+                  DocumentProblem.downloadFailed => l.downloadFailed,
+                }),
+              ),
+            );
         }
       },
     );
@@ -132,7 +146,7 @@ class UploadingDocument extends StatelessWidget {
           trailing: failed
               ? IconButton(
                   key: const Key('retryUpload'),
-                  tooltip: 'Retry upload',
+                  tooltip: context.l10n.retryUpload,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: onRetry,
@@ -142,7 +156,7 @@ class UploadingDocument extends StatelessWidget {
                   value: upload.progress > 0 ? upload.progress : null,
                   strokeWidth: 2.5,
                   color: color,
-                  semanticsLabel: 'Uploading',
+                  semanticsLabel: context.l10n.uploading,
                   semanticsValue: '${(upload.progress * 100).round()}%',
                 ),
         ),
@@ -152,12 +166,15 @@ class UploadingDocument extends StatelessWidget {
             child: Row(
               children: [
                 Text(
-                  'Not sent',
+                  context.l10n.notSent,
                   style: Theme.of(context).textTheme.labelSmall
                       ?.copyWith(color: color),
                 ),
                 const Spacer(),
-                TextButton(onPressed: onCancel, child: const Text('Discard')),
+                TextButton(
+                  onPressed: onCancel,
+                  child: Text(context.l10n.discard),
+                ),
               ],
             ),
           ),
@@ -184,12 +201,12 @@ class _DocumentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = MediaPolicy.documentLabel(name);
+    final label = context.l10n.documentType(name);
     final (icon, tint) = _style(label, Theme.of(context).colorScheme);
     final text = Theme.of(context).textTheme;
     return Semantics(
       button: onTap != null,
-      label: 'Document $name, ${MediaPolicy.humanSize(size)}',
+      label: context.l10n.documentLabel(name, MediaPolicy.humanSize(size)),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

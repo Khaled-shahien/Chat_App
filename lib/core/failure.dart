@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
-/// User-facing failure categories. Presentation maps these to localized text.
+/// User-facing failure categories. `AppTexts.failure` says them in the language on screen.
 sealed class AppFailure implements Exception {
   const AppFailure(this.message);
 
@@ -93,30 +93,3 @@ final class InviteNotFoundFailure extends AppFailure {
 final class UnknownFailure extends AppFailure {
   const UnknownFailure(super.message);
 }
-
-/// Short Arabic/English-neutral messages for snackbars. Full l10n lands in Phase 10.
-String describeFailure(Object error) => switch (AppFailure.from(error)) {
-  AuthFailure(kind: AuthFailureKind.invalidEmail) => 'Invalid email address.',
-  AuthFailure(kind: AuthFailureKind.wrongCredentials) =>
-    'Wrong email or password.',
-  AuthFailure(kind: AuthFailureKind.emailInUse) =>
-    'This email is already registered.',
-  AuthFailure(kind: AuthFailureKind.weakPassword) =>
-    'Password is too weak (at least 6 characters).',
-  AuthFailure(kind: AuthFailureKind.tooManyRequests) =>
-    'Too many attempts. Try again later.',
-  AuthFailure(kind: AuthFailureKind.network) ||
-  NetworkFailure() => 'No connection. Check your internet.',
-  UsernameTakenFailure() => 'That username is taken.',
-  PermissionFailure() => 'You are not allowed to do that.',
-  InviteNotFoundFailure() => 'This invite link is not valid any more.',
-  MediaFailure(kind: MediaFailureKind.tooLarge) => 'That file is too large.',
-  MediaFailure(kind: MediaFailureKind.unsupportedType) =>
-    'That file type is not supported.',
-  MediaFailure(kind: MediaFailureKind.rateLimited) =>
-    'Too many uploads. Wait a minute.',
-  MediaFailure(kind: MediaFailureKind.notFound) =>
-    'That file is no longer available.',
-  MediaFailure() => 'Upload failed. Check your connection.',
-  _ => 'Something went wrong. Please try again.',
-};

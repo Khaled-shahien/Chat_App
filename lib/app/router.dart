@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/failure.dart';
+import '../core/widgets/app_mark.dart';
 import '../core/widgets/try_again.dart';
 import '../features/auth/domain/auth_repository.dart';
 import '../features/auth/presentation/auth_providers.dart';
@@ -26,6 +26,8 @@ import '../features/profile/presentation/profile_providers.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/profile_setup_screen.dart';
 import '../features/safety/presentation/blocked_users_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
+import '../l10n/l10n.dart';
 
 /// App routes. `/conversation/:id` is also the notification deep-link target.
 abstract final class Routes {
@@ -131,6 +133,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         pending: held,
       ),
     ),
+    // A link the app does not know: the chat list, not a page in English about routes.
+    onException: (_, _, router) => router.go(Routes.conversations),
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const _Splash()),
       GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
@@ -150,6 +154,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/privacy', builder: (_, _) => const PrivacyScreen()),
       GoRoute(path: '/starred', builder: (_, _) => const StarredScreen()),
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: '/join/:code',
         builder: (_, state) =>
@@ -236,21 +241,30 @@ class _SplashState extends ConsumerState<_Splash> {
     return Scaffold(
       body: SafeArea(
         child: error == null && !(_slow && signedIn)
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppMark(size: 84),
+                    SizedBox(height: 32),
+                    CircularProgressIndicator(),
+                  ],
+                ),
+              )
             : Column(
                 children: [
                   Expanded(
                     child: TryAgain(
                       key: const Key('startRetry'),
                       message: error == null
-                          ? 'Your account is taking long to load. Check your connection.'
-                          : describeFailure(error),
+                          ? context.l10n.slowStart
+                          : context.l10n.failure(error),
                       onPressed: _retry,
                     ),
                   ),
                   TextButton(
                     onPressed: () => signOut(ref),
-                    child: const Text('Sign out'),
+                    child: Text(context.l10n.signOut),
                   ),
                   const SizedBox(height: 16),
                 ],

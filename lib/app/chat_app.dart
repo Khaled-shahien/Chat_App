@@ -8,6 +8,8 @@ import '../features/notifications/presentation/push_providers.dart';
 import '../features/presence/presentation/presence_providers.dart';
 import '../features/profile/presentation/profile_providers.dart';
 import '../features/safety/presentation/safety_providers.dart';
+import '../features/settings/presentation/settings_providers.dart';
+import '../l10n/l10n.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -45,6 +47,7 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
       _pendingTap.offer(id);
       _openPendingTap();
     });
+    unawaited(push.setTexts(ref.read(textsProvider)));
     unawaited(push.init());
   }
 
@@ -62,6 +65,10 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeLocales(List<Locale>? locales) =>
+      ref.read(systemLocalesProvider.notifier).changed(locales);
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _taps?.cancel();
@@ -77,6 +84,10 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
         unawaited(ref.read(presenceRepositoryProvider).connect(uid));
       }
     });
+    ref.listen(
+      textsProvider,
+      (_, texts) => unawaited(ref.read(pushServiceProvider).setTexts(texts)),
+    );
     ref.listen(myProfileProvider, (_, _) => _openPendingTap());
     ref.watch(blockMirrorSyncProvider);
     return MaterialApp.router(
@@ -84,6 +95,10 @@ class _ChatAppState extends ConsumerState<ChatApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      themeMode: ref.watch(appSettingsProvider.select((s) => s.theme)),
+      locale: ref.watch(localeProvider),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: ref.watch(routerProvider),
     );
   }

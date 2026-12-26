@@ -1,9 +1,10 @@
 import 'package:chat/app/router.dart';
-import 'package:chat/core/time_format.dart';
 import 'package:chat/features/chat/domain/message.dart';
 import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:chat/features/profile/domain/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/texts.dart';
 
 Conversation conv(String id, {DateTime? at}) => Conversation(
   id: id,
@@ -209,13 +210,13 @@ void main() {
   group('time formatting', () {
     final now = DateTime(2026, 12, 13, 15);
     test('list timestamps', () {
-      expect(listTimestamp(DateTime(2026, 12, 13, 9, 5), now: now), '09:05');
-      expect(listTimestamp(DateTime(2026, 12, 12, 9), now: now), 'Yesterday');
-      expect(listTimestamp(null, now: now), '');
+      expect(en.listTime(DateTime(2026, 12, 13, 9, 5), now: now), '09:05');
+      expect(en.listTime(DateTime(2026, 12, 12, 9), now: now), 'Yesterday');
+      expect(en.listTime(null, now: now), '');
     });
     test('day separators', () {
-      expect(daySeparator(DateTime(2026, 12, 13, 1), now: now), 'Today');
-      expect(daySeparator(DateTime(2026, 12, 12, 23), now: now), 'Yesterday');
+      expect(en.day(DateTime(2026, 12, 13, 1), now: now), 'Today');
+      expect(en.day(DateTime(2026, 12, 12, 23), now: now), 'Yesterday');
     });
   });
 }

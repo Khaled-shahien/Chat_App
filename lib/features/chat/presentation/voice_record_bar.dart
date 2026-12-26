@@ -8,6 +8,7 @@ import '../../media/presentation/voice_message.dart';
 import '../../media/presentation/voice_playback.dart';
 import '../domain/attachment.dart';
 import 'outgoing_uploads.dart';
+import '../../../l10n/l10n.dart';
 
 /// Takes the composer's place while recording: discard, timer with live level, send.
 /// Recording starts as soon as it is shown and stops on its own at the length limit.
@@ -48,7 +49,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
     try {
       if (!await _recorder.hasPermission()) {
         if (mounted) {
-          widget.onError('Allow microphone access to record voice messages.');
+          widget.onError(context.l10n.allowMicrophone);
         }
         return;
       }
@@ -73,7 +74,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
       });
       setState(() {});
     } catch (_) {
-      if (mounted) widget.onError('Could not start recording.');
+      if (mounted) widget.onError(context.l10n.recordingFailed);
     }
   }
 
@@ -93,7 +94,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
       _recording = false;
       if (!mounted) return;
       if (bytes == null || duration < MediaPolicy.minVoiceDuration) {
-        widget.onError('Recording too short.');
+        widget.onError(context.l10n.recordingTooShort);
         return;
       }
       widget.onDone(
@@ -104,7 +105,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
         ),
       );
     } catch (_) {
-      if (mounted) widget.onError('Could not save the recording.');
+      if (mounted) widget.onError(context.l10n.recordingNotSaved);
     }
   }
 
@@ -146,7 +147,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
           children: [
             IconButton(
               key: const Key('voiceCancel'),
-              tooltip: 'Discard recording',
+              tooltip: context.l10n.discardRecording,
               onPressed: _discard,
               icon: Icon(Icons.delete_outline, color: scheme.error),
             ),
@@ -164,7 +165,7 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
                       Icons.fiber_manual_record,
                       size: 14,
                       color: _recording ? scheme.error : scheme.outline,
-                      semanticLabel: _recording ? 'Recording' : null,
+                      semanticLabel: _recording ? context.l10n.recording : null,
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -193,15 +194,15 @@ class _VoiceRecordBarState extends ConsumerState<VoiceRecordBar> {
             const SizedBox(width: 8),
             IconButton.filled(
               key: const Key('voiceSend'),
-              tooltip: 'Send voice message',
+              tooltip: context.l10n.sendVoice,
               onPressed: _recording && !_finishing ? _send : null,
               // Finalising the file can take a moment on some devices.
               icon: _finishing
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        semanticsLabel: 'Saving recording',
+                        semanticsLabel: context.l10n.savingRecording,
                       ),
                     )
                   : const Icon(Icons.send),

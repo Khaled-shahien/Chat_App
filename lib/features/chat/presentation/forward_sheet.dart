@@ -10,6 +10,7 @@ import '../../profile/presentation/profile_providers.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
 import '../domain/forwarding.dart';
+import '../../../l10n/l10n.dart';
 
 /// Lets the user pick up to [ForwardPolicy.maxTargets] chats to forward a message to. Returns
 /// the chosen conversation ids, or null when dismissed.
@@ -53,14 +54,17 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
-              child: Text('Forward to', style: theme.textTheme.titleLarge),
+              child: Text(
+                context.l10n.forwardTo,
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
                 full
-                    ? 'You can pick up to ${ForwardPolicy.maxTargets} chats.'
-                    : 'Pick up to ${ForwardPolicy.maxTargets} chats.',
+                    ? context.l10n.forwardLimitReached(ForwardPolicy.maxTargets)
+                    : context.l10n.forwardLimit(ForwardPolicy.maxTargets),
                 key: const Key('forwardHint'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: full
@@ -83,7 +87,7 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                         item,
                   ];
                   if (targets.isEmpty) {
-                    return const Center(child: Text('No chats to forward to.'));
+                    return Center(child: Text(context.l10n.noForwardTargets));
                   }
                   return ListView.builder(
                     itemCount: targets.length,
@@ -100,7 +104,7 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                   );
                 }(),
                 AsyncError() => TryAgain(
-                  message: 'Could not load your chats.',
+                  message: context.l10n.chatsNotLoaded,
                   onPressed: () {
                     ref.invalidate(myConversationsProvider);
                     ref.invalidate(myMemberStatesProvider);
@@ -118,7 +122,9 @@ class _ForwardSheetState extends ConsumerState<ForwardSheet> {
                     : () => Navigator.pop(context, List.of(_selected)),
                 icon: const Icon(Icons.send),
                 label: Text(
-                  _selected.isEmpty ? 'Send' : 'Send to ${_selected.length}',
+                  _selected.isEmpty
+                      ? context.l10n.send
+                      : context.l10n.sendToCount(_selected.length),
                 ),
               ),
             ),
@@ -147,7 +153,7 @@ class _TargetTile extends ConsumerWidget {
     final c = item.conversation;
     final me = ref.watch(currentUidProvider);
     final title = c.isGroup
-        ? (c.name ?? 'Group')
+        ? (c.name ?? context.l10n.groupFallback)
         : ref.watch(displayNameProvider(c.otherMember(me)));
     return CheckboxListTile(
       key: Key('forwardTarget_${c.id}'),
@@ -158,7 +164,7 @@ class _TargetTile extends ConsumerWidget {
           ? GroupPhotoAvatar(label: title, photoPath: c.photoPath)
           : UserAvatar(uid: c.otherMember(me), label: title),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: c.isGroup ? const Text('Group') : null,
+      subtitle: c.isGroup ? Text(context.l10n.groupFallback) : null,
     );
   }
 }

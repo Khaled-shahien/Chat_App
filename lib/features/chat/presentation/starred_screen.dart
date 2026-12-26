@@ -2,15 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/failure.dart';
 import '../../../core/widgets/try_again.dart';
-import '../../../core/time_format.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
-import '../domain/message.dart';
 import '../domain/starred.dart';
 import 'chat_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Every message I starred, newest star first. Tapping one opens its chat at that message.
 class StarredScreen extends ConsumerWidget {
@@ -20,14 +18,13 @@ class StarredScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stars = ref.watch(myStarsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Starred messages')),
+      appBar: AppBar(title: Text(context.l10n.starredMessages)),
       body: switch (stars) {
         AsyncData(:final value) when value.isEmpty => Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
             child: Text(
-              'No starred messages. Long-press a message and choose Star to '
-              'find it here later.',
+              context.l10n.noStarred,
               key: const Key('starredEmpty'),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -42,7 +39,7 @@ class StarredScreen extends ConsumerWidget {
           itemBuilder: (_, i) => StarredTile(star: value[i]),
         ),
         AsyncError(:final error) => TryAgain(
-          message: describeFailure(error),
+          message: context.l10n.failure(error),
           onPressed: () => ref.invalidate(myStarsProvider),
         ),
         _ => const Center(child: CircularProgressIndicator()),
@@ -76,12 +73,12 @@ class StarredTile extends ConsumerWidget {
     final chatTitle = conv == null
         ? ''
         : conv.isGroup
-        ? (conv.name ?? 'Group')
+        ? (conv.name ?? context.l10n.groupFallback)
         : ref.watch(displayNameProvider(conv.otherMember(me)));
     final sender = m == null
         ? ''
         : m.senderId == me
-        ? 'You'
+        ? context.l10n.you
         : ref.watch(displayNameProvider(m.senderId));
 
     return ListTile(
@@ -94,16 +91,16 @@ class StarredTile extends ConsumerWidget {
       ),
       subtitle: Text(
         unavailable
-            ? 'This message is no longer available.'
+            ? context.l10n.messageUnavailable
             : m == null
             ? '…'
-            : MessagePolicy.summary(m),
+            : context.l10n.summary(m),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: unavailable
             ? TextStyle(
                 fontStyle: FontStyle.italic,
-                color: theme.colorScheme.outline,
+                color: theme.colorScheme.onSurfaceVariant,
               )
             : null,
       ),
@@ -112,12 +109,12 @@ class StarredTile extends ConsumerWidget {
         children: [
           if (m?.createdAt != null)
             Text(
-              listTimestamp(m!.createdAt),
+              context.l10n.listTime(m!.createdAt),
               style: theme.textTheme.labelSmall,
             ),
           IconButton(
             key: Key('unstar_${star.messageId}'),
-            tooltip: 'Unstar',
+            tooltip: context.l10n.unstar,
             icon: const Icon(Icons.star),
             color: theme.colorScheme.primary,
             onPressed: () => ref

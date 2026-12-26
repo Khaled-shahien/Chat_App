@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../auth/presentation/sign_out.dart';
-import '../domain/profile.dart';
 import 'profile_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// First-run step: pick a display name and a unique username.
 class ProfileSetupScreen extends ConsumerStatefulWidget {
@@ -42,7 +41,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -53,11 +52,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Set up your profile'),
+        title: Text(context.l10n.setUpProfile),
         actions: [
           TextButton(
             onPressed: () => signOut(ref),
-            child: const Text('Sign out'),
+            child: Text(context.l10n.signOut),
           ),
         ],
       ),
@@ -67,21 +66,19 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              const Text(
-                'Others find you by your username. Your email stays private.',
-              ),
+              Text(context.l10n.setUpProfileBody),
               const SizedBox(height: 24),
               TextFormField(
                 key: const Key('displayName'),
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
                 maxLength: 60,
-                decoration: const InputDecoration(
-                  labelText: 'Display name',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.l10n.displayName,
                 ),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Enter your name.' : null,
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? context.l10n.enterYourName
+                    : null,
               ),
               const SizedBox(height: 8),
               TextFormField(
@@ -89,12 +86,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 controller: _username,
                 maxLength: 20,
                 autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
+                decoration: InputDecoration(
+                  labelText: context.l10n.username,
                   prefixText: '@',
-                  border: OutlineInputBorder(),
                 ),
-                validator: (v) => UsernamePolicy.validate(v ?? ''),
+                validator: (v) => context.l10n.usernameProblem(v ?? ''),
               ),
               const SizedBox(height: 24),
               FilledButton(
@@ -107,7 +103,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                           dimension: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Continue'),
+                      : Text(context.l10n.continueAction),
                 ),
               ),
             ],

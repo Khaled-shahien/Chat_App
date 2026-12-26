@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat/l10n/l10n.dart';
 import 'package:chat/features/auth/presentation/auth_providers.dart';
 import 'package:chat/features/conversations/domain/conversation.dart';
 import 'package:chat/features/conversations/presentation/conversation_providers.dart';
@@ -53,7 +54,7 @@ void main() {
       ),
     );
     expect(find.byKey(const Key('contactName')), findsOneWidget);
-    expect(find.text('@sara'), findsOneWidget);
+    expect(find.text(usernameTag('sara')), findsOneWidget);
     expect(find.text('Coffee first'), findsOneWidget);
     expect(find.text('Block Sara Ali'), findsOneWidget);
     expect(find.text('Report Sara Ali'), findsOneWidget);
@@ -109,7 +110,7 @@ void main() {
     ctrl.add(null);
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
-    expect(names, ['…', 'Sara Ali', deletedAccountName]);
+    expect(names, ['…', 'Sara Ali', 'Deleted account']);
     await ctrl.close();
   });
 

@@ -9,6 +9,7 @@ import 'package:chat/features/profile/presentation/profile_photo.dart';
 import 'package:chat/features/profile/presentation/profile_providers.dart';
 import 'package:chat/features/profile/presentation/profile_screen.dart';
 import 'package:chat/features/safety/presentation/safety_providers.dart';
+import 'package:chat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,7 +248,7 @@ void main() {
         const Profile(uid: 'me', displayName: 'Me Too', username: 'me_too'),
       );
       expect(find.text('Me Too'), findsOneWidget);
-      expect(find.text('@me_too'), findsOneWidget);
+      expect(find.text(usernameTag('me_too')), findsOneWidget);
       await tester.tap(find.byKey(const Key('changeProfilePhoto')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('chooseProfilePhoto')), findsOneWidget);

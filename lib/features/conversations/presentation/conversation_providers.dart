@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/firebase_providers.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../safety/presentation/safety_providers.dart';
 import '../data/firestore_conversation_repository.dart';
 import '../data/firestore_read_receipts_repository.dart';
 import '../domain/conversation.dart';
@@ -96,6 +97,26 @@ final unreadCountProvider = FutureProvider.autoDispose.family<int, UnreadKey>((
         since: read,
       );
 });
+
+/// The people in my chats, without those I blocked: most new chats and groups are with them.
+/// First those I write to directly, then the members of groups; the most recent chat first.
+/// At most [mostKnownPeople], because each one is a profile to load.
+final knownPeopleProvider = Provider.autoDispose<List<String>>((ref) {
+  final not = {
+    ref.watch(currentUidProvider),
+    ...?ref.watch(blockedUidsProvider).value,
+  };
+  final chats = ref.watch(myConversationsProvider).value ?? const [];
+  final people = {
+    for (final c in chats)
+      if (!c.isGroup) ...c.memberIds,
+    for (final c in chats)
+      if (c.isGroup) ...c.memberIds,
+  };
+  return people.difference(not).take(mostKnownPeople).toList();
+});
+
+const mostKnownPeople = 30;
 
 /// Conversation list rows (without unread counts, which load per row).
 final conversationListProvider =

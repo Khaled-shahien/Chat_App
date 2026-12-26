@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../chat/domain/message.dart';
 import '../../chat/presentation/outgoing_uploads.dart';
 import 'media_providers.dart';
+import '../../../core/written_text.dart';
+import '../../../l10n/l10n.dart';
 
 const _maxBubbleImageHeight = 320.0;
 
@@ -43,7 +45,7 @@ class ChatImage extends ConsumerWidget {
       aspectRatio: attachment.aspectRatio,
       child: Semantics(
         image: true,
-        label: 'Photo',
+        label: context.l10n.photo,
         button: onTap != null,
         child: GestureDetector(
           onTap: onTap,
@@ -80,7 +82,7 @@ class UploadingImage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image.memory(img.bytes, fit: BoxFit.cover, gaplessPlayback: true),
-          ColoredBox(color: Colors.black38),
+          const ColoredBox(color: Colors.black38),
           Center(
             child: failed
                 ? Column(
@@ -88,7 +90,7 @@ class UploadingImage extends StatelessWidget {
                     children: [
                       IconButton.filled(
                         key: const Key('retryUpload'),
-                        tooltip: 'Retry upload',
+                        tooltip: context.l10n.retryUpload,
                         onPressed: onRetry,
                         icon: const Icon(Icons.refresh),
                       ),
@@ -97,7 +99,7 @@ class UploadingImage extends StatelessWidget {
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.white,
                         ),
-                        child: const Text('Discard'),
+                        child: Text(context.l10n.discard),
                       ),
                     ],
                   )
@@ -107,7 +109,7 @@ class UploadingImage extends StatelessWidget {
                       value: upload.progress > 0 ? upload.progress : null,
                       color: Colors.white,
                       strokeWidth: 3,
-                      semanticsLabel: 'Uploading',
+                      semanticsLabel: context.l10n.uploading,
                       semanticsValue: '${(upload.progress * 100).round()}%',
                     ),
                   ),
@@ -154,7 +156,7 @@ class _Failed extends StatelessWidget {
     color: Theme.of(context).colorScheme.surfaceContainerHigh,
     child: Center(
       child: IconButton(
-        tooltip: 'Reload photo',
+        tooltip: context.l10n.reloadPhoto,
         onPressed: onRetry,
         icon: const Icon(Icons.broken_image_outlined),
       ),
@@ -204,6 +206,7 @@ class ImageViewerScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   caption!,
+                  textDirection: writtenDirection(caption!),
                   style: const TextStyle(color: Colors.white),
                 ),
               ),

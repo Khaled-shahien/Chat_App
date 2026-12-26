@@ -1,3 +1,5 @@
+import '../../../core/text_problem.dart';
+
 /// Public profile (`profiles/{uid}`); never contains email or phone.
 class Profile {
   const Profile({
@@ -30,15 +32,17 @@ class Profile {
 
 /// Username rules mirrored from `firestore.rules` (`^[a-z0-9_]{3,20}$`, stored lowercase).
 abstract final class UsernamePolicy {
+  static const minLength = 3;
+  static const maxLength = 20;
   static final _pattern = RegExp(r'^[a-z0-9_]{3,20}$');
 
   static String normalize(String input) => input.trim().toLowerCase();
 
-  static String? validate(String input) {
+  static TextProblem? validate(String input) {
     final v = normalize(input);
-    if (v.length < 3) return 'At least 3 characters.';
-    if (v.length > 20) return 'At most 20 characters.';
-    if (!_pattern.hasMatch(v)) return 'Use English letters, digits and _ only.';
+    if (v.length < minLength) return TextProblem.tooShort;
+    if (v.length > maxLength) return TextProblem.tooLong;
+    if (!_pattern.hasMatch(v)) return TextProblem.characters;
     return null;
   }
 }
@@ -48,13 +52,13 @@ abstract final class ProfilePolicy {
   static const maxName = 60;
   static const maxBio = 140;
 
-  static String? validateName(String input) {
+  static TextProblem? validateName(String input) {
     final v = input.trim();
-    if (v.isEmpty) return 'Enter a name.';
-    if (v.length > maxName) return 'At most $maxName characters.';
+    if (v.isEmpty) return TextProblem.empty;
+    if (v.length > maxName) return TextProblem.tooLong;
     return null;
   }
 
-  static String? validateBio(String input) =>
-      input.trim().length > maxBio ? 'At most $maxBio characters.' : null;
+  static TextProblem? validateBio(String input) =>
+      input.trim().length > maxBio ? TextProblem.tooLong : null;
 }

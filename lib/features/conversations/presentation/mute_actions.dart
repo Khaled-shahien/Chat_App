@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import '../../../core/widgets/action_sheet.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/mute.dart';
 import 'conversation_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Asks how long to mute, then mutes. Mentions still notify (see `notify`).
 Future<void> pickMute(
@@ -16,15 +16,15 @@ Future<void> pickMute(
   final choice = await showActionSheet<MuteDuration>(
     context: context,
     children: (sheet) => [
-      const ListTile(
-        title: Text('Mute notifications'),
-        subtitle: Text('You will still be notified when someone mentions you.'),
+      ListTile(
+        title: Text(sheet.l10n.muteNotifications),
+        subtitle: Text(sheet.l10n.muteMentionNote),
       ),
       for (final d in MuteDuration.values)
         ListTile(
           key: Key('mute_${d.name}'),
           leading: const Icon(Icons.notifications_off_outlined),
-          title: Text(MutePolicy.option(d)),
+          title: Text(sheet.l10n.muteOption(d)),
           onTap: () => Navigator.pop(sheet, d),
         ),
     ],
@@ -51,6 +51,7 @@ Future<void> _write(
   DateTime? until,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
   try {
     await ref.read(conversationRepositoryProvider).updateMyState(
       conversationId,
@@ -58,7 +59,7 @@ Future<void> _write(
       {'mutedUntil': until},
     );
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(describeFailure(e))));
+    messenger.showSnackBar(SnackBar(content: Text(l.failure(e))));
   }
 }
 
@@ -81,8 +82,12 @@ class MuteTile extends ConsumerWidget {
       leading: Icon(
         muted ? Icons.notifications_off : Icons.notifications_outlined,
       ),
-      title: Text(muted ? MutePolicy.label(until, now) : 'Mute notifications'),
-      subtitle: muted ? const Text('Tap to unmute') : null,
+      title: Text(
+        muted
+            ? context.l10n.muteState(until, now)
+            : context.l10n.muteNotifications,
+      ),
+      subtitle: muted ? Text(context.l10n.tapToUnmute) : null,
       onTap: () => muted
           ? unmute(context, ref, conversationId)
           : pickMute(context, ref, conversationId),

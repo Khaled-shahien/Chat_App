@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bubble of the app icon; also its one-color version for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M43,35h22a10,10 0 0 1 10,10v10a10,10 0 0 1 -10,10H53l-10,8.5V65a10,10 0 0 1 -10,-10V45a10,10 0 0 1 10,-10zM44,47a3,3 0 1 0 0,6a3,3 0 0 0 0,-6zM54,47a3,3 0 1 0 0,6a3,3 0 0 0 0,-6zM64,47a3,3 0 1 0 0,6a3,3 0 0 0 0,-6z" />
+</vector>

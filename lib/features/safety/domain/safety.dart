@@ -1,15 +1,14 @@
 /// Why a user or message is reported. The wire values are the ones the Firestore rules accept.
 enum ReportReason {
-  spam('spam', 'Spam'),
-  harassment('harassment', 'Harassment or bullying'),
-  inappropriate('inappropriate', 'Inappropriate content'),
-  impersonation('impersonation', 'Pretending to be someone else'),
-  other('other', 'Something else');
+  spam('spam'),
+  harassment('harassment'),
+  inappropriate('inappropriate'),
+  impersonation('impersonation'),
+  other('other');
 
-  const ReportReason(this.wire, this.label);
+  const ReportReason(this.wire);
 
   final String wire;
-  final String label;
 }
 
 /// A report as the client submits it. Reports are create-only: nobody can read them from the
@@ -57,9 +56,6 @@ abstract final class BlockPolicy {
     for (final uid in wanted.difference(current)) uid: true,
     for (final uid in current.difference(wanted)) uid: null,
   };
-
-  /// Shown instead of a group message, reply quote or chat-list preview from someone I blocked.
-  static const hiddenMessage = 'Message from someone you blocked';
 
   /// In a group, content from someone I blocked is collapsed for me (they can still post; the
   /// other members see it as usual). Direct chats never get here: the rules stop the message.

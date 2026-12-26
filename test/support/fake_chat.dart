@@ -26,6 +26,10 @@ import 'package:chat/features/profile/presentation/profile_providers.dart';
 import 'package:chat/features/safety/domain/safety.dart';
 import 'package:chat/features/safety/domain/safety_repository.dart';
 import 'package:chat/features/safety/presentation/safety_providers.dart';
+import 'package:chat/features/settings/data/settings_store.dart';
+import 'package:chat/features/settings/domain/app_settings.dart';
+import 'package:chat/features/settings/presentation/settings_providers.dart';
+import 'package:chat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,10 +92,23 @@ class FakeChat {
       username: 'omar',
     ),
   });
+
+  /// Whose profile was asked for: each one is a read on the server.
+  final loadedProfiles = <String>{};
+
+  /// Someone called [name] with an account.
+  void addPerson(String uid, String name) => profiles.value = {
+    ...profiles.value,
+    uid: Profile(uid: uid, displayName: name, username: uid),
+  };
+
   final conversations = Live<Map<String, Conversation>>({});
   final members = Live<Map<String, List<MemberState>>>({});
   final messages = Live<Map<String, List<Message>>>({});
   final blocked = Live<Set<String>>({});
+
+  /// Ids of messages I deleted for me.
+  final hidden = Live<Set<String>>({});
   final typing = Live<Map<String, int>>({});
   final presence = Live<Map<String, Presence>>({});
 
@@ -101,6 +118,7 @@ class FakeChat {
   late final conversationRepo = _Conversations(this);
   late final messageRepo = _Messages(this);
   final push = _Push();
+  final previews = _Previews();
   late final notify = _Notify(this);
 
   static final now = DateTime.now();
@@ -225,12 +243,13 @@ class FakeChat {
     conversationRepositoryProvider.overrideWithValue(conversationRepo),
     messageRepositoryProvider.overrideWithValue(messageRepo),
     readReceiptsRepositoryProvider.overrideWithValue(_Receipts()),
-    hiddenRepositoryProvider.overrideWithValue(_Hidden()),
+    hiddenRepositoryProvider.overrideWithValue(_Hidden(this)),
     starRepositoryProvider.overrideWithValue(_Stars()),
     safetyRepositoryProvider.overrideWithValue(_Safety(this)),
     presenceRepositoryProvider.overrideWithValue(_Presence(this)),
     pushServiceProvider.overrideWithValue(push),
     notifyClientProvider.overrideWithValue(notify),
+    notificationPreviewRepositoryProvider.overrideWithValue(previews),
   ];
 }
 
@@ -246,10 +265,15 @@ Future<ProviderContainer> pumpChatApp(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(saved);
+  // Before the first frame, as in `bootstrap`.
+  final settings = await SettingsStore.load();
   await tester.pumpWidget(
     ProviderScope(
       retry: appRetry,
-      overrides: [...chat.overrides],
+      overrides: [
+        ...chat.overrides,
+        savedSettingsProvider.overrideWithValue(settings),
+      ],
       child: const ChatApp(),
     ),
   );
@@ -315,7 +339,11 @@ class _Profiles implements ProfileRepository {
   final FakeChat c;
 
   @override
-  Stream<Profile?> watch(String uid) => c.profiles.map((v) => v[uid]);
+  Stream<Profile?> watch(String uid) {
+    c.loadedProfiles.add(uid);
+    return c.profiles.map((v) => v[uid]);
+  }
+
   @override
   Future<Profile?> get(String uid) async => c.profiles.value[uid];
   @override
@@ -375,6 +403,12 @@ class _Conversations implements ConversationRepository {
     String? lastMessageId,
   }) async => reads.add('$conversationId/$lastMessageId');
   @override
+  Future<String> openDirect({required String me, required String other}) async {
+    if (c.writeError != null) throw c.writeError!;
+    return c.addDirect(other);
+  }
+
+  @override
   Future<void> markDelivered(String conversationId, String uid) async {}
   @override
   Future<void> removeMember(
@@ -401,6 +435,7 @@ class _Messages implements MessageRepository {
   _Messages(this.c);
   final FakeChat c;
   final sent = <({String cid, String text, ReplyRef? replyTo})>[];
+  final mentions = <List<String>>[];
   final edits = <String>[];
 
   @override
@@ -424,9 +459,11 @@ class _Messages implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   }) async {
     if (c.writeError != null) throw c.writeError!;
     sent.add((cid: conversationId, text: text, replyTo: replyTo));
+    this.mentions.add(mentions);
     c.put(
       conversationId,
       Message(
@@ -435,6 +472,7 @@ class _Messages implements MessageRepository {
         type: MessageType.text,
         text: text,
         replyTo: replyTo,
+        mentions: mentions,
         createdAt: DateTime.now(),
       ),
     );
@@ -462,9 +500,12 @@ class _Receipts implements ReadReceiptsRepository {
 }
 
 class _Hidden implements HiddenRepository {
+  _Hidden(this.c);
+  final FakeChat c;
+
   @override
   Stream<Set<String>> watchIn(String uid, String conversationId) =>
-      Live(const <String>{}).map((v) => v);
+      c.hidden.map((v) => v);
   @override
   Stream<Set<String>> watchAll(String uid) =>
       Live(const <String>{}).map((v) => v);
@@ -553,9 +594,25 @@ class _Push implements PushService {
   @override
   Future<void> finishSignOut() async {}
   @override
+  Future<void> setTexts(AppLocalizations texts) async =>
+      language = texts.localeName;
+  String? language;
+  @override
   void setActiveConversation(String? conversationId) {}
   @override
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('$i');
+}
+
+class _Previews implements NotificationPreviewRepository {
+  final _stored = Live(NotificationPreview.full);
+
+  NotificationPreview get stored => _stored.value;
+
+  @override
+  Stream<NotificationPreview> watch(String uid) => _stored.map((v) => v);
+  @override
+  Future<void> set(String uid, NotificationPreview preview) async =>
+      _stored.value = preview;
 }
 
 class _Notify implements NotifyClient {

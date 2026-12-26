@@ -3,27 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../domain/read_receipts.dart';
-import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/try_again.dart';
-import '../../auth/presentation/sign_out.dart';
-import '../../../core/failure.dart';
-import '../../../core/time_format.dart';
 import '../../../core/widgets/action_sheet.dart';
 import '../../media/presentation/group_photo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../invites/domain/invite.dart';
-import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../chat/domain/hidden.dart';
+import '../../chat/domain/message.dart';
 import '../../chat/presentation/chat_providers.dart';
+import '../../chat/presentation/drafts_provider.dart';
 import '../domain/conversation.dart';
-import '../domain/mute.dart';
 import 'conversation_providers.dart';
+import 'conversation_row.dart';
 import 'mute_actions.dart';
 import '../../safety/domain/safety.dart';
 import '../../safety/presentation/safety_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
+import '../../../l10n/l10n.dart';
 
 class ConversationsScreen extends ConsumerStatefulWidget {
   const ConversationsScreen({super.key});
@@ -68,29 +66,16 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     if (input == null || !mounted) return;
     final code = InviteLinks.parse(input);
     if (code == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('That is not an invite link.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.notInviteLink)));
       return;
     }
     context.push('/join/$code');
   }
 
-  Future<void> _signOut() async {
-    final ok = await confirmAction(
-      context,
-      title: 'Sign out?',
-      body: 'You will need your email and password to come back. Your chats stay in your account.',
-      action: 'Sign out',
-      actionKey: const Key('confirmSignOut'),
-    );
-    if (ok && mounted) await signOut(ref);
-  }
-
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(conversationListProvider);
-    final me = ref.watch(myProfileProvider).value;
     return PopScope(
       // Back from the archived chats goes to the chats, not out of the app.
       canPop: !_showArchived,
@@ -99,39 +84,38 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_showArchived ? 'Archived' : 'Chats'),
+          title: Text(
+            _showArchived ? context.l10n.archived : context.l10n.chats,
+          ),
           leading: _showArchived
               ? IconButton(
-                  tooltip: 'Back',
+                  tooltip: context.l10n.back,
                   icon: const BackButtonIcon(),
                   onPressed: () => setState(() => _showArchived = false),
                 )
               : null,
           actions: [
             PopupMenuButton<String>(
-              tooltip: 'More',
+              tooltip: context.l10n.more,
               onSelected: (v) => switch (v) {
-                'signOut' => _signOut(),
-                'privacy' => context.push('/privacy'),
                 'starred' => context.push('/starred'),
-                'profile' => context.push('/profile'),
                 'join' => _joinWithLink(),
+                'settings' => context.push('/settings'),
                 _ => null,
               },
               itemBuilder: (_) => [
-                if (me != null)
-                  PopupMenuItem(enabled: false, child: Text('@${me.username}')),
-                const PopupMenuItem(value: 'profile', child: Text('Profile')),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'starred',
-                  child: Text('Starred messages'),
+                  child: Text(context.l10n.starredMessages),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'join',
-                  child: Text('Join with link'),
+                  child: Text(context.l10n.joinWithLink),
                 ),
-                const PopupMenuItem(value: 'privacy', child: Text('Privacy')),
-                const PopupMenuItem(value: 'signOut', child: Text('Sign out')),
+                PopupMenuItem(
+                  value: 'settings',
+                  child: Text(context.l10n.settings),
+                ),
               ],
             ),
           ],
@@ -139,14 +123,14 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         floatingActionButton: _showArchived
             ? null
             : FloatingActionButton(
-                tooltip: 'New chat',
+                tooltip: context.l10n.newChat,
                 onPressed: () => context.push('/new-chat'),
                 child: const Icon(Icons.edit_outlined),
               ),
         body: switch (list) {
           AsyncData(:final value) => _buildList(value),
           AsyncError(:final error) => TryAgain(
-            message: describeFailure(error),
+            message: context.l10n.failure(error),
             onPressed: () {
               // Either of the two may be the one that failed.
               ref.invalidate(myConversationsProvider);
@@ -171,14 +155,14 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     if (items.isEmpty && archivedCount == 0) {
       return _Message(
         icon: Icons.forum_outlined,
-        text: 'No chats yet.\nFind someone by name or username to start one.',
+        text: context.l10n.noChats,
         action: Padding(
           padding: const EdgeInsets.only(top: 16),
           child: FilledButton.icon(
             key: const Key('firstChat'),
             onPressed: () => context.push('/new-chat'),
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Start a chat'),
+            label: Text(context.l10n.startChat),
           ),
         ),
       );
@@ -190,7 +174,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
           if (i == 0) {
             return ListTile(
               leading: const Icon(Icons.archive_outlined),
-              title: Text('Archived ($archivedCount)'),
+              title: Text(context.l10n.archivedCount(archivedCount)),
               onTap: () => setState(() => _showArchived = true),
             );
           }
@@ -213,10 +197,11 @@ class ConversationTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
     final me = ref.watch(currentUidProvider);
     final c = item.conversation;
     final title = c.isGroup
-        ? (c.name ?? 'Group')
+        ? (c.name ?? context.l10n.groupFallback)
         : ref.watch(displayNameProvider(c.otherMember(me)));
     final unread =
         ref
@@ -238,23 +223,15 @@ class ConversationTile extends ConsumerWidget {
     final muted = item.state?.isMuted(DateTime.now()) ?? false;
     final last = c.lastMessage;
     final theme = Theme.of(context);
-    final emphasize = unread > 0 || markedUnread;
     final String senderPrefix;
     if (last == null) {
       senderPrefix = '';
     } else if (last.senderId == me) {
-      senderPrefix = 'You: ';
+      senderPrefix = '${l.youPrefix} ';
     } else if (c.isGroup) {
-      final n =
-          ref.watch(profileProvider(last.senderId)).value?.displayName ??
-          (ref.watch(profileProvider(last.senderId)).hasValue
-              ? deletedAccountName
-              : null);
-      senderPrefix = n == null
-          ? ''
-          : n == deletedAccountName
-          ? '$n: '
-          : '${n.split(' ').first}: ';
+      final sender = ref.watch(profileProvider(last.senderId));
+      final name = sender.value?.displayName.split(' ').first;
+      senderPrefix = !sender.hasValue ? '' : '${name ?? l.deletedAccount}: ';
     } else {
       senderPrefix = '';
     }
@@ -277,79 +254,44 @@ class ConversationTile extends ConsumerWidget {
           clearedAt: cleared[c.id],
         ).hides(last.id, last.createdAt);
     final preview = last == null
-        ? (c.isGroup ? 'Group created' : 'Say hello 👋')
+        ? (c.isGroup ? context.l10n.groupCreated : context.l10n.sayHello)
         : removedForMe
         ? ''
         : hiddenLast
-        ? BlockPolicy.hiddenMessage
-        : '$senderPrefix${last.preview}';
+        ? context.l10n.blockedMessage
+        : '$senderPrefix${l.storedPreview(MessageType.values.asNameMap()[last.type], last.preview)}';
     final typers = BlockPolicy.visibleTypers(
       ref.watch(typingUsersProvider(c.typingKey)).value ?? const [],
       ref.watch(blockedUidsProvider).value ?? const {},
     );
-    final typing = TypingPolicy.label([
+    final typing = context.l10n.typingBy([
       for (final uid in typers)
         ref.watch(profileProvider(uid)).value?.displayName.split(' ').first ??
             '…',
     ], group: c.isGroup);
 
-    return ListTile(
-      leading: c.isGroup
-          ? GroupPhotoAvatar(label: title, photoPath: c.photoPath)
-          : UserAvatar(uid: c.otherMember(me), label: title),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          if (muted)
-            Icon(Icons.volume_off, size: 16, color: theme.colorScheme.outline),
-          if (item.pinned)
-            Icon(Icons.push_pin, size: 16, color: theme.colorScheme.outline),
-        ],
-      ),
-      subtitle: Text(
-        typing ?? preview,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: typing != null
-            ? TextStyle(
-                color: theme.colorScheme.primary,
-                fontStyle: FontStyle.italic,
-              )
-            : emphasize
-            ? const TextStyle(fontWeight: FontWeight.w600)
-            : null,
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            listTimestamp(c.lastActivityAt),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: emphasize
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outline,
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (emphasize)
-            Badge(
-              label: Text(
-                unread > 99
-                    ? '99+'
-                    : unread > 0
-                    ? '$unread'
-                    : '',
-              ),
-              backgroundColor: muted
-                  ? theme.colorScheme.outline
-                  : theme.colorScheme.primary,
-              smallSize: 10,
-            ),
-        ],
-      ),
+    final draft = ref.watch(draftsProvider.select((d) => d[c.id]));
+
+    return ConversationRow(
+      photo: c.isGroup
+          ? GroupPhotoAvatar(label: title, photoPath: c.photoPath, radius: 26)
+          : UserAvatar(uid: c.otherMember(me), label: title, radius: 26),
+      title: title,
+      time: l.listTime(c.lastActivityAt),
+      preview:
+          typing ??
+          (draft == null
+              ? preview
+              : l.written(draft.text.replaceAll('\n', ' '))),
+      previewLead: typing == null && draft != null ? l.draftPrefix : null,
+      previewColor: typing == null ? null : theme.colorScheme.primary,
+      unread: unread,
+      markedUnread: markedUnread,
+      unreadLabel: unread > 0 ? l.unreadCount(unread) : l.unreadMarked,
+      muted: muted,
+      mutedLabel: l.muted,
+      pinned: item.pinned,
+      pinnedLabel: l.pinnedChat,
       onTap: () => context.push('/conversation/${c.id}'),
       onLongPress: () => _showActions(context, ref, me),
     );
@@ -366,25 +308,27 @@ class ConversationTile extends ConsumerWidget {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+              .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
         }
       }
     }
 
     showActionSheet<void>(
       context: context,
-      children: (_) => [
+      children: (sheet) => [
         ListTile(
           leading: Icon(item.pinned ? Icons.push_pin_outlined : Icons.push_pin),
-          title: Text(item.pinned ? 'Unpin' : 'Pin'),
+          title: Text(item.pinned ? sheet.l10n.unpin : sheet.l10n.pin),
           onTap: () => update({'pinned': !item.pinned}),
         ),
         ListTile(
           key: const Key('listMute'),
           leading: Icon(muted ? Icons.volume_up : Icons.volume_off),
-          title: Text(muted ? 'Unmute' : 'Mute notifications…'),
+          title: Text(muted ? sheet.l10n.unmute : sheet.l10n.muteMore),
           subtitle: muted
-              ? Text(MutePolicy.label(item.state!.mutedUntil!, DateTime.now()))
+              ? Text(
+                  sheet.l10n.muteState(item.state!.mutedUntil!, DateTime.now()),
+                )
               : null,
           onTap: () {
             Navigator.of(context).pop();
@@ -393,14 +337,16 @@ class ConversationTile extends ConsumerWidget {
         ),
         ListTile(
           leading: const Icon(Icons.mark_chat_unread_outlined),
-          title: const Text('Mark as unread'),
+          title: Text(sheet.l10n.markUnread),
           onTap: () => update({'markedUnread': true}),
         ),
         ListTile(
           leading: Icon(
             item.archived ? Icons.unarchive_outlined : Icons.archive_outlined,
           ),
-          title: Text(item.archived ? 'Unarchive' : 'Archive'),
+          title: Text(
+            item.archived ? sheet.l10n.unarchive : sheet.l10n.archive,
+          ),
           onTap: () => update({'archived': !item.archived}),
         ),
       ],
@@ -417,7 +363,7 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.outline;
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -457,23 +403,23 @@ class _JoinLinkDialogState extends State<_JoinLinkDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Join with link'),
+    title: Text(context.l10n.joinWithLink),
     content: TextField(
       key: const Key('joinLinkField'),
       controller: _controller,
       autofocus: true,
-      decoration: const InputDecoration(hintText: 'Paste the invite link'),
+      decoration: InputDecoration(hintText: context.l10n.pasteInviteLink),
       onSubmitted: (v) => Navigator.pop(context, v),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
       TextButton(
         key: const Key('joinLinkOpen'),
         onPressed: () => Navigator.pop(context, _controller.text),
-        child: const Text('Open'),
+        child: Text(context.l10n.open),
       ),
     ],
   );

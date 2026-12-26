@@ -14,6 +14,8 @@ import 'package:chat/features/media/presentation/media_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 class FakeMedia implements MediaRepository {
   final log = <String>[];
   int failUploads = 0;
@@ -171,6 +173,7 @@ class FakeMessages implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   }) => throw UnimplementedError();
 
   @override
@@ -440,12 +443,9 @@ void main() {
   });
 
   test('upload failures map to friendly text', () {
+    expect(en.failure(MediaFailure.fromStatus(413)), 'That file is too large.');
     expect(
-      describeFailure(MediaFailure.fromStatus(413)),
-      'That file is too large.',
-    );
-    expect(
-      describeFailure(MediaFailure.fromStatus(429)),
+      en.failure(MediaFailure.fromStatus(429)),
       contains('Too many uploads'),
     );
   });

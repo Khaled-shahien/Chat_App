@@ -643,6 +643,28 @@ describe('private read watermark (read receipts off)', () => {
   });
 });
 
+describe('mentions', () => {
+  const at = (who, id) => doc(db(who), `conversations/${CID}/messages/${id}`);
+  const people = (n) => Array.from({ length: n }, (_, i) => `u${i}`);
+  beforeEach(seedDirectChat);
+
+  it('are a list of at most fifty', async () => {
+    await assertSucceeds(setDoc(at(ALICE, 'm1'), { ...textMessage(ALICE), mentions: [BOB] }));
+    await assertSucceeds(setDoc(at(ALICE, 'm2'), { ...textMessage(ALICE), mentions: people(50) }));
+    await assertFails(setDoc(at(ALICE, 'm3'), { ...textMessage(ALICE), mentions: people(51) }));
+    await assertFails(setDoc(at(ALICE, 'm4'), { ...textMessage(ALICE), mentions: BOB }));
+  });
+
+  it('cannot be added by an edit, and go away with the message', async () => {
+    await seed((f) => setDoc(doc(f, `conversations/${CID}/messages/m5`), {
+      senderId: ALICE, type: 'text', text: '@Bob hi', mentions: [BOB], createdAt: Timestamp.now(),
+    }));
+    await assertFails(updateDoc(at(ALICE, 'm5'), { text: 'x', editedAt: serverTimestamp(), mentions: people(3) }));
+    await assertFails(updateDoc(at(ALICE, 'm5'), { deletedForEveryone: true, text: deleteField() }));
+    await assertSucceeds(updateDoc(at(ALICE, 'm5'), { deletedForEveryone: true, text: deleteField(), mentions: deleteField() }));
+  });
+});
+
 describe('search tokens', () => {
   const at = (who, id) => doc(db(who), `conversations/${CID}/messages/${id}`);
   beforeEach(seedDirectChat);

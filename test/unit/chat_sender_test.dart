@@ -27,6 +27,7 @@ class FakeMessages implements MessageRepository {
     required String messageId,
     required String text,
     ReplyRef? replyTo,
+    List<String> mentions = const [],
   }) {
     sent.add((cid: conversationId, id: messageId, text: text));
     return commit.future;

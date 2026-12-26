@@ -44,30 +44,6 @@ class SystemEvent {
     'target': ?target,
     'name': ?name,
   };
-
-  /// One line for the chat, with the actor's and target's display names. [me] is my uid.
-  String describe({
-    required String actor,
-    required String actorName,
-    required String me,
-    String? targetName,
-  }) {
-    final who = actor == me ? 'You' : actorName;
-    final whom = target == me ? 'you' : (targetName ?? 'someone');
-    return switch (action) {
-      'add' => '$who added $whom',
-      'join' => '$who joined via invite link',
-      'remove' when target == actor => '$who left',
-      'remove' => '$who removed $whom',
-      'promote' => '$who made $whom an admin',
-      'demote' => '$who removed $whom as admin',
-      'owner' => '$who made $whom the group owner',
-      'rename' => '$who changed the group name to "${name ?? ''}"',
-      'photo' => '$who changed the group photo',
-      'photo_removed' => '$who removed the group photo',
-      _ => '$who updated the group',
-    };
-  }
 }
 
 class ReplyRef {
@@ -98,7 +74,11 @@ class Message {
     this.location,
     this.reactions = const {},
     this.event,
+    this.mentions = const [],
   });
+
+  /// Uids of the people named in [text].
+  final List<String> mentions;
 
   /// Set on group event lines (`type: system`).
   final SystemEvent? event;
@@ -166,7 +146,7 @@ abstract final class MessagePolicy {
     return t;
   }
 
-  /// Placeholder for a message deleted for everyone, in the bubble, quotes and list preview.
+  /// Stored list preview of a message deleted for everyone (the rules accept only this text).
   static const deletedText = 'This message was deleted';
 
   /// How long after sending a message its sender may delete it for everyone (mirrors the rules).
@@ -196,7 +176,8 @@ abstract final class MessagePolicy {
       m.type != MessageType.system &&
       (m.createdAt == null || now.difference(m.createdAt!) < deleteWindow);
 
-  /// One line describing [m], for quotes and the chat list preview.
+  /// One line describing [m], as it is stored in quotes and list previews: the same for every
+  /// reader. `AppTexts.storedPreview` shows it in the reader's language.
   static String summary(Message m) => preview(switch (m.type) {
     MessageType.image => MediaPolicy.previewFor(m.text),
     MessageType.location => LocationPolicy.preview,
