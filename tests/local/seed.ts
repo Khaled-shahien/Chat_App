@@ -93,6 +93,7 @@ async function chat(
   });
   for (const uid of uids) {
     await put(`conversations/${id}/members/${uid}`, {
+      uid,
       role: members[uid],
       joinedAt: minutes(60 * 24 * 30),
       lastReadAt: minutes(0),

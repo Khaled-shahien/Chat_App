@@ -346,7 +346,9 @@ class _Conversations implements ConversationRepository {
     String conversationId, {
     required String me,
     DateTime? since,
-  }) async => 0;
+  }) async => (c.messages.value[conversationId] ?? const <Message>[])
+      .where((m) => since == null || m.createdAt!.isAfter(since))
+      .length;
   @override
   Future<void> markRead(
     String conversationId,

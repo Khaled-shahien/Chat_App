@@ -30,6 +30,33 @@ void main() {
       expect(find.text('Group 69'), findsOneWidget);
     });
 
+    testWidgets('what was written before I joined is not unread', (
+      tester,
+    ) async {
+      final chat = FakeChat();
+      final id = chat.addGroup();
+      for (var i = 0; i < 5; i++) {
+        chat.receive(id, 'sara', 'Old talk $i');
+      }
+      final joined = chat.messages.value[id]!.first.createdAt!;
+      chat.members.value = {
+        id: [
+          MemberState(
+            conversationId: id,
+            uid: 'me',
+            role: 'member',
+            joinedAt: joined,
+          ),
+        ],
+      };
+      chat.receive(id, 'sara', 'Welcome!');
+      await pumpChatApp(tester, chat);
+      expect(
+        find.descendant(of: find.byType(Badge), matching: find.text('1')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('an empty list offers the first chat', (tester) async {
       final chat = FakeChat();
       await pumpChatApp(tester, chat);

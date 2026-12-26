@@ -221,7 +221,9 @@ class ConversationTile extends ConsumerWidget {
                 conversationId: c.id,
                 lastActivityAt: c.lastActivityAt,
                 lastReadAt: ReadReceiptsPolicy.latest(
-                  item.state?.lastReadAt,
+                  // Someone new to a group has read nothing yet; what was written before they
+                  // came is history, not unread messages.
+                  item.state?.lastReadAt ?? item.state?.joinedAt,
                   ref.watch(privateReadsProvider).value?[c.id],
                 ),
               )),
