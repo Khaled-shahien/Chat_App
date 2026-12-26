@@ -12,7 +12,7 @@ import {
   profilePhotoOwner,
   stalePhotoPaths,
 } from './media_policy.ts';
-import { buildContent, isMuted } from './notify_policy.ts';
+import { buildContent, forEachLimited, isMuted, langOf } from './notify_policy.ts';
 import { previewFor, validInviteCode } from './invite_policy.ts';
 
 test('size limits per content type', () => {
@@ -38,6 +38,38 @@ test('notification preview privacy', () => {
   assert.ok(!generic.title.includes('Sara') && !generic.body.includes('secret'));
   assert.equal(buildContent({ ...base, preview: 'full', groupName: 'Team' }).title, 'Sara @ Team');
   assert.equal(buildContent({ ...base, preview: 'full', type: 'voice' }).body, '🎤 Voice message');
+});
+
+test('notifications speak the language of the device', () => {
+  assert.equal(langOf('ar'), 'ar');
+  assert.equal(langOf('ar_EG'), 'ar');
+  assert.equal(langOf('en-US'), 'en');
+  assert.equal(langOf('arn'), 'en');
+  assert.equal(langOf(undefined), 'en');
+  const base = { senderName: 'سارة', type: 'voice', lang: langOf('ar-EG') };
+  assert.equal(buildContent({ ...base, preview: 'full' }).body, '🎤 رسالة صوتية');
+  assert.equal(buildContent({ ...base, preview: 'senderOnly' }).body, 'رسالة جديدة');
+  // What a person wrote is never translated.
+  assert.equal(buildContent({ ...base, type: 'text', text: 'hello', preview: 'full' }).body, 'hello');
+  // An unknown kind from a newer app still announces something.
+  assert.equal(buildContent({ ...base, type: 'poll', preview: 'full' }).body, 'رسالة جديدة');
+});
+
+test('one failed recipient does not stop the others, and only a few run at once', async () => {
+  let running = 0;
+  let most = 0;
+  const done: number[] = [];
+  const failed = await forEachLimited([...Array(25).keys()], 10, async (n) => {
+    most = Math.max(most, ++running);
+    await new Promise((r) => setTimeout(r, 1));
+    running--;
+    if (n === 3) throw new Error('one bad read');
+    done.push(n);
+  });
+  assert.equal(failed, 1);
+  assert.equal(done.length, 24);
+  assert.ok(most > 1 && most <= 10);
+  assert.equal(await forEachLimited([], 10, () => Promise.reject(new Error('never'))), 0);
 });
 
 test('mute windows', () => {
