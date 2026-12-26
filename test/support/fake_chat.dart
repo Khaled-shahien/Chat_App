@@ -26,6 +26,9 @@ import 'package:chat/features/profile/presentation/profile_providers.dart';
 import 'package:chat/features/safety/domain/safety.dart';
 import 'package:chat/features/safety/domain/safety_repository.dart';
 import 'package:chat/features/safety/presentation/safety_providers.dart';
+import 'package:chat/features/settings/domain/app_settings.dart';
+import 'package:chat/features/settings/presentation/settings_providers.dart';
+import 'package:chat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +104,7 @@ class FakeChat {
   late final conversationRepo = _Conversations(this);
   late final messageRepo = _Messages(this);
   final push = _Push();
+  final previews = _Previews();
   late final notify = _Notify(this);
 
   static final now = DateTime.now();
@@ -231,6 +235,7 @@ class FakeChat {
     presenceRepositoryProvider.overrideWithValue(_Presence(this)),
     pushServiceProvider.overrideWithValue(push),
     notifyClientProvider.overrideWithValue(notify),
+    notificationPreviewRepositoryProvider.overrideWithValue(previews),
   ];
 }
 
@@ -553,9 +558,25 @@ class _Push implements PushService {
   @override
   Future<void> finishSignOut() async {}
   @override
+  Future<void> setTexts(AppLocalizations texts) async =>
+      language = texts.localeName;
+  String? language;
+  @override
   void setActiveConversation(String? conversationId) {}
   @override
   dynamic noSuchMethod(Invocation i) => throw UnimplementedError('$i');
+}
+
+class _Previews implements NotificationPreviewRepository {
+  final _stored = Live(NotificationPreview.full);
+
+  NotificationPreview get stored => _stored.value;
+
+  @override
+  Stream<NotificationPreview> watch(String uid) => _stored.map((v) => v);
+  @override
+  Future<void> set(String uid, NotificationPreview preview) async =>
+      _stored.value = preview;
 }
 
 class _Notify implements NotifyClient {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import 'auth_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Email/password sign-in and sign-up on one screen.
 class SignInScreen extends ConsumerStatefulWidget {
@@ -40,7 +40,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -50,22 +50,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Future<void> _forgot() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter your email first.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.enterEmailFirst)));
       return;
     }
     try {
       await ref.read(authRepositoryProvider).sendPasswordReset(email);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password reset email sent.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.l10n.resetEmailSent)));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
       }
     }
   }
@@ -93,7 +91,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        _signUp ? 'Create your account' : 'Welcome back',
+                        _signUp
+                            ? context.l10n.createAccountTitle
+                            : context.l10n.welcomeBack,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall,
                       ),
@@ -104,13 +104,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: context.l10n.email,
+                          border: const OutlineInputBorder(),
                         ),
                         validator: (v) => (v ?? '').contains('@')
                             ? null
-                            : 'Enter a valid email.',
+                            : context.l10n.enterValidEmail,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -124,12 +124,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ],
                         onFieldSubmitted: (_) => _submit(),
                         decoration: InputDecoration(
-                          labelText: 'Password',
+                          labelText: context.l10n.password,
                           border: const OutlineInputBorder(),
                           suffixIcon: IconButton(
                             tooltip: _obscure
-                                ? 'Show password'
-                                : 'Hide password',
+                                ? context.l10n.showPassword
+                                : context.l10n.hidePassword,
                             icon: Icon(
                               _obscure
                                   ? Icons.visibility
@@ -141,14 +141,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ),
                         validator: (v) => (v ?? '').length >= 6
                             ? null
-                            : 'At least 6 characters.',
+                            : context.l10n.passwordTooShort,
                       ),
                       if (!_signUp)
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: TextButton(
                             onPressed: _busy ? null : _forgot,
-                            child: const Text('Forgot password?'),
+                            child: Text(context.l10n.forgotPassword),
                           ),
                         ),
                       const SizedBox(height: 16),
@@ -164,7 +164,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : Text(_signUp ? 'Sign up' : 'Sign in'),
+                              : Text(
+                                  _signUp
+                                      ? context.l10n.signUp
+                                      : context.l10n.signIn,
+                                ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -174,8 +178,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             : () => setState(() => _signUp = !_signUp),
                         child: Text(
                           _signUp
-                              ? 'Already have an account? Sign in'
-                              : 'New here? Create an account',
+                              ? context.l10n.haveAccount
+                              : context.l10n.newHere,
                         ),
                       ),
                     ],

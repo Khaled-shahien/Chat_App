@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import '../../../core/widgets/try_again.dart';
 import '../../media/presentation/group_photo.dart';
 import '../domain/profile.dart';
 import 'profile_photo.dart';
 import 'profile_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// My profile: photo (choose or remove), display name and username.
 class ProfileScreen extends ConsumerWidget {
@@ -20,16 +20,17 @@ class ProfileScreen extends ConsumerWidget {
   }) async {
     final text = await showDialog<String>(
       context: context,
-      builder: (_) => _EditDialog(
-        title: bio ? 'About' : 'Your name',
+      builder: (dialog) => _EditDialog(
+        title: bio ? dialog.l10n.about : dialog.l10n.yourName,
         initial: bio ? (p.bio ?? '') : p.displayName,
         maxLength: bio ? ProfilePolicy.maxBio : ProfilePolicy.maxName,
-        validate: bio ? ProfilePolicy.validateBio : ProfilePolicy.validateName,
+        validate: bio ? dialog.l10n.bioProblem : dialog.l10n.personNameProblem,
         multiline: bio,
       ),
     );
     if (text == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     try {
       await ref
           .read(profileRepositoryProvider)
@@ -39,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
             bio: bio ? text : (p.bio ?? ''),
           );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(describeFailure(e))));
+      messenger.showSnackBar(SnackBar(content: Text(l.failure(e))));
     }
   }
 
@@ -47,7 +48,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(myProfileProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(context.l10n.profile)),
       body: switch (me) {
         AsyncData(:final value?) => ListView(
           padding: const EdgeInsets.symmetric(vertical: 24),
@@ -57,7 +58,7 @@ class ProfileScreen extends ConsumerWidget {
             ListTile(
               key: const Key('editName'),
               leading: const Icon(Icons.person_outline),
-              title: const Text('Name'),
+              title: Text(context.l10n.name),
               subtitle: Text(value.displayName),
               trailing: const Icon(Icons.edit_outlined),
               onTap: () => _edit(context, ref, value, bio: false),
@@ -65,9 +66,9 @@ class ProfileScreen extends ConsumerWidget {
             ListTile(
               key: const Key('editBio'),
               leading: const Icon(Icons.info_outline),
-              title: const Text('About'),
+              title: Text(context.l10n.about),
               subtitle: Text(
-                value.bio ?? 'Add a few words about yourself',
+                value.bio ?? context.l10n.aboutHint,
                 style: value.bio == null
                     ? TextStyle(color: Theme.of(context).colorScheme.outline)
                     : null,
@@ -77,20 +78,17 @@ class ProfileScreen extends ConsumerWidget {
             ),
             ListTile(
               leading: const Icon(Icons.alternate_email),
-              title: const Text('Username'),
+              title: Text(context.l10n.username),
               subtitle: Text('@${value.username}'),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                'Your photo is visible to signed-in users, except people you blocked or who '
-                'blocked you.',
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(context.l10n.photoVisibility),
             ),
           ],
         ),
         AsyncError(:final error) => TryAgain(
-          message: describeFailure(error),
+          message: context.l10n.failure(error),
           onPressed: () => ref.invalidate(profileOfUidProvider),
         ),
         _ => const Center(child: CircularProgressIndicator()),
@@ -121,14 +119,14 @@ class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
             ListTile(
               key: const Key('chooseProfilePhoto'),
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose photo'),
+              title: Text(s.l10n.choosePhoto),
               onTap: () => Navigator.pop(s, 'choose'),
             ),
             if (widget.profile.photoPath != null)
               ListTile(
                 key: const Key('removeProfilePhoto'),
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Remove photo'),
+                title: Text(s.l10n.removePhoto),
                 onTap: () => Navigator.pop(s, 'remove'),
               ),
           ],
@@ -146,7 +144,7 @@ class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
       }
     }
     if (mounted) setState(() => _busy = false);
@@ -168,7 +166,7 @@ class _PhotoHeaderState extends ConsumerState<_PhotoHeader> {
           bottom: 0,
           child: IconButton.filled(
             key: const Key('changeProfilePhoto'),
-            tooltip: 'Change profile photo',
+            tooltip: context.l10n.changeProfilePhoto,
             onPressed: _busy ? null : _change,
             style: IconButton.styleFrom(backgroundColor: scheme.primary),
             icon: Icon(
@@ -236,12 +234,12 @@ class _EditDialogState extends State<_EditDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
       TextButton(
         key: const Key('profileSave'),
         onPressed: _save,
-        child: const Text('Save'),
+        child: Text(context.l10n.save),
       ),
     ],
   );

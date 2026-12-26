@@ -1,6 +1,8 @@
 import 'package:chat/features/conversations/domain/mute.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 void main() {
   final now = DateTime(2026, 12, 14, 12);
 
@@ -21,13 +23,13 @@ void main() {
 
   test('labels: time today, a date later, plain "Muted" for always', () {
     expect(
-      MutePolicy.label(DateTime(2026, 12, 14, 20, 5), now),
+      en.muteState(DateTime(2026, 12, 14, 20, 5), now),
       'Muted until 20:05',
     );
     expect(
-      MutePolicy.label(DateTime(2026, 12, 21, 12), now),
+      en.muteState(DateTime(2026, 12, 21, 12), now),
       'Muted until Mon 21 Dec',
     );
-    expect(MutePolicy.label(MutePolicy.forever, now), 'Muted');
+    expect(en.muteState(MutePolicy.forever, now), 'Muted');
   });
 }

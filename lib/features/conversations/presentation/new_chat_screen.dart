@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
 import 'conversation_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Finds users by username or display name and opens a direct chat.
 class NewChatScreen extends ConsumerStatefulWidget {
@@ -56,7 +56,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -70,8 +70,8 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         title: TextField(
           key: const Key('userSearch'),
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Search by username or name',
+          decoration: InputDecoration(
+            hintText: context.l10n.searchPeopleHint,
             border: InputBorder.none,
           ),
           onChanged: _onChanged,
@@ -95,26 +95,24 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                       color: Theme.of(context).colorScheme.onPrimary,
                     ),
                   ),
-                  title: const Text('New group'),
+                  title: Text(context.l10n.newGroup),
                   onTap: () => context.pushReplacement('/new-group'),
                 ),
-                const _Hint(
-                  text: 'Or type at least 2 characters to find someone.',
-                ),
+                _Hint(text: context.l10n.typeToFind),
               ],
             )
           : FutureBuilder<List<Profile>>(
               future: _results,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return _Hint(text: describeFailure(snap.error!));
+                  return _Hint(text: context.l10n.failure(snap.error!));
                 }
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final people = snap.data!;
                 if (people.isEmpty) {
-                  return _Hint(text: 'No one found for "$_query".');
+                  return _Hint(text: context.l10n.nobodyFoundFor(_query));
                 }
                 return ListView.builder(
                   itemCount: people.length,

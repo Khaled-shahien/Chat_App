@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' show Locale;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -8,24 +9,26 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
+
 /// Android channels referenced by the `notify` Edge Function (`channel_id`).
-const _channels = [
+List<AndroidNotificationChannel> _channels(AppLocalizations l) => [
   AndroidNotificationChannel(
     'messages',
-    'Messages',
-    description: 'New messages in private chats',
+    l.channelMessages,
+    description: l.channelMessagesNote,
     importance: Importance.high,
   ),
   AndroidNotificationChannel(
     'groups',
-    'Group messages',
-    description: 'New messages in groups',
+    l.channelGroups,
+    description: l.channelGroupsNote,
     importance: Importance.high,
   ),
   AndroidNotificationChannel(
     'mentions',
-    'Mentions',
-    description: 'When someone mentions you',
+    l.channelMentions,
+    description: l.channelMentionsNote,
     importance: Importance.max,
   ),
 ];
@@ -85,13 +88,7 @@ class PushService {
         if (r.payload case final id? when id.isNotEmpty) _taps.add(id);
       },
     );
-    final android = _local
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    for (final c in _channels) {
-      await android?.createNotificationChannel(c);
-    }
+    await _createChannels();
 
     _fgSub = FirebaseMessaging.onMessage.listen(_showForeground);
     _openSub = FirebaseMessaging.onMessageOpenedApp.listen(_routeTap);
@@ -105,6 +102,31 @@ class PushService {
           when id.isNotEmpty) {
         _taps.add(id);
       }
+    }
+  }
+
+  AppLocalizations _texts = lookupAppLocalizations(const Locale('en'));
+
+  /// The language on screen: for the names of the channels in the phone's settings, and for
+  /// the words the server puts in notifications ("Photo", "New message").
+  Future<void> setTexts(AppLocalizations texts) async {
+    if (texts.localeName == _texts.localeName) return;
+    _texts = texts;
+    if (!_supported) return;
+    await _createChannels();
+    if (_uid != null && _deviceId != null && !await _tokenIsStale()) {
+      await _saveCurrentToken();
+    }
+  }
+
+  /// Making a channel that exists again only renames it; what the person set stays.
+  Future<void> _createChannels() async {
+    final android = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    for (final c in _channels(_texts)) {
+      await android?.createNotificationChannel(c);
     }
   }
 
@@ -198,8 +220,7 @@ class PushService {
         .set({
           'fcmToken': token,
           'platform': Platform.isAndroid ? 'android' : 'ios',
-          // The server says its own words ("Photo", "New message") in this language.
-          'locale': PlatformDispatcher.instance.locale.toLanguageTag(),
+          'locale': _texts.localeName,
           // Clears what older versions of the app may have left there.
           'activeConversationId': null,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -226,6 +247,7 @@ class PushService {
     final cid = m.data['conversationId'] as String?;
     if (n == null || cid == null || cid == _activeConversationId) return;
     final channel = m.notification?.android?.channelId ?? 'messages';
+    final channels = _channels(_texts);
     await _local.show(
       id: cid.hashCode,
       title: n.title,
@@ -233,8 +255,8 @@ class PushService {
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channel,
-          _channels
-              .firstWhere((c) => c.id == channel, orElse: () => _channels.first)
+          channels
+              .firstWhere((c) => c.id == channel, orElse: () => channels.first)
               .name,
           tag: cid,
           importance: Importance.high,

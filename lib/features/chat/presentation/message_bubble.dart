@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../media/presentation/chat_image.dart';
 import '../../media/presentation/document_message.dart';
-import '../../safety/domain/safety.dart';
 import 'location_message.dart';
 import '../../media/presentation/voice_message.dart';
 import '../domain/message.dart';
 import 'outgoing_uploads.dart';
+import '../../../core/chat_colors.dart';
+import '../../../l10n/l10n.dart';
 
 /// One chat bubble. Mine align to the end, theirs to the start (RTL-aware).
 class MessageBubble extends StatelessWidget {
@@ -61,9 +61,10 @@ class MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final bg = mine ? scheme.primaryContainer : scheme.surfaceContainerHighest;
-    final fg = mine ? scheme.onPrimaryContainer : scheme.onSurface;
+    final colors = ChatColors.of(context);
+    final bg = mine ? colors.mine : colors.theirs;
+    final fg = mine ? colors.onMine : colors.onTheirs;
+    final soft = mine ? colors.onMineSoft : colors.onTheirsSoft;
     final deleted = message.deletedForEveryone;
     final image = deleted
         ? null
@@ -80,7 +81,7 @@ class MessageBubble extends StatelessWidget {
     final text = message.text ?? '';
     final time = message.createdAt == null
         ? ''
-        : DateFormat.Hm().format(message.createdAt!.toLocal());
+        : context.l10n.clock(message.createdAt!);
 
     final lead = mine ? null : leading;
     final bubble = ConstrainedBox(
@@ -110,8 +111,8 @@ class MessageBubble extends StatelessWidget {
             if (senderName != null)
               Text(
                 senderName!,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.primary,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.person(senderName!),
                 ),
               ),
             if (message.forwarded && !deleted)
@@ -123,16 +124,12 @@ class MessageBubble extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.shortcut,
-                      size: 14,
-                      color: fg.withValues(alpha: 0.6),
-                    ),
+                    Icon(Icons.shortcut, size: 14, color: soft),
                     const SizedBox(width: 4),
                     Text(
-                      'Forwarded',
+                      context.l10n.forwarded,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: fg.withValues(alpha: 0.6),
+                        color: soft,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -158,9 +155,9 @@ class MessageBubble extends StatelessWidget {
                     ? EdgeInsets.zero
                     : const EdgeInsets.fromLTRB(8, 6, 6, 0),
                 child: Text(
-                  deleted ? MessagePolicy.deletedText : text,
+                  deleted ? context.l10n.deletedMessage : text,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    color: deleted ? fg.withValues(alpha: 0.6) : fg,
+                    color: deleted ? soft : fg,
                     fontStyle: deleted ? FontStyle.italic : null,
                   ),
                 ),
@@ -178,30 +175,26 @@ class MessageBubble extends StatelessWidget {
                       Icons.star,
                       key: const Key('starredIcon'),
                       size: 14,
-                      color: fg.withValues(alpha: 0.6),
-                      semanticLabel: 'Starred',
+                      color: soft,
+                      semanticLabel: context.l10n.starred,
                     ),
                     const SizedBox(width: 4),
                   ],
                   if (message.editedAt != null && !deleted)
                     Text(
-                      'edited · ',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: fg.withValues(alpha: 0.6),
-                      ),
+                      '${context.l10n.edited} · ',
+                      style: theme.textTheme.labelSmall?.copyWith(color: soft),
                     ),
                   Text(
                     time,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: fg.withValues(alpha: 0.6),
-                    ),
+                    style: theme.textTheme.labelSmall?.copyWith(color: soft),
                   ),
                   if (mine && status != null) ...[
                     const SizedBox(width: 4),
                     StatusIcon(
                       status: status!,
-                      color: fg.withValues(alpha: 0.6),
-                      readColor: scheme.primary,
+                      color: soft,
+                      readColor: colors.read,
                     ),
                   ],
                 ],
@@ -262,7 +255,7 @@ class UploadBubble extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: scheme.primaryContainer,
+            color: ChatColors.of(context).mine,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -295,7 +288,7 @@ class UploadBubble extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 6, 2),
                   child: Text(
-                    'Not sent',
+                    context.l10n.notSent,
                     style: TextStyle(color: scheme.error, fontSize: 12),
                   ),
                 ),
@@ -325,25 +318,25 @@ class StatusIcon extends StatelessWidget {
       Icons.schedule,
       size: 14,
       color: color,
-      semanticLabel: 'Sending',
+      semanticLabel: context.l10n.statusSending,
     ),
     MessageStatus.sent => Icon(
       Icons.check,
       size: 14,
       color: color,
-      semanticLabel: 'Sent',
+      semanticLabel: context.l10n.statusSent,
     ),
     MessageStatus.delivered => Icon(
       Icons.done_all,
       size: 14,
       color: color,
-      semanticLabel: 'Delivered',
+      semanticLabel: context.l10n.statusDelivered,
     ),
     MessageStatus.read => Icon(
       Icons.done_all,
       size: 14,
       color: readColor,
-      semanticLabel: 'Read',
+      semanticLabel: context.l10n.statusRead,
     ),
   };
 }
@@ -429,13 +422,13 @@ class BlockedMessageBubble extends StatelessWidget {
             Icon(Icons.block, size: 16, color: scheme.outline),
             const SizedBox(width: 6),
             Text(
-              BlockPolicy.hiddenMessage,
+              context.l10n.blockedMessage,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: scheme.outline,
                 fontStyle: FontStyle.italic,
               ),
             ),
-            TextButton(onPressed: onShow, child: const Text('Show')),
+            TextButton(onPressed: onShow, child: Text(context.l10n.show)),
           ],
         ),
       ),

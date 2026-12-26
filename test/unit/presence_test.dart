@@ -7,6 +7,8 @@ import 'package:chat/features/presence/presentation/presence_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 class FakePresenceRepo implements PresenceRepository {
   final typing = StreamController<Map<String, int>>.broadcast();
   final offset = StreamController<int>.broadcast();
@@ -30,16 +32,16 @@ class FakePresenceRepo implements PresenceRepository {
 }
 
 void main() {
-  group('presenceLabel', () {
+  group('presence line', () {
     final now = DateTime(2026, 12, 13, 18);
 
     test('online wins unless hidden', () {
       expect(
-        presenceLabel(Presence(online: true, lastSeen: now), now: now),
+        en.presence(Presence(online: true, lastSeen: now), now: now),
         'online',
       );
       expect(
-        presenceLabel(
+        en.presence(
           Presence(
             online: true,
             onlineHidden: true,
@@ -53,28 +55,28 @@ void main() {
 
     test('last seen wording by age', () {
       expect(
-        presenceLabel(
+        en.presence(
           Presence(lastSeen: DateTime(2026, 12, 12, 23, 59)),
           now: now,
         ),
         'last seen yesterday at 23:59',
       );
       expect(
-        presenceLabel(Presence(lastSeen: DateTime(2026, 12, 9, 8)), now: now),
+        en.presence(Presence(lastSeen: DateTime(2026, 12, 9, 8)), now: now),
         'last seen Wednesday at 08:00',
       );
       expect(
-        presenceLabel(Presence(lastSeen: DateTime(2026, 11, 1)), now: now),
+        en.presence(Presence(lastSeen: DateTime(2026, 11, 1)), now: now),
         'last seen Nov 1, 2026',
       );
     });
 
     test('nothing when hidden or unknown', () {
       expect(
-        presenceLabel(Presence(lastSeen: now, lastSeenHidden: true), now: now),
+        en.presence(Presence(lastSeen: now, lastSeenHidden: true), now: now),
         isNull,
       );
-      expect(presenceLabel(Presence.unknown, now: now), isNull);
+      expect(en.presence(Presence.unknown, now: now), isNull);
     });
   });
 
@@ -101,15 +103,12 @@ void main() {
     });
 
     test('labels', () {
-      expect(TypingPolicy.label([], group: false), isNull);
-      expect(TypingPolicy.label(['Ann'], group: false), 'typing…');
-      expect(TypingPolicy.label(['Ann'], group: true), 'Ann is typing…');
+      expect(en.typingBy([], group: false), isNull);
+      expect(en.typingBy(['Ann'], group: false), 'typing…');
+      expect(en.typingBy(['Ann'], group: true), 'Ann is typing…');
+      expect(en.typingBy(['Ann', 'Bo'], group: true), 'Ann and Bo are typing…');
       expect(
-        TypingPolicy.label(['Ann', 'Bo'], group: true),
-        'Ann and Bo are typing…',
-      );
-      expect(
-        TypingPolicy.label(['Ann', 'Bo', 'Cy'], group: true),
+        en.typingBy(['Ann', 'Bo', 'Cy'], group: true),
         '3 people are typing…',
       );
     });

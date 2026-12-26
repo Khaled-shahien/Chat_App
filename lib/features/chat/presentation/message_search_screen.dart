@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
-import '../../../core/time_format.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../safety/domain/safety.dart';
@@ -12,6 +10,7 @@ import '../../safety/presentation/safety_providers.dart';
 import '../domain/message.dart';
 import '../domain/search.dart';
 import 'chat_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Searches one chat. Pops with the id of the message the user picked.
 class MessageSearchScreen extends ConsumerStatefulWidget {
@@ -109,23 +108,22 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
     if (_loading && _results.isEmpty) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {
-      body = Center(child: Text(describeFailure(_error!)));
+      body = Center(child: Text(context.l10n.failure(_error!)));
     } else if (_searched.isEmpty) {
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            'Search by whole words or the start of words, at least '
-            '${SearchPolicy.minWordLength} letters.',
+            context.l10n.searchHelp(SearchPolicy.minWordLength),
             textAlign: TextAlign.center,
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
         ),
       );
     } else if (visible.isEmpty) {
-      body = const Center(
-        key: Key('searchEmpty'),
-        child: Text('No messages found.'),
+      body = Center(
+        key: const Key('searchEmpty'),
+        child: Text(context.l10n.noMessagesFound),
       );
     } else {
       body = ListView.separated(
@@ -134,18 +132,18 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
         itemBuilder: (_, i) {
           final m = visible[i];
           final name = m.senderId == me
-              ? 'You'
+              ? context.l10n.you
               : ref.watch(displayNameProvider(m.senderId));
           return ListTile(
             key: Key('searchResult_${m.id}'),
             title: Text(name, style: theme.textTheme.labelLarge),
             subtitle: Text(
-              MessagePolicy.summary(m),
+              context.l10n.summary(m),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             trailing: Text(
-              listTimestamp(m.createdAt),
+              context.l10n.listTime(m.createdAt),
               style: theme.textTheme.labelSmall,
             ),
             onTap: () => Navigator.pop(context, m.id),
@@ -162,8 +160,8 @@ class _MessageSearchScreenState extends ConsumerState<MessageSearchScreen> {
           controller: _query,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            hintText: 'Search messages',
+          decoration: InputDecoration(
+            hintText: context.l10n.searchMessages,
             border: InputBorder.none,
           ),
           onChanged: _onChanged,

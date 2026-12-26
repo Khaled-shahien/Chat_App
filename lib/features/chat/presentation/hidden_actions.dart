@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import 'chat_providers.dart';
+import '../../../l10n/l10n.dart';
 
 Future<bool> _confirm(
   BuildContext context,
@@ -19,7 +19,7 @@ Future<bool> _confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d, false),
-            child: const Text('Cancel'),
+            child: Text(d.l10n.cancel),
           ),
           TextButton(
             key: const Key('confirmHide'),
@@ -40,12 +40,13 @@ Future<void> deleteForMe(
 }) async {
   final ok = await _confirm(
     context,
-    'Delete for me?',
-    'It disappears from this chat for you only. Others still see it.',
-    'Delete for me',
+    context.l10n.deleteForMeTitle,
+    context.l10n.deleteForMeBody,
+    context.l10n.deleteForMe,
   );
   if (!ok || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
   final me = ref.read(currentUidProvider);
   try {
     await ref
@@ -56,7 +57,7 @@ Future<void> deleteForMe(
         .unstar(me, conversationId, messageId)
         .ignore();
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(describeFailure(e))));
+    messenger.showSnackBar(SnackBar(content: Text(l.failure(e))));
   }
 }
 
@@ -70,23 +71,24 @@ class ClearChatTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => ListTile(
     key: const Key('clearChat'),
     leading: const Icon(Icons.cleaning_services_outlined),
-    title: const Text('Clear chat'),
+    title: Text(context.l10n.clearChat),
     onTap: () async {
       final ok = await _confirm(
         context,
-        'Clear this chat?',
-        'All messages so far disappear for you only. Others still see them.',
-        'Clear',
+        context.l10n.clearChatTitle,
+        context.l10n.clearChatBody,
+        context.l10n.clear,
       );
       if (!ok || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
+      final l = context.l10n;
       try {
         await ref
             .read(hiddenRepositoryProvider)
             .clear(ref.read(currentUidProvider), conversationId);
-        messenger.showSnackBar(const SnackBar(content: Text('Chat cleared.')));
+        messenger.showSnackBar(SnackBar(content: Text(l.chatCleared)));
       } catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text(describeFailure(e))));
+        messenger.showSnackBar(SnackBar(content: Text(l.failure(e))));
       }
     },
   );

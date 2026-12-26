@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../chat/domain/attachment.dart';
 import '../../chat/presentation/outgoing_uploads.dart';
 import 'voice_playback.dart';
+import '../../../l10n/l10n.dart';
 
 /// Play button, seekable waveform, time and speed for one voice note.
 class VoiceNoteBody extends ConsumerWidget {
@@ -42,7 +43,9 @@ class VoiceNoteBody extends ConsumerWidget {
         ?.copyWith(color: color.withValues(alpha: 0.7));
 
     return Semantics(
-      label: 'Voice message, ${MediaPolicy.clock(total ?? Duration.zero)}',
+      label: context.l10n.voiceMessageLabel(
+        MediaPolicy.clock(total ?? Duration.zero),
+      ),
       child: SizedBox(
         width: 240,
         child: Row(
@@ -59,7 +62,9 @@ class VoiceNoteBody extends ConsumerWidget {
                     )
                   : IconButton(
                       key: Key('voicePlay_$path'),
-                      tooltip: failed ? 'Retry' : (playing ? 'Pause' : 'Play'),
+                      tooltip: failed
+                          ? context.l10n.retry
+                          : (playing ? context.l10n.pause : context.l10n.play),
                       onPressed: () =>
                           notifier.toggle(path, knownDuration: known),
                       icon: Icon(
@@ -105,7 +110,7 @@ class VoiceNoteBody extends ConsumerWidget {
                   Row(
                     children: [
                       Text(
-                        failed ? 'Could not play' : clock,
+                        failed ? context.l10n.couldNotPlay : clock,
                         key: Key('voiceClock_$path'),
                         style: textStyle,
                       ),
@@ -214,7 +219,7 @@ class UploadingVoice extends StatelessWidget {
             child: failed
                 ? IconButton(
                     key: const Key('retryUpload'),
-                    tooltip: 'Retry upload',
+                    tooltip: context.l10n.retryUpload,
                     onPressed: onRetry,
                     icon: Icon(Icons.refresh, color: color),
                   )
@@ -224,7 +229,7 @@ class UploadingVoice extends StatelessWidget {
                       value: upload.progress > 0 ? upload.progress : null,
                       strokeWidth: 2.5,
                       color: color,
-                      semanticsLabel: 'Uploading',
+                      semanticsLabel: context.l10n.uploading,
                       semanticsValue: '${(upload.progress * 100).round()}%',
                     ),
                   ),
@@ -250,7 +255,9 @@ class UploadingVoice extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      failed ? 'Not sent' : MediaPolicy.clock(voice.duration),
+                      failed
+                          ? context.l10n.notSent
+                          : MediaPolicy.clock(voice.duration),
                       style: Theme.of(context).textTheme.labelSmall
                           ?.copyWith(color: color.withValues(alpha: 0.7)),
                     ),
@@ -264,7 +271,7 @@ class UploadingVoice extends StatelessWidget {
                             vertical: 2,
                           ),
                           child: Text(
-                            'Discard',
+                            context.l10n.discard,
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(color: color),
                           ),

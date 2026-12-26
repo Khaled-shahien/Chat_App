@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../profile/domain/profile.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../../profile/presentation/profile_photo.dart';
+import '../../../l10n/l10n.dart';
 
 /// Search-and-select list of people. Selected people show as removable chips on top.
 class UserPicker extends ConsumerStatefulWidget {
@@ -59,11 +59,10 @@ class _UserPickerState extends ConsumerState<UserPicker> {
   void _toggle(Profile p) {
     final next = {...widget.selected};
     if (next.remove(p.uid) == null) {
-      if (widget.maxSelected != null && next.length >= widget.maxSelected!) {
+      final most = widget.maxSelected;
+      if (most != null && next.length >= most) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('You can add up to ${widget.maxSelected} people.'),
-          ),
+          SnackBar(content: Text(context.l10n.youCanAddUpTo(most))),
         );
         return;
       }
@@ -91,7 +90,9 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                       avatar: UserAvatar.of(p, radius: 12),
                       label: Text(p.displayName),
                       onDeleted: () => _toggle(p),
-                      deleteButtonTooltipMessage: 'Remove ${p.displayName}',
+                      deleteButtonTooltipMessage: context.l10n.removeName(
+                        p.displayName,
+                      ),
                     ),
                   ),
               ],
@@ -101,10 +102,10 @@ class _UserPickerState extends ConsumerState<UserPicker> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: TextField(
             key: const Key('pickerSearch'),
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Search by username or name',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: context.l10n.searchPeopleHint,
+              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: _onChanged,
@@ -114,7 +115,7 @@ class _UserPickerState extends ConsumerState<UserPicker> {
           child: _results == null
               ? Center(
                   child: Text(
-                    'Type at least 2 characters.',
+                    context.l10n.typeTwoCharacters,
                     style: TextStyle(color: outline),
                   ),
                 )
@@ -122,7 +123,9 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                   future: _results,
                   builder: (context, snap) {
                     if (snap.hasError) {
-                      return Center(child: Text(describeFailure(snap.error!)));
+                      return Center(
+                        child: Text(context.l10n.failure(snap.error!)),
+                      );
                     }
                     if (!snap.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -131,7 +134,7 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                     if (people.isEmpty) {
                       return Center(
                         child: Text(
-                          'No one found for "$_query".',
+                          context.l10n.nobodyFoundFor(_query),
                           style: TextStyle(color: outline),
                         ),
                       );
@@ -147,7 +150,9 @@ class _UserPickerState extends ConsumerState<UserPicker> {
                           secondary: UserAvatar.of(p),
                           title: Text(p.displayName),
                           subtitle: Text(
-                            already ? 'Already in the group' : '@${p.username}',
+                            already
+                                ? context.l10n.alreadyInGroup
+                                : '@${p.username}',
                           ),
                         );
                       },

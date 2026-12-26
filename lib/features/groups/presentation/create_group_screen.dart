@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/failure.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../profile/domain/profile.dart';
 import 'user_picker.dart';
+import '../../../l10n/l10n.dart';
 
 /// Name the group and pick its first members.
 class CreateGroupScreen extends ConsumerStatefulWidget {
@@ -46,14 +46,15 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         final names = result.failed
             .map((u) => _selected[u]?.displayName ?? u)
             .join(', ');
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not add: $names')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.couldNotAdd(names))),
+        );
       }
       context.pushReplacement('/conversation/${result.id}');
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
         setState(() => _busy = false);
       }
     }
@@ -68,20 +69,20 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         final navigator = Navigator.of(context);
         final leave = await confirmAction(
           context,
-          title: 'Leave without creating the group?',
-          body: 'The name and the people you chose are not saved.',
-          action: 'Leave',
+          title: context.l10n.leaveCreateTitle,
+          body: context.l10n.leaveCreateBody,
+          action: context.l10n.leave,
         );
         if (leave) navigator.pop();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('New group'),
+          title: Text(context.l10n.newGroup),
           actions: [
             TextButton(
               key: const Key('createGroup'),
               onPressed: _busy ? null : _create,
-              child: const Text('Create'),
+              child: Text(context.l10n.create),
             ),
           ],
           bottom: _busy
@@ -103,12 +104,12 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                   autofocus: true,
                   maxLength: GroupPolicy.maxNameLength,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Group name',
-                    prefixIcon: Icon(Icons.group_outlined),
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.groupName,
+                    prefixIcon: const Icon(Icons.group_outlined),
+                    border: const OutlineInputBorder(),
                   ),
-                  validator: GroupPolicy.validateName,
+                  validator: context.l10n.groupNameProblem,
                   // Rebuilds, so that Back knows there is something to lose.
                   onChanged: (_) => setState(() {}),
                 ),
@@ -119,7 +120,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
-                  'Add members (${_selected.length})',
+                  context.l10n.addMembersCount(_selected.length),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),

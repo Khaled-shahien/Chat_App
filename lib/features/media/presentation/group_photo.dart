@@ -8,6 +8,7 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import 'image_picking.dart';
 import 'media_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// A group's avatar: its photo, or the group icon while there is none, it loads, or it fails.
 class GroupPhotoAvatar extends StatelessWidget {
@@ -61,7 +62,7 @@ class PhotoAvatar extends ConsumerWidget {
           };
     if (image == null) return fallback;
     return Semantics(
-      label: '$label photo',
+      label: context.l10n.photoOf(label),
       image: true,
       excludeSemantics: true,
       child: ClipOval(

@@ -9,6 +9,7 @@ import '../../profile/presentation/profile_photo.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/message.dart';
 import '../domain/message_info.dart';
+import '../../../l10n/l10n.dart';
 
 /// Read by / delivered to / waiting for one of my messages.
 Future<void> showMessageInfo(
@@ -83,20 +84,33 @@ class MessageInfoSheet extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Message info', style: theme.textTheme.titleLarge),
+              child: Text(
+                context.l10n.messageInfo,
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             section(
               Receipt.read,
-              'Read by',
+              context.l10n.readBy,
               Icons.done_all,
               theme.colorScheme.primary,
             ),
-            section(Receipt.delivered, 'Delivered to', Icons.done_all, null),
-            section(Receipt.waiting, 'Not delivered yet', Icons.check, null),
+            section(
+              Receipt.delivered,
+              context.l10n.deliveredTo,
+              Icons.done_all,
+              null,
+            ),
+            section(
+              Receipt.waiting,
+              context.l10n.notDelivered,
+              Icons.check,
+              null,
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: Text(
-                'Delivered means it reached their app while the app was open.',
+                context.l10n.deliveredNote,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),

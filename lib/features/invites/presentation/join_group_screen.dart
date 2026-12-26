@@ -8,6 +8,7 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../domain/invite.dart';
 import 'invite_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Opened from an invite link: shows the group and lets me join it.
 class JoinGroupScreen extends ConsumerStatefulWidget {
@@ -46,7 +47,7 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
       // A refused join usually means the link was reset or turned off meanwhile.
       ref.invalidate(invitePreviewProvider(widget.code));
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+          .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
     }
   }
 
@@ -58,13 +59,13 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
         : null;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Group invite')),
+      appBar: AppBar(title: Text(context.l10n.groupInvite)),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: switch (preview) {
-            null => const Text(
-              'This invite link is not valid.',
+            null => Text(
+              context.l10n.inviteNotValid,
               textAlign: TextAlign.center,
             ),
             AsyncData(:final value) => Column(
@@ -79,7 +80,7 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${value.memberCount} ${value.memberCount == 1 ? 'member' : 'members'}',
+                  context.l10n.membersCount(value.memberCount),
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
@@ -87,26 +88,28 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
                   FilledButton(
                     key: const Key('openJoinedGroup'),
                     onPressed: () => _open(value.conversationId),
-                    child: const Text("You're already in this group · Open"),
+                    child: Text(context.l10n.alreadyMemberOpen),
                   )
                 else
                   FilledButton(
                     key: const Key('joinGroup'),
                     onPressed: _busy ? null : () => _join(value),
-                    child: Text(_busy ? 'Joining…' : 'Join group'),
+                    child: Text(
+                      _busy ? context.l10n.joining : context.l10n.joinGroup,
+                    ),
                   ),
               ],
             ),
             AsyncError(:final error) => Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(describeFailure(error), textAlign: TextAlign.center),
+                Text(context.l10n.failure(error), textAlign: TextAlign.center),
                 if (error is! InviteNotFoundFailure) ...[
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: () =>
                         ref.invalidate(invitePreviewProvider(widget.code)),
-                    child: const Text('Try again'),
+                    child: Text(context.l10n.tryAgain),
                   ),
                 ],
               ],
@@ -131,7 +134,7 @@ class _Photo extends StatelessWidget {
     final u = url;
     if (u == null) return fallback;
     return Semantics(
-      label: '$name photo',
+      label: context.l10n.photoOf(name),
       image: true,
       excludeSemantics: true,
       child: ClipOval(

@@ -52,10 +52,7 @@ void main() {
       };
       chat.receive(id, 'sara', 'Welcome!');
       await pumpChatApp(tester, chat);
-      expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('1')),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel(RegExp('1 unread message')), findsOne);
     });
 
     testWidgets('an empty list offers the first chat', (tester) async {
@@ -126,6 +123,8 @@ void main() {
   group('signing out', () {
     Future<void> choose(WidgetTester tester) async {
       await tester.tap(find.byTooltip('More'));
+      await settle(tester);
+      await tester.tap(find.text('Settings'));
       await settle(tester);
       await tester.tap(find.text('Sign out'));
       await settle(tester);

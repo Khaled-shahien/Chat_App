@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/l10n.dart';
+
 /// Bar under the app bar showing one pinned message at a time. Tapping it jumps to that message
 /// (the screen then moves on to the next pin); a bar on the side shows which of the pins it is.
 class PinnedBanner extends StatelessWidget {
@@ -26,8 +28,8 @@ class PinnedBanner extends StatelessWidget {
     final count = previews.length;
     final i = index % count;
     final title = count == 1
-        ? 'Pinned message'
-        : 'Pinned message ${i + 1} of $count';
+        ? context.l10n.pinnedMessage
+        : context.l10n.pinnedMessageOf(i + 1, count);
     return Material(
       key: const Key('pinnedBanner'),
       color: scheme.surfaceContainerHigh,
@@ -35,7 +37,7 @@ class PinnedBanner extends StatelessWidget {
         onTap: onTap,
         child: Semantics(
           button: true,
-          label: '$title: ${previews[i]}. Go to message',
+          label: context.l10n.pinnedLabel(title, previews[i]),
           excludeSemantics: true,
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
@@ -85,7 +87,7 @@ class PinnedBanner extends StatelessWidget {
                 if (onUnpin != null)
                   IconButton(
                     key: const Key('unpinBanner'),
-                    tooltip: 'Unpin',
+                    tooltip: context.l10n.unpin,
                     icon: const Icon(Icons.close),
                     onPressed: onUnpin,
                   )

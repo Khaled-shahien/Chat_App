@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 class FakeFiles implements DocumentFiles {
   final log = <String>[];
   final local = <String, String>{};
@@ -118,8 +120,8 @@ void main() {
       expect(MediaPolicy.humanSize(512), '512 B');
       expect(MediaPolicy.humanSize(1536), '1.5 KB');
       expect(MediaPolicy.humanSize(12 * 1024 * 1024), '12 MB');
-      expect(MediaPolicy.documentLabel('x.docx'), 'DOCX');
-      expect(MediaPolicy.documentLabel(null), 'FILE');
+      expect(en.documentType('x.docx'), 'DOCX');
+      expect(en.documentType(null), 'FILE');
       expect(MediaPolicy.documentPreview('Q3.pdf'), '📄 Q3.pdf');
     });
   });

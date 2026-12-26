@@ -109,7 +109,7 @@ void main() {
     ctrl.add(null);
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
-    expect(names, ['…', 'Sara Ali', deletedAccountName]);
+    expect(names, ['…', 'Sara Ali', 'Deleted account']);
     await ctrl.close();
   });
 

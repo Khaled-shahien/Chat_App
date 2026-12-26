@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../chat/domain/message.dart';
 import '../../chat/presentation/outgoing_uploads.dart';
+import '../../../l10n/l10n.dart';
 
 /// Preview of the picked images with an optional caption. Pops with the caption ('' for
 /// none) when the user sends, or null when they back out.
@@ -32,7 +33,11 @@ class _ImageSendScreenState extends State<ImageSendScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(n == 1 ? 'Send photo' : 'Photo ${_page + 1} of $n'),
+        title: Text(
+          n == 1
+              ? context.l10n.sendPhoto
+              : context.l10n.photoOfCount(_page + 1, n),
+        ),
       ),
       body: Column(
         children: [
@@ -66,8 +71,8 @@ class _ImageSendScreenState extends State<ImageSendScreen> {
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         hintText: n == 1
-                            ? 'Add a caption'
-                            : 'Caption (first photo)',
+                            ? context.l10n.addCaption
+                            : context.l10n.captionFirst,
                         hintStyle: const TextStyle(color: Colors.white60),
                         counterText: '',
                         filled: true,
@@ -82,7 +87,7 @@ class _ImageSendScreenState extends State<ImageSendScreen> {
                   const SizedBox(width: 8),
                   IconButton.filled(
                     key: const Key('sendImages'),
-                    tooltip: 'Send',
+                    tooltip: context.l10n.send,
                     onPressed: () => Navigator.pop(context, _caption.text),
                     icon: const Icon(Icons.send),
                   ),

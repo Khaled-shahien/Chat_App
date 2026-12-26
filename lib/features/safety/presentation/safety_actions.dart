@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/failure.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../domain/safety.dart';
 import 'safety_providers.dart';
+import '../../../l10n/l10n.dart';
 
 void _snack(ScaffoldMessengerState messenger, String text) =>
     messenger.showSnackBar(SnackBar(content: Text(text)));
@@ -18,25 +18,21 @@ Future<bool> confirmAndBlock(
   required String name,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text('Block $name?'),
-      content: const Text(
-        'Neither of you will be able to send messages in your direct chat, and they '
-        'cannot start a new chat with you or add you to groups. In groups you share, '
-        'their messages are collapsed for you and you get no notifications from them. '
-        'They are not told.',
-      ),
+      title: Text(l.blockTitle(name)),
+      content: Text(l.blockBody),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(d, false),
-          child: const Text('Cancel'),
+          child: Text(l.cancel),
         ),
         FilledButton(
           key: const Key('confirmBlock'),
           onPressed: () => Navigator.pop(d, true),
-          child: const Text('Block'),
+          child: Text(l.block),
         ),
       ],
     ),
@@ -46,10 +42,10 @@ Future<bool> confirmAndBlock(
     await ref
         .read(safetyRepositoryProvider)
         .block(ref.read(currentUidProvider), uid);
-    _snack(messenger, '$name is blocked.');
+    _snack(messenger, l.nameBlocked(name));
     return true;
   } catch (e) {
-    _snack(messenger, describeFailure(e));
+    _snack(messenger, l.failure(e));
     return false;
   }
 }
@@ -61,6 +57,7 @@ Future<void> unblock(
   required String name,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
   final me = ref.read(currentUidProvider);
   try {
     // Lift the presence block first, so the chat header can read their status as soon as the
@@ -72,9 +69,9 @@ Future<void> unblock(
       // Not fatal: the mirror listener re-syncs after the Firestore change.
     }
     await ref.read(safetyRepositoryProvider).unblock(me, uid);
-    _snack(messenger, '$name is unblocked.');
+    _snack(messenger, l.nameUnblocked(name));
   } catch (e) {
-    _snack(messenger, describeFailure(e));
+    _snack(messenger, l.failure(e));
   }
 }
 
@@ -88,12 +85,13 @@ Future<void> showReportSheet(
   String? messageId,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
   final result = await showModalBottomSheet<(ReportReason, String?, bool)>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => _ReportForm(
-      title: messageId == null ? 'Report $targetName' : 'Report message',
+      title: messageId == null ? l.reportName(targetName) : l.reportMessage,
       alreadyBlocked:
           ref.read(blockedUidsProvider).value?.contains(targetUid) ?? false,
     ),
@@ -116,12 +114,10 @@ Future<void> showReportSheet(
     if (alsoBlock) await repo.block(me, targetUid);
     _snack(
       messenger,
-      alsoBlock
-          ? 'Reported and blocked $targetName.'
-          : 'Thanks, your report was sent.',
+      alsoBlock ? l.reportedAndBlocked(targetName) : l.reportThanks,
     );
   } catch (e) {
-    _snack(messenger, describeFailure(e));
+    _snack(messenger, l.failure(e));
   }
 }
 
@@ -171,7 +167,7 @@ class _ReportFormState extends State<_ReportForm> {
                     RadioListTile<ReportReason>(
                       key: Key('reason_${r.wire}'),
                       value: r,
-                      title: Text(r.label),
+                      title: Text(context.l10n.reportReason(r)),
                     ),
                 ],
               ),
@@ -184,8 +180,8 @@ class _ReportFormState extends State<_ReportForm> {
                 maxLength: ReportPolicy.maxNoteLength,
                 maxLines: 3,
                 minLines: 1,
-                decoration: const InputDecoration(
-                  labelText: 'Details (optional)',
+                decoration: InputDecoration(
+                  labelText: context.l10n.detailsOptional,
                 ),
               ),
             ),
@@ -194,7 +190,7 @@ class _ReportFormState extends State<_ReportForm> {
                 key: const Key('alsoBlock'),
                 value: _alsoBlock,
                 onChanged: (v) => setState(() => _alsoBlock = v ?? false),
-                title: const Text('Also block this person'),
+                title: Text(context.l10n.alsoBlock),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
@@ -207,7 +203,7 @@ class _ReportFormState extends State<_ReportForm> {
                         _note.text,
                         _alsoBlock,
                       )),
-                child: const Text('Send report'),
+                child: Text(context.l10n.sendReport),
               ),
             ),
           ],

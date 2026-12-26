@@ -8,11 +8,14 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../firebase_options_dev.dart';
 import '../core/local_backend.dart';
 import '../core/retry_policy.dart';
 import '../features/notifications/data/background_delivery.dart';
+import '../features/settings/data/settings_store.dart';
+import '../features/settings/presentation/settings_providers.dart';
 import 'chat_app.dart';
 
 /// Background pushes carry a `notification` block, which the OS displays itself; here we only
@@ -53,5 +56,14 @@ Future<void> bootstrap() async {
   FirebaseFirestore.instance.settings = FirebaseFirestore.instance.settings
       .copyWith(persistenceEnabled: true, cacheSizeBytes: 100 * 1024 * 1024);
 
-  runApp(const ProviderScope(retry: appRetry, child: ChatApp()));
+  final saved = await SettingsStore.load();
+  // Western digits everywhere, as in the rest of the app's numbers.
+  DateFormat.useNativeDigitsByDefaultFor('ar', false);
+  runApp(
+    ProviderScope(
+      retry: appRetry,
+      overrides: [savedSettingsProvider.overrideWithValue(saved)],
+      child: const ChatApp(),
+    ),
+  );
 }

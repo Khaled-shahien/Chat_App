@@ -7,6 +7,7 @@ import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../profile/domain/profile.dart';
 import 'user_picker.dart';
+import '../../../l10n/l10n.dart';
 
 class AddMembersScreen extends ConsumerStatefulWidget {
   const AddMembersScreen({super.key, required this.conversationId});
@@ -36,7 +37,7 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
     if (!mounted) return;
     if (failed.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not add: ${failed.join(', ')}')),
+        SnackBar(content: Text(context.l10n.couldNotAdd(failed.join(', ')))),
       );
     }
     Navigator.of(context).pop();
@@ -53,13 +54,15 @@ class _AddMembersScreenState extends ConsumerState<AddMembersScreen> {
     final room = GroupPolicy.maxMembers - members.length;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Add members'),
+        title: Text(context.l10n.addMembers),
         actions: [
           TextButton(
             key: const Key('addMembers'),
             onPressed: _busy || _selected.isEmpty ? null : _add,
             child: Text(
-              _selected.isEmpty ? 'Add' : 'Add (${_selected.length})',
+              _selected.isEmpty
+                  ? context.l10n.add
+                  : context.l10n.addCount(_selected.length),
             ),
           ),
         ],

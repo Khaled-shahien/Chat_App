@@ -65,11 +65,6 @@ abstract final class LocationPolicy {
   static String coordinates(SharedLocation l) =>
       '${l.lat.toStringAsFixed(5)}, ${l.lng.toStringAsFixed(5)}';
 
-  /// `±12 m`, `±1.5 km`
-  static String accuracyLabel(double metres) => metres < 1000
-      ? '±${metres.round()} m'
-      : '±${(metres / 1000).toStringAsFixed(metres < 10000 ? 1 : 0)} km';
-
   /// Opens the point in the Google Maps app if installed, otherwise in the browser
   /// (Google's documented cross-platform Maps URL; no API key involved).
   static Uri mapsUrl(SharedLocation l) => Uri.https(

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/texts.dart';
+
 class FakeSource implements LocationSource {
   FakeSource(this.fixes);
 
@@ -80,9 +82,9 @@ void main() {
 
     test('labels and the maps link', () {
       expect(LocationPolicy.coordinates(cairo), '30.04442, 31.23571');
-      expect(LocationPolicy.accuracyLabel(12), '±12 m');
-      expect(LocationPolicy.accuracyLabel(1500), '±1.5 km');
-      expect(LocationPolicy.accuracyLabel(25000), '±25 km');
+      expect(en.accuracy(12), '±12 m');
+      expect(en.accuracy(1500), '±1.5 km');
+      expect(en.accuracy(25000), '±25 km');
       expect(
         LocationPolicy.mapsUrl(cairo).toString(),
         'https://www.google.com/maps/search/?api=1&query=30.04442%2C31.23571',

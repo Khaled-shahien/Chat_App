@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/device_location_source.dart';
 import '../domain/location_source.dart';
 import '../domain/shared_location.dart';
+import '../../../l10n/l10n.dart';
 
 final locationSourceProvider = Provider<LocationSource>(
   (ref) => DeviceLocationSource(),
@@ -50,14 +51,14 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
     final List<Widget> actions;
     switch (fix) {
       case null:
-        body = const Row(
+        body = Row(
           children: [
-            SizedBox.square(
+            const SizedBox.square(
               dimension: 24,
               child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
-            SizedBox(width: 16),
-            Expanded(child: Text('Finding your location…')),
+            const SizedBox(width: 16),
+            Expanded(child: Text(context.l10n.findingLocation)),
           ],
         );
         actions = [_cancel(context)];
@@ -66,19 +67,16 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Send your current location to this chat?'),
+            Text(context.l10n.sendLocationQuestion),
             const SizedBox(height: 12),
             Text(LocationPolicy.coordinates(location), style: text.titleMedium),
             if (acc != null)
               Text(
-                'Accurate to ${LocationPolicy.accuracyLabel(acc)}',
+                context.l10n.accurateTo(context.l10n.accuracy(acc)),
                 style: text.bodySmall,
               ),
             const SizedBox(height: 8),
-            Text(
-              'Everyone in this chat will see this exact point. It is sent once and is not updated.',
-              style: text.bodySmall,
-            ),
+            Text(context.l10n.sendLocationNote, style: text.bodySmall),
           ],
         );
         actions = [
@@ -86,43 +84,39 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
           FilledButton(
             key: const Key('sendLocation'),
             onPressed: () => Navigator.pop(context, location),
-            child: const Text('Send'),
+            child: Text(context.l10n.send),
           ),
         ];
       case LocationServiceOff():
-        body = const Text('Location is turned off on this device.');
+        body = Text(context.l10n.locationOff);
         actions = [
           _cancel(context),
           TextButton(
             onPressed: source.openLocationSettings,
-            child: const Text('Open settings'),
+            child: Text(context.l10n.openSettings),
           ),
-          FilledButton(onPressed: _locate, child: const Text('Try again')),
+          FilledButton(onPressed: _locate, child: Text(context.l10n.tryAgain)),
         ];
       case LocationDenied():
-        body = const Text('Allow location access to share where you are.');
+        body = Text(context.l10n.locationNeeded);
         actions = [
           _cancel(context),
-          FilledButton(onPressed: _locate, child: const Text('Try again')),
+          FilledButton(onPressed: _locate, child: Text(context.l10n.tryAgain)),
         ];
       case LocationDeniedForever():
-        body = const Text(
-          'Location access is turned off for this app. You can allow it in the app settings.',
-        );
+        body = Text(context.l10n.locationBlocked);
         actions = [
           _cancel(context),
           FilledButton(
             onPressed: source.openAppSettings,
-            child: const Text('App settings'),
+            child: Text(context.l10n.appSettings),
           ),
         ];
       case LocationUnavailable():
-        body = const Text(
-          'Could not find your location. Move to an open area and try again.',
-        );
+        body = Text(context.l10n.locationFailed);
         actions = [
           _cancel(context),
-          FilledButton(onPressed: _locate, child: const Text('Try again')),
+          FilledButton(onPressed: _locate, child: Text(context.l10n.tryAgain)),
         ];
     }
     return SafeArea(
@@ -132,7 +126,7 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Share location', style: text.titleLarge),
+            Text(context.l10n.shareLocation, style: text.titleLarge),
             const SizedBox(height: 16),
             body,
             const SizedBox(height: 16),
@@ -153,7 +147,7 @@ class _LocationConfirmSheetState extends ConsumerState<LocationConfirmSheet> {
 
   Widget _cancel(BuildContext context) => TextButton(
     onPressed: () => Navigator.pop(context),
-    child: const Text('Cancel'),
+    child: Text(context.l10n.cancel),
   );
 }
 
@@ -171,13 +165,14 @@ class LocationBody extends ConsumerWidget {
     final coords = LocationPolicy.coordinates(location);
     return Semantics(
       button: true,
-      label: 'Location $coords. Open in maps',
+      label: context.l10n.locationLabel(coords),
       excludeSemantics: true,
       child: InkWell(
         key: Key('location_$coords'),
         borderRadius: BorderRadius.circular(12),
         onTap: () async {
           final messenger = ScaffoldMessenger.of(context);
+          final l = context.l10n;
           var opened = false;
           try {
             opened = await ref.read(openExternalUrlProvider)(
@@ -187,11 +182,7 @@ class LocationBody extends ConsumerWidget {
           if (!opened) {
             messenger
               ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(
-                  content: Text('No app on this device can open maps.'),
-                ),
-              );
+              ..showSnackBar(SnackBar(content: Text(l.noMapsApp)));
           }
         },
         child: Container(
@@ -218,7 +209,7 @@ class LocationBody extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Location',
+                      context.l10n.location,
                       style: text.bodyMedium?.copyWith(
                         color: color,
                         fontWeight: FontWeight.w500,
@@ -232,8 +223,8 @@ class LocationBody extends ConsumerWidget {
                     ),
                     Text(
                       acc == null
-                          ? 'Open in maps'
-                          : '${LocationPolicy.accuracyLabel(acc)} · Open in maps',
+                          ? context.l10n.openInMaps
+                          : '${context.l10n.accuracy(acc)} · ${context.l10n.openInMaps}',
                       style: text.labelSmall?.copyWith(
                         color: color.withValues(alpha: 0.7),
                       ),

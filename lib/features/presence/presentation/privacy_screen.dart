@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/failure.dart';
 import '../../../core/widgets/try_again.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../conversations/domain/read_receipts.dart';
@@ -10,6 +9,7 @@ import '../../conversations/presentation/conversation_providers.dart';
 import '../domain/presence.dart';
 import 'presence_providers.dart';
 import '../../safety/presentation/safety_providers.dart';
+import '../../../l10n/l10n.dart';
 
 /// Who can see when I'm online and when I was last seen. Enforced by the database rules:
 /// with "nobody", other users' reads of that node are denied.
@@ -28,7 +28,7 @@ class PrivacyScreen extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(describeFailure(e))));
+            .showSnackBar(SnackBar(content: Text(context.l10n.failure(e))));
       }
     }
   }
@@ -37,14 +37,16 @@ class PrivacyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(myPrivacyProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Privacy')),
+      appBar: AppBar(title: Text(context.l10n.privacy)),
       body: switch (settings) {
         AsyncData(:final value) => ListView(
           children: [
             SwitchListTile(
               key: const Key('showOnline'),
-              title: const Text('Show when I\'m online'),
-              subtitle: Text(value.showOnline ? 'Everyone' : 'Nobody'),
+              title: Text(context.l10n.showOnline),
+              subtitle: Text(
+                value.showOnline ? context.l10n.everyone : context.l10n.nobody,
+              ),
               value: value.showOnline,
               onChanged: (v) => _save(
                 context,
@@ -57,8 +59,12 @@ class PrivacyScreen extends ConsumerWidget {
             ),
             SwitchListTile(
               key: const Key('showLastSeen'),
-              title: const Text('Show my last seen'),
-              subtitle: Text(value.showLastSeen ? 'Everyone' : 'Nobody'),
+              title: Text(context.l10n.showLastSeen),
+              subtitle: Text(
+                value.showLastSeen
+                    ? context.l10n.everyone
+                    : context.l10n.nobody,
+              ),
               value: value.showLastSeen,
               onChanged: (v) => _save(
                 context,
@@ -71,25 +77,23 @@ class PrivacyScreen extends ConsumerWidget {
             ListTile(
               key: const Key('blockedUsers'),
               leading: const Icon(Icons.block),
-              title: const Text('Blocked'),
+              title: Text(context.l10n.blockedTitle),
               subtitle: Text(
-                _blockedCount(
-                  ref.watch(blockedUidsProvider).value?.length ?? 0,
-                ),
+                switch (ref.watch(blockedUidsProvider).value?.length ?? 0) {
+                  0 => context.l10n.nobody,
+                  final n => context.l10n.peopleCount(n),
+                },
               ),
               onTap: () => context.push('/privacy/blocked'),
             ),
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'When hidden, other people cannot read this at all; the server rules refuse it. '
-                'Typing indicators are shown only to members of the same chat.',
-              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(context.l10n.privacyNote),
             ),
           ],
         ),
         AsyncError(:final error) => TryAgain(
-          message: describeFailure(error),
+          message: context.l10n.failure(error),
           onPressed: () => ref.invalidate(myPrivacyProvider),
         ),
         _ => const Center(child: CircularProgressIndicator()),
@@ -97,12 +101,6 @@ class PrivacyScreen extends ConsumerWidget {
     );
   }
 }
-
-String _blockedCount(int n) => switch (n) {
-  0 => 'Nobody',
-  1 => '1 person',
-  _ => '$n people',
-};
 
 /// Read receipts on / off; see [ReadReceiptsPolicy].
 class _ReadReceiptsTile extends ConsumerWidget {
@@ -113,11 +111,8 @@ class _ReadReceiptsTile extends ConsumerWidget {
     final enabled = ref.watch(readReceiptsEnabledProvider).value;
     return SwitchListTile(
       key: const Key('readReceipts'),
-      title: const Text('Read receipts'),
-      subtitle: const Text(
-        'If turned off, people in direct chats won\'t see when you read their messages, '
-        'and you won\'t see when they read yours. Group chats always send read receipts.',
-      ),
+      title: Text(context.l10n.readReceipts),
+      subtitle: Text(context.l10n.readReceiptsNote),
       value: enabled ?? true,
       onChanged: enabled == null
           ? null
@@ -128,9 +123,9 @@ class _ReadReceiptsTile extends ConsumerWidget {
                     .setEnabled(ref.read(currentUidProvider), v);
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(describeFailure(e))));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(context.l10n.failure(e))),
+                  );
                 }
               }
             },

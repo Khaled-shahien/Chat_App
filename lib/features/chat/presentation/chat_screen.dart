@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/chat_colors.dart';
 import '../../../core/failure.dart';
 import '../../../core/time_format.dart';
 import '../../../core/widgets/action_sheet.dart';
@@ -14,7 +15,6 @@ import '../../conversations/domain/read_receipts.dart';
 import '../../conversations/domain/conversation.dart';
 import '../../conversations/presentation/conversation_providers.dart';
 import '../../notifications/presentation/push_providers.dart';
-import '../../presence/domain/presence.dart';
 import '../../presence/presentation/presence_providers.dart';
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/forwarding.dart';
@@ -43,6 +43,7 @@ import '../../profile/presentation/profile_photo.dart';
 import 'swipe_to_reply.dart';
 import 'pin_banner.dart';
 import 'message_search_screen.dart';
+import '../../../l10n/l10n.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({
@@ -185,6 +186,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final m = _editing;
     if (m == null || MessagePolicy.normalizeText(_input.text) == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final last = ref
         .read(conversationProvider(widget.conversationId))
         .value
@@ -197,11 +199,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           m,
           _input.text,
           wasLast: last?.id == m.id,
-          onRejected: () => messenger.showSnackBar(
-            const SnackBar(
-              content: Text('This message can no longer be edited.'),
-            ),
-          ),
+          onRejected: () =>
+              messenger.showSnackBar(SnackBar(content: Text(l.editTooLate))),
         );
     if (saved) HapticFeedback.lightImpact();
     _typing?.stop();
@@ -211,15 +210,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   void _send() {
     if (_editing != null) return _saveEdit();
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final ok = ref
         .read(chatSenderProvider)
         .sendText(
           widget.conversationId,
           _input.text,
           replyTo: _replyTo,
-          onRejected: () => messenger.showSnackBar(
-            const SnackBar(content: Text('This message could not be sent.')),
-          ),
+          onRejected: () =>
+              messenger.showSnackBar(SnackBar(content: Text(l.messageNotSent))),
         );
     if (!ok) return;
     HapticFeedback.lightImpact();
@@ -242,29 +241,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ListTile(
           key: const Key('pickGallery'),
           leading: const Icon(Icons.photo_library_outlined),
-          title: const Text('Gallery'),
+          title: Text(sheet.l10n.gallery),
           onTap: () => Navigator.pop(sheet, 'gallery'),
         ),
         ListTile(
           key: const Key('pickCamera'),
           leading: const Icon(Icons.photo_camera_outlined),
-          title: const Text('Camera'),
+          title: Text(sheet.l10n.camera),
           onTap: () => Navigator.pop(sheet, 'camera'),
         ),
         ListTile(
           key: const Key('pickDocument'),
           leading: const Icon(Icons.insert_drive_file_outlined),
-          title: const Text('Document'),
-          subtitle: const Text(
-            'PDF, Word, Excel, PowerPoint, ZIP, TXT · up to 50 MB',
-          ),
+          title: Text(sheet.l10n.document),
+          subtitle: Text(sheet.l10n.documentHint),
           onTap: () => Navigator.pop(sheet, 'document'),
         ),
         ListTile(
           key: const Key('pickLocation'),
           leading: const Icon(Icons.location_on_outlined),
-          title: const Text('Location'),
-          subtitle: const Text('Send where you are now, once'),
+          title: Text(sheet.l10n.location),
+          subtitle: Text(sheet.l10n.locationHint),
           onTap: () => Navigator.pop(sheet, 'location'),
         ),
       ],
@@ -273,6 +270,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (source == 'document') return _attachDocument();
     if (source == 'location') return _attachLocation();
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final PickResult picked;
     try {
       final picking = ImagePicking();
@@ -280,16 +278,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ? await picking.fromCamera()
           : await picking.fromGallery();
     } catch (e) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not open photos.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(l.couldNotOpenPhotos)));
       return;
     }
     if (picked.skipped > 0) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('${picked.skipped} file(s) skipped: unsupported type.'),
-        ),
+        SnackBar(content: Text(l.filesSkipped(picked.skipped))),
       );
     }
     if (picked.images.isEmpty || !mounted) return;
@@ -302,9 +296,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .enqueue(picked.images, caption: caption, replyTo: _replyTo);
     if (rejected > 0) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('$rejected photo(s) larger than 15 MB were not sent.'),
-        ),
+        SnackBar(content: Text(l.photosTooLarge(rejected))),
       );
     }
     setState(() => _replyTo = null);
@@ -312,6 +304,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Future<void> _attachLocation() async {
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final location = await showModalBottomSheet<SharedLocation>(
       context: context,
       showDragHandle: true,
@@ -324,15 +317,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           widget.conversationId,
           location,
           replyTo: _replyTo,
-          onRejected: () => messenger.showSnackBar(
-            const SnackBar(content: Text('This message could not be sent.')),
-          ),
+          onRejected: () =>
+              messenger.showSnackBar(SnackBar(content: Text(l.messageNotSent))),
         );
     if (ok) setState(() => _replyTo = null);
   }
 
   Future<void> _attachDocument() async {
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     void say(String m) => messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(m)));
@@ -340,7 +333,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     try {
       pick = await pickDocument();
     } catch (_) {
-      say('Could not open files.');
+      say(l.couldNotOpenFiles);
       return;
     }
     if (!mounted) return;
@@ -348,9 +341,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       case DocumentCancelled():
         return;
       case DocumentUnsupported(:final name):
-        say('$name: this file type cannot be sent.');
+        say(l.fileTypeRefused(name));
       case DocumentTooLarge(:final name):
-        say('$name is larger than 50 MB.');
+        say(l.fileTooLarge(name));
       case DocumentPicked(:final document):
         ref
             .read(outgoingUploadsProvider(widget.conversationId).notifier)
@@ -364,9 +357,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         .read(outgoingUploadsProvider(widget.conversationId).notifier)
         .enqueueVoice(voice, replyTo: _replyTo);
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Voice message is larger than 10 MB.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.voiceTooLarge)));
     }
     setState(() {
       _recording = false;
@@ -403,23 +395,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Future<void> _confirmDelete(Message m) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Delete for everyone?'),
-        content: const Text(
-          'The message and any photo, voice note or file in it are removed for everyone in '
-          'this chat. Notifications already shown on their devices may still display it.',
-        ),
+        title: Text(l.deleteForEveryoneTitle),
+        content: Text(l.deleteForEveryoneBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(d, false),
-            child: const Text('Cancel'),
+            child: Text(l.cancel),
           ),
           FilledButton(
             key: const Key('confirmDelete'),
             onPressed: () => Navigator.pop(d, true),
-            child: const Text('Delete'),
+            child: Text(l.delete),
           ),
         ],
       ),
@@ -444,8 +434,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         SnackBar(
           content: Text(
             AppFailure.from(e) is PermissionFailure
-                ? 'This message can no longer be deleted for everyone.'
-                : 'Could not delete the message. Try again.',
+                ? l.deleteTooLate
+                : l.deleteFailed,
           ),
         ),
       );
@@ -454,6 +444,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   void _react(Message m, String emoji) {
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     HapticFeedback.selectionClick();
     ref
         .read(chatSenderProvider)
@@ -461,18 +452,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           widget.conversationId,
           m,
           emoji,
-          onRejected: () => messenger.showSnackBar(
-            const SnackBar(content: Text('Your reaction could not be added.')),
-          ),
+          onRejected: () =>
+              messenger.showSnackBar(SnackBar(content: Text(l.reactionFailed))),
         );
   }
 
   Future<void> _forward(Message m) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final targets = await pickForwardTargets(context);
     if (targets == null || targets.isEmpty || !mounted) return;
     if (m.attachments.isNotEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('Forwarding…')));
+      messenger.showSnackBar(SnackBar(content: Text(l.forwarding)));
     }
     final failed = await ref
         .read(chatSenderProvider)
@@ -481,9 +472,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           m,
           targets,
           onRejected: () => messenger.showSnackBar(
-            const SnackBar(
-              content: Text('A forwarded message could not be delivered.'),
-            ),
+            SnackBar(content: Text(l.forwardNotDelivered)),
           ),
         );
     messenger
@@ -492,12 +481,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         SnackBar(
           content: Text(
             failed == 0
-                ? (targets.length == 1
-                      ? 'Forwarded'
-                      : 'Forwarded to ${targets.length} chats')
+                ? l.forwardedTo(targets.length)
                 : failed == targets.length
-                ? 'Could not forward. Check your connection and try again.'
-                : 'Could not forward to $failed of ${targets.length} chats.',
+                ? l.forwardFailed
+                : l.forwardPartly(failed, targets.length),
           ),
         ),
       );
@@ -516,8 +503,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
   }
 
-  /// Scrolls until [messageId]'s row is built, loading older pages when needed, then brings it
-  /// into view and tints it for a moment. The list is reversed, so older means a larger offset.
   void _startReply(Message m) {
     if (_editing != null) _endEdit();
     setState(
@@ -530,6 +515,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     _inputFocus.requestFocus();
   }
 
+  /// Scrolls until [messageId]'s row is built, loading older pages when needed, then brings it
+  /// into view and tints it for a moment. The list is reversed, so older means a larger offset.
   Future<void> _jumpTo(String messageId) async {
     final notifier = ref.read(
       chatMessagesProvider(widget.conversationId).notifier,
@@ -574,9 +561,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       }
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not find that message.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.messageNotFound)));
     }
   }
 
@@ -595,6 +581,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   void _setPinned(List<String> current, String messageId, bool pinned) {
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     final full = pinned && current.length >= PinPolicy.maxPins;
     setState(() => _pinIndex = 0);
     ref
@@ -604,14 +591,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           current,
           messageId,
           pinned: pinned,
-          onRejected: () => messenger.showSnackBar(
-            const SnackBar(content: Text('Pins could not be changed.')),
-          ),
+          onRejected: () =>
+              messenger.showSnackBar(SnackBar(content: Text(l.pinsFailed))),
         );
     if (full) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Pinned. The oldest pin was removed.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(l.pinReplacedOldest)));
     }
   }
 
@@ -644,7 +628,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ),
         ListTile(
           leading: const Icon(Icons.reply),
-          title: const Text('Reply'),
+          title: Text(sheet.l10n.reply),
           onTap: () {
             Navigator.pop(sheet);
             _startReply(m);
@@ -653,7 +637,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         if (m.text != null && !m.deletedForEveryone)
           ListTile(
             leading: const Icon(Icons.copy),
-            title: const Text('Copy'),
+            title: Text(sheet.l10n.copy),
             onTap: () {
               Navigator.pop(sheet);
               Clipboard.setData(ClipboardData(text: m.text!));
@@ -663,7 +647,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: const Key('forwardMessage'),
             leading: const Icon(Icons.shortcut),
-            title: const Text('Forward'),
+            title: Text(sheet.l10n.forward),
             onTap: () {
               Navigator.pop(sheet);
               _forward(m);
@@ -673,10 +657,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: Key(starred ? 'unstarMessage' : 'starMessage'),
             leading: Icon(starred ? Icons.star_outline : Icons.star),
-            title: Text(starred ? 'Unstar' : 'Star'),
+            title: Text(starred ? sheet.l10n.unstar : sheet.l10n.star),
             onTap: () {
               Navigator.pop(sheet);
               final messenger = ScaffoldMessenger.of(context);
+              final l = context.l10n;
               ref
                   .read(chatSenderProvider)
                   .setStarred(
@@ -684,9 +669,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     m.id,
                     starred: !starred,
                     onRejected: () => messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('Could not change the star.'),
-                      ),
+                      SnackBar(content: Text(l.starFailed)),
                     ),
                   );
             },
@@ -697,7 +680,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             leading: Icon(
               pins.contains(m.id) ? Icons.push_pin_outlined : Icons.push_pin,
             ),
-            title: Text(pins.contains(m.id) ? 'Unpin' : 'Pin'),
+            title: Text(
+              pins.contains(m.id) ? sheet.l10n.unpin : sheet.l10n.pin,
+            ),
             onTap: () {
               Navigator.pop(sheet);
               _setPinned(pins, m.id, !pins.contains(m.id));
@@ -711,7 +696,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: const Key('editMessage'),
             leading: const Icon(Icons.edit_outlined),
-            title: const Text('Edit'),
+            title: Text(sheet.l10n.edit),
             onTap: () {
               Navigator.pop(sheet);
               _startEdit(m);
@@ -725,7 +710,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: const Key('deleteForEveryone'),
             leading: const Icon(Icons.delete_outline),
-            title: const Text('Delete for everyone'),
+            title: Text(sheet.l10n.deleteForEveryone),
             onTap: () {
               Navigator.pop(sheet);
               _confirmDelete(m);
@@ -735,7 +720,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: const Key('messageInfo'),
             leading: const Icon(Icons.info_outline),
-            title: const Text('Info'),
+            title: Text(sheet.l10n.messageInfoAction),
             onTap: () {
               Navigator.pop(sheet);
               showMessageInfo(
@@ -749,7 +734,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: const Key('deleteForMe'),
             leading: const Icon(Icons.delete_sweep_outlined),
-            title: const Text('Delete for me'),
+            title: Text(sheet.l10n.deleteForMe),
             onTap: () {
               Navigator.pop(sheet);
               deleteForMe(
@@ -764,7 +749,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           ListTile(
             key: const Key('reportMessage'),
             leading: const Icon(Icons.flag_outlined),
-            title: const Text('Report'),
+            title: Text(sheet.l10n.report),
             onTap: () {
               Navigator.pop(sheet);
               showReportSheet(
@@ -806,7 +791,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final title = conversation == null
         ? ''
         : conversation.isGroup
-        ? (conversation.name ?? 'Group')
+        ? (conversation.name ?? context.l10n.groupFallback)
         : ref.watch(displayNameProvider(otherId!));
     final isGroup = conversation?.isGroup ?? false;
     final others = ReadReceiptsPolicy.visible(
@@ -862,7 +847,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                 const <String>[],
             ref.watch(blockedUidsProvider).value ?? const {},
           );
-    final typingLabel = TypingPolicy.label([
+    final typingLabel = context.l10n.typingBy([
       for (final uid in typers)
         ref.watch(profileProvider(uid)).value?.displayName.split(' ').first ??
             '…',
@@ -874,10 +859,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       subtitle = typingLabel;
     } else if (isGroup) {
       subtitle =
-          '${conversation.memberIds.length} members · tap for group info';
+          '${context.l10n.membersCount(conversation.memberIds.length)}'
+          ' · ${context.l10n.tapForGroupInfo}';
     } else {
       final presence = ref.watch(presenceProvider(otherId!)).value;
-      subtitle = presence == null ? null : presenceLabel(presence);
+      subtitle = presence == null ? null : context.l10n.presence(presence);
     }
 
     if (!_focused &&
@@ -896,13 +882,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     });
 
     return Scaffold(
+      backgroundColor: ChatColors.of(context).background,
       appBar: AppBar(
         titleSpacing: 0,
         actions: [
           if (!removed && conversation != null)
             IconButton(
               key: const Key('searchMessages'),
-              tooltip: 'Search messages',
+              tooltip: context.l10n.searchMessages,
               icon: const Icon(Icons.search),
               onPressed: () => _openSearch(conversation.isGroup),
             ),
@@ -928,9 +915,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: iBlocked ? 'unblock' : 'block',
-                  child: Text(iBlocked ? 'Unblock' : 'Block'),
+                  child: Text(
+                    iBlocked ? context.l10n.unblock : context.l10n.block,
+                  ),
                 ),
-                const PopupMenuItem(value: 'report', child: Text('Report')),
+                PopupMenuItem(
+                  value: 'report',
+                  child: Text(context.l10n.report),
+                ),
               ],
             ),
         ],
@@ -993,8 +985,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         me: me,
                         blocked: blockedNow,
                       )
-                      ? BlockPolicy.hiddenMessage
-                      : MessagePolicy.summary(p),
+                      ? context.l10n.blockedMessage
+                      : context.l10n.summary(p),
               ],
               index: _pinIndex,
               onTap: () {
@@ -1015,7 +1007,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               AsyncData(:final value) when value.isEmpty && uploads.isEmpty =>
                 Center(
                   child: Text(
-                    'No messages yet. Say hello 👋',
+                    context.l10n.noMessages,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.outline,
                     ),
@@ -1063,19 +1055,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     return Column(
                       children: [
                         if (showDay)
-                          _DayChip(label: daySeparator(m.createdAt!)),
+                          _DayChip(label: context.l10n.day(m.createdAt!)),
                         SystemLine(
                           key: Key('system_${m.id}'),
-                          text:
-                              e?.describe(
-                                actor: m.senderId,
-                                actorName: nameOf(m.senderId),
-                                me: me,
-                                targetName: e.target == null
-                                    ? null
-                                    : nameOf(e.target!),
-                              ) ??
-                              'Group updated',
+                          text: e == null
+                              ? context.l10n.groupUpdated
+                              : context.l10n.event(
+                                  e,
+                                  actor: m.senderId,
+                                  actorName: nameOf(m.senderId),
+                                  me: me,
+                                  targetName: e.target == null
+                                      ? null
+                                      : nameOf(e.target!),
+                                ),
                         ),
                       ],
                     );
@@ -1090,7 +1083,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     return Column(
                       children: [
                         if (showDay)
-                          _DayChip(label: daySeparator(m.createdAt!)),
+                          _DayChip(label: context.l10n.day(m.createdAt!)),
                         BlockedMessageBubble(
                           key: Key('blocked_${m.id}'),
                           onShow: () => setState(() => _revealed.add(m.id)),
@@ -1113,7 +1106,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         );
                   final row = Column(
                     children: [
-                      if (showDay) _DayChip(label: daySeparator(m.createdAt!)),
+                      if (showDay)
+                        _DayChip(label: context.l10n.day(m.createdAt!)),
                       SwipeToReply(
                         key: Key('swipe_${m.id}'),
                         onReply: canSend && !m.deletedForEveryone
@@ -1158,25 +1152,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                             replyAuthor: reply == null
                                 ? null
                                 : reply.senderId == me
-                                ? 'You'
+                                ? context.l10n.you
                                 : ref.watch(
                                     displayNameProvider(reply.senderId),
                                   ),
                             replyPlaceholder: reply == null
                                 ? null
                                 : (quoted?.deletedForEveryone ?? false)
-                                ? MessagePolicy.deletedText
+                                ? context.l10n.deletedMessage
                                 : BlockPolicy.hides(
                                     isGroup: isGroup,
                                     senderId: reply.senderId,
                                     me: me,
                                     blocked: blocked,
                                   )
-                                ? BlockPolicy.hiddenMessage
+                                ? context.l10n.blockedMessage
                                 : null,
                             replyText: quoted == null
                                 ? null
-                                : MessagePolicy.summary(quoted),
+                                : context.l10n.summary(quoted),
                           ),
                         ),
                       ),
@@ -1203,7 +1197,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               ),
               AsyncError(:final error) => TryAgain(
                 key: const Key('retryMessages'),
-                message: describeFailure(error),
+                message: context.l10n.failure(error),
                 onPressed: () =>
                     ref.invalidate(chatMessagesProvider(widget.conversationId)),
               ),
@@ -1236,32 +1230,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             )
           else if (iBlocked)
             _ClosedComposer(
-              text: 'You blocked $title.',
+              text: context.l10n.youBlocked(title),
               action: TextButton(
                 key: const Key('unblockBanner'),
                 onPressed: () =>
                     unblock(context, ref, uid: otherId, name: title),
-                child: const Text('Unblock'),
+                child: Text(context.l10n.unblock),
               ),
             )
           else if (failed)
             _ClosedComposer(
-              text: describeFailure(error),
+              text: context.l10n.failure(error),
               action: TextButton(
                 key: const Key('retryChat'),
                 onPressed: () =>
                     ref.invalidate(conversationProvider(widget.conversationId)),
-                child: const Text('Try again'),
+                child: Text(context.l10n.tryAgain),
               ),
             )
           else if (removed)
             _ClosedComposer(
               text: Conversation.isDirectId(widget.conversationId)
-                  ? 'This chat is not available.'
-                  : 'You are no longer a member of this group.',
+                  ? context.l10n.chatUnavailable
+                  : context.l10n.notMember,
             )
           else if (conversation != null)
-            const _ClosedComposer(text: 'Only admins can send messages.'),
+            _ClosedComposer(text: context.l10n.onlyAdminsSend),
         ],
       ),
     );
@@ -1303,8 +1297,8 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Chip(label: Text(label), visualDensity: VisualDensity.compact),
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: SystemLine(text: label),
   );
 }
 
@@ -1352,14 +1346,14 @@ class _Composer extends StatelessWidget {
                 key: const Key('editBanner'),
                 dense: true,
                 leading: Icon(Icons.edit_outlined, color: scheme.primary),
-                title: const Text('Edit message'),
+                title: Text(context.l10n.editMessage),
                 subtitle: Text(
                   MessagePolicy.preview(editing!.text ?? ''),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: IconButton(
-                  tooltip: 'Cancel edit',
+                  tooltip: context.l10n.cancelEdit,
                   icon: const Icon(Icons.close),
                   onPressed: onCancelEdit,
                 ),
@@ -1374,7 +1368,7 @@ class _Composer extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: IconButton(
-                  tooltip: 'Cancel reply',
+                  tooltip: context.l10n.cancelReply,
                   icon: const Icon(Icons.close),
                   onPressed: onCancelReply,
                 ),
@@ -1385,7 +1379,7 @@ class _Composer extends StatelessWidget {
                 if (editing == null)
                   IconButton(
                     key: const Key('attach'),
-                    tooltip: 'Attach',
+                    tooltip: context.l10n.attach,
                     onPressed: onAttach,
                     icon: const Icon(Icons.attach_file),
                   ),
@@ -1400,7 +1394,7 @@ class _Composer extends StatelessWidget {
                     maxLength: MessagePolicy.maxTextLength,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
-                      hintText: 'Message',
+                      hintText: context.l10n.messageHint,
                       counterText: '',
                       filled: true,
                       fillColor: scheme.surfaceContainerHighest,
@@ -1422,7 +1416,7 @@ class _Composer extends StatelessWidget {
                   builder: (_, _) => editing != null
                       ? IconButton.filled(
                           key: const Key('saveEdit'),
-                          tooltip: 'Save edit',
+                          tooltip: context.l10n.saveEdit,
                           onPressed: controller.text.trim().isEmpty
                               ? null
                               : onSend,
@@ -1431,13 +1425,13 @@ class _Composer extends StatelessWidget {
                       : controller.text.trim().isEmpty
                       ? IconButton.filled(
                           key: const Key('mic'),
-                          tooltip: 'Record voice message',
+                          tooltip: context.l10n.recordVoice,
                           onPressed: onMic,
                           icon: const Icon(Icons.mic),
                         )
                       : IconButton.filled(
                           key: const Key('send'),
-                          tooltip: 'Send',
+                          tooltip: context.l10n.send,
                           onPressed: onSend,
                           icon: const Icon(Icons.send),
                         ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../profile/presentation/profile_providers.dart';
 import '../domain/reactions.dart';
+import '../../../l10n/l10n.dart';
 
 /// The first emoji in [raw] (one grapheme, so flags and ZWJ families stay whole), or null when
 /// [raw] does not start with one: letters, digits and plain ASCII are refused.
@@ -45,7 +46,9 @@ class ReactionBar extends StatelessWidget {
             Semantics(
               button: true,
               selected: e == current,
-              label: e == current ? 'Remove reaction $e' : 'React with $e',
+              label: e == current
+                  ? context.l10n.removeReaction(e)
+                  : context.l10n.reactWith(e),
               child: InkResponse(
                 key: Key('react_$e'),
                 onTap: () => onPick(e),
@@ -66,7 +69,7 @@ class ReactionBar extends StatelessWidget {
             ),
           IconButton(
             key: const Key('reactMore'),
-            tooltip: 'More reactions',
+            tooltip: context.l10n.moreReactions,
             onPressed: onMore,
             icon: const Icon(Icons.add_reaction_outlined),
           ),
@@ -102,7 +105,7 @@ class _AnyEmojiDialogState extends State<_AnyEmojiDialog> {
   void _submit() {
     final e = normalizeEmoji(_field.text);
     if (e == null) {
-      setState(() => _error = 'Type one emoji.');
+      setState(() => _error = context.l10n.typeOneEmoji);
       return;
     }
     Navigator.pop(context, e);
@@ -110,7 +113,7 @@ class _AnyEmojiDialogState extends State<_AnyEmojiDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('React with any emoji'),
+    title: Text(context.l10n.reactWithAny),
     content: TextField(
       key: const Key('anyEmoji'),
       controller: _field,
@@ -118,7 +121,7 @@ class _AnyEmojiDialogState extends State<_AnyEmojiDialog> {
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 32),
       decoration: InputDecoration(
-        hintText: 'Open the emoji keyboard',
+        hintText: context.l10n.openEmojiKeyboard,
         hintStyle: const TextStyle(fontSize: 14),
         errorText: _error,
       ),
@@ -127,12 +130,12 @@ class _AnyEmojiDialogState extends State<_AnyEmojiDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
       FilledButton(
         key: const Key('anyEmojiOk'),
         onPressed: _submit,
-        child: const Text('React'),
+        child: Text(context.l10n.react),
       ),
     ],
   );
@@ -165,10 +168,10 @@ class ReactionChips extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
         child: Semantics(
           button: true,
-          label:
-              '$total ${total == 1 ? 'reaction' : 'reactions'}: '
-              '${groups.map((g) => '${g.emoji} ${g.count}').join(', ')}. '
-              'Show who reacted',
+          label: context.l10n.reactionsLabel(
+            total,
+            groups.map((g) => '${g.emoji} ${g.count}').join(', '),
+          ),
           child: ExcludeSemantics(
             child: InkWell(
               key: const Key('reactionChips'),
@@ -255,11 +258,11 @@ class _ReactorTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = isMe ? 'You' : ref.watch(displayNameProvider(uid));
+    final name = isMe ? context.l10n.you : ref.watch(displayNameProvider(uid));
     return ListTile(
       key: Key('reactor_$uid'),
       title: Text(name),
-      subtitle: onRemove != null ? const Text('Tap to remove') : null,
+      subtitle: onRemove != null ? Text(context.l10n.tapToRemove) : null,
       trailing: Text(emoji, style: const TextStyle(fontSize: 24)),
       onTap: onRemove,
     );

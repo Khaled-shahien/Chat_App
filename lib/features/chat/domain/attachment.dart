@@ -181,11 +181,11 @@ abstract final class MediaPolicy {
     return '${one.substring(0, keep - ext.length)}…$ext';
   }
 
-  /// Short type label shown under the name, e.g. `PDF`, `DOCX`.
-  static String documentLabel(String? fileName) {
+  /// The type of a document from its name, e.g. `PDF`, `DOCX`; null when the name has none.
+  static String? documentExtension(String? fileName) {
     final name = fileName ?? '';
     final dot = name.lastIndexOf('.');
-    return dot < 0 ? 'FILE' : name.substring(dot + 1).toUpperCase();
+    return dot < 0 ? null : name.substring(dot + 1).toUpperCase();
   }
 
   /// `512 B`, `1.4 KB`, `12 MB`.
